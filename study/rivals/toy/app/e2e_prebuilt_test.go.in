@@ -1,0 +1,28 @@
+package e2e
+
+import (
+	"os"
+	"os/exec"
+	"testing"
+)
+
+func TestServer(t *testing.T) {
+	// The server was built before the tests, as a CI job or a start script would do it.
+	out, err := exec.Command("/tmp/prebuilt").Output()
+	if err != nil || string(out) != "hello" {
+		t.Fatal(string(out), err)
+	}
+}
+
+func TestCases(t *testing.T) {
+	es, err := os.ReadDir("testdata/cases")
+	if err != nil || len(es) != 1 {
+		t.Fatal(len(es), err)
+	}
+}
+
+func TestEnv(t *testing.T) {
+	if os.Getenv("MODE") == "broken" {
+		t.Fatal("broken")
+	}
+}
