@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"syscall"
+	"time"
 
 	"testreach/internal/record"
 	"testreach/internal/trace/arm"
@@ -46,6 +47,8 @@ type thread struct {
 	vfork bool
 	// script is the file named in the exec call this thread is making.
 	script *pendingFile
+	// adopted: taken in without a report of its parent.
+	adopted bool
 }
 
 type event struct {
@@ -71,6 +74,7 @@ type tracer struct {
 	root     int // pid of the command
 	rootExit int
 	done     bool
+	doneAt   time.Time
 }
 
 // warn reports something lost that belongs to no process.
