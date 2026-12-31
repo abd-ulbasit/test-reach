@@ -9,8 +9,23 @@
 // in this file as the only way in.
 package objects
 
+import "fmt"
+
 // Hash is a SHA-256.
 type Hash [32]byte
+
+// MarshalBinary and UnmarshalBinary keep a saved hash at 32 bytes; gob would write an array
+// one number at a time.
+func (h Hash) MarshalBinary() ([]byte, error) { return h[:], nil }
+
+// UnmarshalBinary refuses anything that is not a whole hash.
+func (h *Hash) UnmarshalBinary(b []byte) error {
+	if len(b) != len(h) {
+		return fmt.Errorf("a hash of %d bytes", len(b))
+	}
+	copy(h[:], b)
+	return nil
+}
 
 // Kind says which rule applies to a symbol.
 type Kind uint8
@@ -36,6 +51,11 @@ type Symbol struct {
 	// Refs are the keys of data this symbol points at, and of functions pointed at with an
 	// offset that is not zero, because such a function can be entered in the middle.
 	Refs []string
+	// Calls are the keys of functions this symbol mentions: called, taken as a value, or
+	// inlined into it. See Program.Callers.
+	Calls []string
+	// Str is what reflect prints for a type, empty for anything else.
+	Str string
 }
 
 // Program is one linked program.
@@ -50,4 +70,11 @@ type Program struct {
 	// Unexplained lists packages with bytes that no Symbol covers (C code, unknown members),
 	// with a hash of those bytes. A change in one means every user of the program runs.
 	Unexplained map[string]Hash
+	// Unresolved lists kept names and linked functions that no archive defines: the linker
+	// makes them up. One that comes or goes is reported.
+	Unresolved []string
+	// TextID identifies the functions of the linked program, see internal/textid.
+	TextID string
+
+	index *index
 }
