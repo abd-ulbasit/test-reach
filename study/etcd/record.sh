@@ -39,7 +39,7 @@ echo "$(wc -l < "$out/tests.tsv") tests in part $part of $parts"
 
 run() { # $1 package, $2 test, $3 folder of programs, $4 log, rest: what to put in front
 	local pkg=$1 name=$2 bin=$3 log=$4 code=0; shift 4
-	(cd "$SRC/tests/$pkg" && timeout -k 10 "$limit" env -i $(cat "$here/start-env.txt") "$@" "$bin/$pkg.test" -test.v -test.run "^$name\$" -bin-dir "$bin") > "$log" 2>&1 || code=$?
+	(cd "$SRC/tests/$pkg" && timeout -k 10 "$limit" env -i $(cat "$here/start-env.txt") "$@" "$bin/$pkg.test" -test.v -test.run "^$name\$" -bin-dir "$bin") < /dev/null > "$log" 2>&1 || code=$?
 	if [ $code -ne 0 ]; then echo "fail-$code"; elif grep -q "^--- SKIP: $name " "$log"; then echo skip; else echo pass; fi
 }
 while IFS=$'\t' read -r pkg name; do
