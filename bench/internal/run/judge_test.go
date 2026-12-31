@@ -70,7 +70,7 @@ func TestNoAnswerIsRecorded(t *testing.T) {
 	}
 	same(t, "Selected", r.Selected, "TestBroken", "TestFine")
 	same(t, "Missed", r.Missed)
-	if r.Shared == nil || r.Shared.Selected != 2 {
+	if r.Shared == nil || r.Shared.Selected != 2 || r.Shared.NoAnswer == "" {
 		t.Errorf("shared: %+v", r.Shared)
 	}
 	plan, err := os.ReadFile(filepath.Join(g.raw, "plan.json"))

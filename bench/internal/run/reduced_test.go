@@ -91,9 +91,9 @@ func TestListFailureKeepsTheTestsOfTheBase(t *testing.T) {
 	g := newRig(t, "TestA", passes)
 	g.baseTests = []drive.Test{{Name: "TestA", Bin: "/base/e2e"}, {Name: "TestB", Bin: "/base/e2e"}}
 	write(t, filepath.Join(g.bin, "e2e"), "#!/bin/sh\nexit 2\n")
-	tests, err := g.tests(g.bin)
-	if err != nil {
-		t.Fatal(err)
+	tests, broken := g.tests(g.bin)
+	if broken == nil {
+		t.Error("nothing says that the list is the one of the base")
 	}
 	var names []string
 	for _, x := range tests {
@@ -104,5 +104,16 @@ func TestListFailureKeepsTheTestsOfTheBase(t *testing.T) {
 	}
 	if !slices.Equal(names, []string{"TestA", "TestB"}) {
 		t.Errorf("tests = %q", names)
+	}
+	if r := g.judged(); r.NoList == "" {
+		t.Error("the result does not say that the new program could not list")
+	}
+}
+
+// For: a version without any test, where nothing can break, counting as judged and clean.
+func TestNoTestsIsAnError(t *testing.T) {
+	g := newRig(t)
+	if r, err := g.compared(); err == nil {
+		t.Errorf("no tests at all, and the result is %+v", r)
 	}
 }

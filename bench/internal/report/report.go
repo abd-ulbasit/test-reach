@@ -18,7 +18,7 @@ type Row struct {
 	Changes    int // compiled and judged
 	NoCompile  int
 	Errors     int
-	Broke      int // changes that broke at least one test
+	Broke      int // changes that broke at least one test and got an answer
 	WrongSkips int // changes with a wrong skip
 	Failed     int // broken tests
 	Missed     int // broken tests that would have been skipped
@@ -126,7 +126,7 @@ func (row *Row) count(r run.Result) {
 	row.Selected += len(r.Selected)
 	row.Failed += len(r.Failed)
 	row.Missed += len(r.Missed)
-	if len(r.Failed) > 0 {
+	if len(r.Failed) > 0 && r.NoAnswer == "" { // without an answer nothing can be missed
 		row.Broke++
 	}
 	if len(r.Missed) > 0 {
@@ -141,7 +141,7 @@ func (s *Shared) count(r run.Result) {
 	s.Changes++
 	s.Tests += r.Tests
 	s.Selected += r.Shared.Selected
-	if len(r.Shared.Failed) > 0 {
+	if len(r.Shared.Failed) > 0 && r.Shared.NoAnswer == "" {
 		s.Broke++
 	}
 	if len(r.Shared.Missed) > 0 {
@@ -217,6 +217,9 @@ func (rep *Report) gapless(list []Miss) bool {
 }
 
 func (rep *Report) answer(r run.Result) {
+	if s := r.Shared; r.Status == "ok" && s != nil && s.NoAnswer != "" && !slices.Contains(rep.NoAnswers, "shared servers: "+s.NoAnswer) {
+		rep.NoAnswers = append(rep.NoAnswers, "shared servers: "+s.NoAnswer)
+	}
 	switch {
 	case r.Status != "ok":
 	case r.NoAnswer == "":
