@@ -8,22 +8,22 @@ import (
 
 // touched is all that one test used, from all its recordings together.
 type touched struct {
-	name     string
-	runs     int
-	millis   int64
-	funcs    map[string]map[string]bool // program (main package path) -> function
-	lines    map[string]map[string]bool
-	types    map[string]map[string]bool // program -> names of types it looked up while running
-	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
-	builds   map[string]map[string]bool // program -> SHA-256 of the recorded build
-	selfRead map[string]struct{}        // programs that were read as a file, not only started
-	sources  map[source]struct{}        // the versions of the source that its recordings saw
-	files    map[fileUse]struct{}
-	env      map[string]struct{} // variables it asked for, "*" for all of them
-	ignored  map[string]struct{} // folders that the recorder left out
-	starts   []map[string]string // what each recording began with, see record.Record.Env
-	conns    map[record.Conn]struct{}
-	doubts   []Reason // reasons to run that need no comparison
+	name    string
+	runs    int
+	millis  int64
+	funcs   map[string]map[string]bool // program (main package path) -> function
+	lines   map[string]map[string]bool
+	types   map[string]map[string]bool // program -> names of types it looked up while running
+	noTrap  map[string]map[string]bool // functions the recorder could not watch: they count as entered
+	builds  map[string]map[string]bool // program -> SHA-256 of the recorded build
+	asFile  map[programRead]struct{}   // programs that were read as a file, not only started
+	sources map[source]struct{}        // the versions of the source that its recordings saw
+	files   map[fileUse]struct{}
+	env     map[string]struct{} // variables it asked for, "*" for all of them
+	ignored map[string]struct{} // folders that the recorder left out
+	starts  []map[string]string // what each recording began with, see record.Record.Env
+	conns   map[record.Conn]struct{}
+	doubts  []Reason // reasons to run that need no comparison
 }
 
 // fileUse is a File without the parts that may differ from one recording to the next.
@@ -36,28 +36,35 @@ type fileUse struct {
 	sha        string
 }
 
+// programRead is a program under test that somebody read as a file.
+type programRead struct {
+	main   string
+	itself bool // by the program itself
+}
+
 // source is the version of the source tree that a recording saw.
 type source struct{ commit, root string }
 
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]struct{}{}, sources: map[source]struct{}{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, ignored: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
+		asFile: map[programRead]struct{}{}, sources: map[source]struct{}{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, ignored: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
 // onTheWay is a link that was followed to reach something else.
 const onTheWay record.Op = "link on the way"
 
-// addFile keeps links apart: a link is an input of its own.
-func (t *touched) addFile(f record.File, programs mains) {
+// addFile keeps links apart: a link is an input of its own. reader is the program that used the
+// file, "" if it is none under test.
+func (t *touched) addFile(f record.File, reader string, programs mains) {
 	for _, l := range f.Links {
 		t.files[fileUse{op: onTheWay, path: l.Path, real: l.Path, via: f.Path, made: l.Made}] = struct{}{}
 	}
 	if list := programs[f.Real]; len(list) > 0 {
 		for main := range list {
 			if f.Op != record.Exec && f.Op != record.Stat {
-				t.selfRead[main] = struct{}{}
+				t.asFile[programRead{main, reader == main}] = struct{}{}
 			}
 		}
 		return
@@ -101,7 +108,7 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc, programs mains) {
 		t.env["*"] = struct{}{} // nobody watched what a program that is not Go asked for
 	}
 	for _, f := range p.Files {
-		t.addFile(f, programs)
+		t.addFile(f, rec.Programs[p.Program].Main, programs)
 	}
 	for _, e := range p.Env {
 		t.env[e.Name] = struct{}{}

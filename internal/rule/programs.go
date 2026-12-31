@@ -212,7 +212,7 @@ func (d *decider) programReasons(t *touched) []Reason {
 			}
 		}
 		for f := range t.lines[main] {
-			if p.lines[f] {
+			if f = objects.PlainName(f); p.lines[f] {
 				out = append(out, Reason{RowLine, f})
 			}
 		}
@@ -220,13 +220,19 @@ func (d *decider) programReasons(t *touched) []Reason {
 	return out
 }
 
-// selfReadReasons is about programs under test that were read as files, by themselves or by others.
-func (d *decider) selfReadReasons(t *touched) []Reason {
+// asFileReasons is about programs under test that were read as files. An exception for a program
+// that reads itself must not cover others, so the reason says who it was.
+func (d *decider) asFileReasons(t *touched) []Reason {
 	var out []Reason
-	for main := range t.selfRead {
-		if p := d.programs[main]; p == nil || p.differs {
-			out = append(out, Reason{RowFile, "the program " + main + ", read as a file"})
+	for r := range t.asFile {
+		if p := d.programs[r.main]; p != nil && !p.differs {
+			continue
 		}
+		who := "another program"
+		if r.itself {
+			who = "itself"
+		}
+		out = append(out, Reason{RowFile, "the program " + r.main + ", read as a file by " + who})
 	}
 	return out
 }
