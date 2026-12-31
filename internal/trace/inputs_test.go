@@ -250,7 +250,11 @@ func TestRestarts(t *testing.T) {
 		p := r.one(rec, "srv")
 		want(t, rec.Name, p.Hit, "main.main", "main.serve")
 		if !p.Ended || p.Born != i || len(rec.Procs) != 2 {
-			t.Errorf("record %d: %+v", i, p)
+			var all []string
+			for _, o := range rec.Procs {
+				all = append(all, fmt.Sprintf("%d %s %q born %d ended %v merged %d hit %d", o.ID, o.Exe, o.Args, o.Born, o.Ended, o.Merged, len(o.Hit)))
+			}
+			t.Errorf("record %d: ended %v, born %d, processes:\n%s", i, p.Ended, p.Born, strings.Join(all, "\n"))
 		}
 		d := r.one(rec, "restarts")
 		if len(d.Conns) != 1 || !d.Conns[0].Recorded {
