@@ -81,11 +81,12 @@ Clock, random numbers, thread timing, and what an earlier test left behind in a 
 
 What the recorder does not see. An independent review (31 December) found 29 ways to use an input that left no entry and no warning. 25 are repaired. These are left, and each has a test that shows it (`knownGaps` in `internal/trace/silent_test.go`) or is written down here only:
 
-- **Anybody who is not recorded and takes part:** a client that asks a recorded server for something, a program that changes a file which the run made, one that hands over an open file. So everything that takes part in a test must run under the recorder. A server that is contacted, a pipe that the command was started with and a folder that is watched do give an entry or a warning.
+- **Anybody who is not recorded and takes part:** a client that asks a recorded server for something, a program that changes a file which the run made, one that hands over an open file. So everything that takes part in a test must run under the recorder. A server that is contacted, a pipe as the command's standard input and a folder that is watched do give an entry or a warning. The command gets standard input, output and error, and no other open file of whoever calls `reach record`: GitHub's runner leaves a pipe of its own open in every step, and with it no test could ever be skipped. A command that needs another open file fails while it is recorded, and that is seen.
 - Assembly that is entered past its first instruction is not listed as entered. A change in it counts as changed data, for everyone who can reach it.
 - `/proc`, `/sys` and `/dev` are not recorded, apart from `/dev/shm`, the environment in `/proc`, and files reached through them.
+- A program built with a profile (`-pgo`, or a `default.pgo`): `reach arm` refuses it. The recorder reads the arguments of a few functions, such as `syscall.Getenv`, and with a profile the compiler can copy those into their callers. Build with `-pgo=off` for the tests.
 - C code in a Go program: it is asked for nothing, so such a program counts as having read every variable. The studies build without C.
-- A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded.
+- A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded. The C library opens UDP sockets towards addresses only to sort them, and the recorder can not tell that from real use, because what is written to an open socket is not followed. A project declares such an address with its reason.
 
 ## Stop rules (fixed before any result)
 

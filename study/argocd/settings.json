@@ -27,7 +27,8 @@
   {"Addr": "*:53", "Key": "machine", "Files": [], "Why": "name lookups; no name in them comes from the source tree of Argo CD without a recorded program asking for it"},
   {"Addr": "/dev/log", "Key": "machine", "Files": [], "Why": "the system log: written to, never read"},
   {"Addr": "/run/dbus/system_bus_socket", "Key": "machine", "Files": [], "Why": "sshd tells the login service of the machine image about a session"},
-  {"Addr": "/run/systemd/userdb/*", "Key": "machine", "Files": [], "Why": "looks up users of the machine image"}
+  {"Addr": "/run/systemd/userdb/*", "Key": "machine", "Files": [], "Why": "looks up users of the machine image"},
+  {"Addr": "*:2222", "Key": "machine", "Files": [], "Why": "sshd and ssh ask the C library for an address. To sort the addresses it opens a UDP socket towards each and sends nothing (seen with strace). The server that listens on this port is recorded, and a TCP connection to it does not need this entry"}
  ],
  "Outside": "every version runs in one container image, whose digest is part of the build description",
  "Ignore": [
