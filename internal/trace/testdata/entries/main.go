@@ -91,10 +91,10 @@ func work() { done++ }
 
 var done int
 
-// forkRuns enters a function, and then a copy of this process enters it again in the next part.
+// forkRuns enters a function, and then a copy of this process enters it before the next mark.
 func forkRuns(string) string {
-	work()
 	mk.Mark("setup", true)
+	work() // its trap is gone now, until the next mark
 	pid, _, e := syscall.RawSyscall6(syscall.SYS_CLONE, uintptr(syscall.SIGCHLD), 0, 0, 0, 0, 0)
 	if e != 0 {
 		panic(e)
