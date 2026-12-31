@@ -74,6 +74,7 @@ func (j *Judge) judge(c change.Change, r *Result) error {
 	r.Seconds["base"] = time.Since(start).Seconds()
 	for _, t := range r.Broken {
 		if why := r.Plans.A.Reasons[t]; len(why) > 0 {
+			why = why[:min(len(why), 5)] // enough to see why, not the whole plan
 			if r.BrokenReasons == nil {
 				r.BrokenReasons = map[string][]string{}
 			}

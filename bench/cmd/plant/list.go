@@ -4,9 +4,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"testreach/bench/internal/argo"
@@ -61,13 +63,28 @@ func baseSkips(m *argo.Machine, names []string, sabotage bool) error {
 	}
 	fmt.Printf("no change: the plan runs %d of %d tests\n", selected, len(names))
 	if selected == len(names) {
-		fmt.Printf("why: %s %v %v\n", p.A.NoAnswer, p.A.Everything, p.A.Reasons[names[0]])
+		fmt.Printf("why: %s %v\n%s", p.A.NoAnswer, p.A.Everything, reasons(p.A.Reasons))
 		if sabotage {
 			return nil
 		}
 		return fmt.Errorf("the plan runs every test for no change: %s %v %v", p.A.NoAnswer, p.A.Everything, p.A.Reasons[names[0]])
 	}
 	return nil
+}
+
+// reasons lists each reason once with the number of tests it makes run.
+func reasons(of map[string][]string) string {
+	n := map[string]int{}
+	for _, list := range of {
+		for _, why := range list {
+			n[why]++
+		}
+	}
+	lines := slices.Sorted(maps.Keys(n))
+	for i, why := range lines {
+		lines[i] = fmt.Sprintf("  %d tests: %s\n", n[why], why)
+	}
+	return strings.Join(lines, "")
 }
 
 // rebuilds plants a new file and then an edit in a library of the module cache, and checks

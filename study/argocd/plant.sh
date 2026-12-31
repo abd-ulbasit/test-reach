@@ -15,6 +15,13 @@ snap)
 	# The two facts that snapshots.sh states. Without them the outside servers of the settings
 	# do not count as declared.
 	K3S_VERSION=$(sed -n 's/^: "${K3S_VERSION:=\(.*\)}"$/\1/p' "$here/run/env.sh")
+	# snapshots.sh cleans the checkout first, so it has no dist/ then. The programs that the
+	# tests run are moved out of the way for the snapshot, which builds its own.
+	if [ -d dist ]; then
+		aside=$(mktemp -d "${out%/*}/aside.XXXXXX")
+		mv dist "$aside/dist"
+		trap 'mv "$aside/dist" dist; rmdir "$aside"' EXIT
+	fi
 	"$reach" snap -C "$PWD" -pkg ./cmd -test ./test/e2e \
 		-buildflag "$GCFLAGS" -ldflags "$LDFLAGS" -envfile "$envfile" \
 		-fact "k3s=${K3S_VERSION:?}" -fact "machine=${MACHINE:?for example ubuntu-24.04-arm}" \

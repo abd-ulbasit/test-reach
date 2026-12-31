@@ -106,10 +106,8 @@ func (m *Machine) ask(config, snapshot, list string, recs, tests []string) (plan
 	a.Everything = plan.Everything
 	for _, d := range plan.Tests {
 		a.Selected[d.Test] = d.Run
-		for i, r := range d.Reasons {
-			if i < 5 {
-				a.Reasons[d.Test] = append(a.Reasons[d.Test], r.Row+" "+r.What)
-			}
+		for _, r := range d.Reasons {
+			a.Reasons[d.Test] = append(a.Reasons[d.Test], r.Row+" "+r.What)
 		}
 	}
 	return a, nil
