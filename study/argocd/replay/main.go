@@ -97,6 +97,11 @@ func run(project, commits, snaps, recA, recB, config, times, recorded, part, out
 	if s.recorded, err = snap.Load(filepath.Join(snaps, recorded+".snap")); err != nil {
 		return err
 	}
+	others := otherBuilds(s.recorded, slices.Concat(s.a, s.b))
+	fmt.Printf("%d recorded programs are another build than in the snapshot of %s\n", len(others), recorded)
+	for _, o := range others {
+		fmt.Println("  " + o)
+	}
 	s.sums, s.answers, s.why = bufio.NewWriter(files["sums.tsv"]), bufio.NewWriter(files["answers.tsv"]), bufio.NewWriter(files["why.tsv"])
 	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything\tbest\tbest_s"+s.programs.column())
 	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat\trefusal_row\trefusal\tbest")

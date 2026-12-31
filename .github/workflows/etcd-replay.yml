@@ -92,10 +92,13 @@ jobs:
           rm -rf snapdown
           echo "$(ls rec-1 | wc -l) and $(ls rec-2 | wc -l) recordings, $(ls snaps | wc -l) snapshots"; du -sh snaps rec-*; df -h /
       - name: replay
+        shell: bash
         env:
           PART: ${{ matrix.part }}/${{ inputs.of || '6' }}
         run: |
           mkdir -p "$RUNNER_TEMP/replayed"
+          grep -v '^#' /etc/resolv.conf
+          go test ./study/... ./internal/rule
           python3 study/etcd/times.py "$RUNNER_TEMP/results.tsv" > "$RUNNER_TEMP/replayed/times.tsv"
           cp "$RUNNER_TEMP/results.tsv" "$RUNNER_TEMP/replayed/results.tsv"
           python3 study/etcd/bare.py study/etcd/settings.json > "$RUNNER_TEMP/bare.json"
@@ -104,7 +107,8 @@ jobs:
             out=$RUNNER_TEMP/${as%%:*}
             /usr/bin/time -v "$RUNNER_TEMP/replay" -project etcd -commits study/etcd/commits.tsv -config "${as#*:}" \
               -recorded ebc79446e22b1771bc940bc5833cb7f5ecf01383 -snaps "$RUNNER_TEMP/snaps" -a "$RUNNER_TEMP/rec-1" -b "$RUNNER_TEMP/rec-2" \
-              -times "$RUNNER_TEMP/replayed/times.tsv" -part "$PART" -o "$out"
+              -times "$RUNNER_TEMP/replayed/times.tsv" -part "$PART" -o "$out" | tee "$RUNNER_TEMP/replay.log"
+            mv "$RUNNER_TEMP/replay.log" "$out/replay.log"
             gzip "$out"/{answers,why,alone}.tsv
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
