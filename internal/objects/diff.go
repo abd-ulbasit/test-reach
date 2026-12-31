@@ -106,9 +106,7 @@ func Compare(old, new *Program) *Diff {
 	for _, k := range keys {
 		d.Changed = append(d.Changed, compareKey(k, old.Symbols[k], new.Symbols[k])...)
 	}
-	for _, name := range oneSided(old.LinkVars, new.LinkVars) {
-		d.LinkVars = append(d.LinkVars, name)
-	}
+	d.LinkVars = oneSided(old.LinkVars, new.LinkVars)
 	d.Unexplained = oneSided(old.Unexplained, new.Unexplained)
 	for _, n := range oneSided(set(old.Unresolved), set(new.Unresolved)) {
 		d.Unexplained = append(d.Unexplained, "unresolved: "+n)
@@ -117,10 +115,10 @@ func Compare(old, new *Program) *Diff {
 	return d
 }
 
-func set(l []string) map[string]bool {
-	m := make(map[string]bool, len(l))
+func set(l []string) map[string]struct{} {
+	m := make(map[string]struct{}, len(l))
 	for _, s := range l {
-		m[s] = true
+		m[s] = struct{}{}
 	}
 	return m
 }

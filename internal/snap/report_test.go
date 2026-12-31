@@ -3,6 +3,7 @@ package snap
 // The comparison, the tree and the build settings, without compiling anything.
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,7 +45,7 @@ func TestReportRows(t *testing.T) {
 	if r.OldCommit != "1" || r.NewCommit != "2" || !slices.Equal(r.OnlyOld, []string{"was"}) || !slices.Equal(r.OnlyNew, []string{"is"}) || r.Programs["both"] == nil || len(r.Programs) != 1 {
 		t.Errorf("%+v", r)
 	}
-	if same := Compare(old, old); same.Tool || len(same.Env)+len(same.Build)+len(same.Tree) > 0 {
+	if same := Compare(old, old); same.Tool || same.EnvWhole || len(same.Env)+len(same.Build)+len(same.Tree) > 0 {
 		t.Errorf("one snapshot against itself: %+v", same)
 	}
 }
@@ -134,5 +135,66 @@ func TestReportPrint(t *testing.T) {
 	}
 	if strings.Contains(b.String(), "t3") || strings.Count(b.String(), "no difference") != 1 {
 		t.Errorf("printed:\n%s", b.String())
+	}
+}
+
+// One difference of any kind is enough for a program not to be called unchanged.
+func TestReportPrintOneDifference(t *testing.T) {
+	for name, d := range map[string]*objects.Diff{
+		"symbol": {Changed: []objects.Change{{}}}, "-X": {LinkVars: []string{"v"}}, "unexplained": {Unexplained: []string{"u"}},
+		"order": {InitOrder: true}, "godebug": {GoDebug: true}, "version": {GoVersion: true}, "modules": {Modules: true},
+	} {
+		var b strings.Builder
+		(&Report{OldCommit: "aaa", NewCommit: "bbb", Build: []string{"x", "y"}, Programs: map[string]*objects.Diff{"p": d}}).Print(&b, 2)
+		if got := b.String(); strings.Contains(got, "no difference") || strings.Contains(got, "more") || !strings.HasPrefix(got, "old aaa\nnew bbb\n") {
+			t.Errorf("%s:\n%s", name, got)
+		}
+	}
+}
+
+// What git lists and what is on disk can differ; links are never followed.
+func TestTreeListing(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	run := func(dir string, args ...string) {
+		out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput()
+		must(t, wrap(err, out))
+	}
+	write(t, filepath.Join(outside, "secret"), "x\n")
+	run(outside, "init", "-q")
+	run(dir, "init", "-q")
+	write(t, filepath.Join(dir, "deleted"), "x\n")
+	run(dir, "add", "deleted")
+	must(t, os.Remove(filepath.Join(dir, "deleted")))
+	write(t, filepath.Join(dir, "nested", "inner"), "x\n")
+	run(filepath.Join(dir, "nested"), "init", "-q")
+	write(t, filepath.Join(dir, "z"), "x\n")
+	must(t, os.Symlink(outside, filepath.Join(dir, "link")))
+	tk := &taker{dir: dir, root: dir, env: os.Environ(), files: map[string]bool{}}
+	tree, err := tk.tree()
+	must(t, err)
+	got := slices.Sorted(maps.Keys(tree))
+	if !slices.Equal(got, []string{".", "link", "nested", "nested/inner", "z"}) {
+		t.Errorf("tree: %v", got)
+	}
+	if e := tree["link"]; e.Type != "link" || e.Exec || e.Target != outside {
+		t.Errorf("a link: %+v", e)
+	}
+}
+
+// A folder is what it holds. Its own time says nothing, and it changes when a file of the
+// tree did not.
+func TestTreeWrittenTimes(t *testing.T) {
+	dir := t.TempDir()
+	out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput()
+	must(t, wrap(err, out))
+	write(t, filepath.Join(dir, "sub", "f"), "x\n")
+	tk := &taker{dir: dir, root: dir, env: os.Environ(), files: map[string]bool{}}
+	before, err := tk.reading()
+	must(t, err)
+	must(t, os.Chtimes(filepath.Join(dir, "sub"), later, later))
+	after, err := tk.reading()
+	must(t, err)
+	if path := before.changed(after); path != "" {
+		t.Error("changed:", path)
 	}
 }

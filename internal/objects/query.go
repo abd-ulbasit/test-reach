@@ -31,7 +31,7 @@ func (p *Program) keys(plain string) []string {
 	p.index.once.Do(func() {
 		m := map[string][]string{}
 		for key, l := range p.Symbols {
-			if len(l) > 0 && l[0].Kind == Func {
+			if l[0].Kind == Func {
 				n := PlainName(l[0].Name)
 				m[n] = append(m[n], key)
 			}
@@ -127,7 +127,7 @@ func (p *Program) Reach(changed map[string]bool) map[string][]string {
 	}
 	out := map[string][]string{}
 	for key, l := range found {
-		if s := p.Symbols[key]; len(s) > 0 && s[0].Kind == Func {
+		if s := p.Symbols[key]; s[0].Kind == Func {
 			name := PlainName(s[0].Name)
 			out[name] = append(out[name], l...)
 		}
@@ -170,7 +170,7 @@ func (p *Program) Callers(name string) []string {
 			from = append(from, key)
 		}
 	}
-	out := map[string]bool{}
+	out := map[string]struct{}{}
 	for _, key := range from {
 		p.owners(key, users, out)
 	}
@@ -178,8 +178,8 @@ func (p *Program) Callers(name string) []string {
 }
 
 // owners adds the functions that stand behind one mentioning symbol.
-func (p *Program) owners(start string, users map[string][]string, out map[string]bool) {
-	seen := map[string]bool{start: true}
+func (p *Program) owners(start string, users map[string][]string, out map[string]struct{}) {
+	seen := map[string]bool{} // start may come round once more, which changes nothing
 	queue := []string{start}
 	found := false
 	for len(queue) > 0 {
@@ -188,10 +188,10 @@ func (p *Program) owners(start string, users map[string][]string, out map[string
 		s := p.Symbols[key][0]
 		switch {
 		case s.Kind == Func:
-			out[PlainName(s.Name)], found = true, true
+			out[PlainName(s.Name)], found = struct{}{}, true
 			continue
 		case s.Kind != Data || len(users[key]) == 0:
-			out[Unknown] = true
+			out[Unknown] = struct{}{}
 		}
 		for _, u := range users[key] {
 			if !seen[u] {
@@ -201,6 +201,6 @@ func (p *Program) owners(start string, users map[string][]string, out map[string
 		}
 	}
 	if !found {
-		out[Unknown] = true
+		out[Unknown] = struct{}{}
 	}
 }

@@ -89,6 +89,72 @@ func TestCallers(t *testing.T) {
 	}
 }
 
+func TestReachLookups(t *testing.T) {
+	p := program(
+		Symbol{Key: "main.v<0>", Kind: Data},
+		Symbol{Key: "a.com/x%2ey.v<0>", Kind: Data},
+		Symbol{Key: "main.f", Kind: Func},
+	)
+	for name, want := range map[string]string{"main.v": "main.v<0>", "a.com/x.y.v": "a.com/x%2ey.v<0>"} {
+		if key, ok := p.VarKey(name); !ok || key != want {
+			t.Errorf("VarKey(%s) = %q %v", name, key, ok)
+		}
+	}
+	for _, name := range []string{"main.f", "main.none", "v"} {
+		if key, ok := p.VarKey(name); ok || key != "" {
+			t.Errorf("VarKey(%s) = %q %v", name, key, ok)
+		}
+	}
+	if !p.Has("main.f") || p.Has("main.none") || p.Has("main.v<0>") {
+		t.Error("Has")
+	}
+	for i := range 8 {
+		p.Symbols["w"+strconv.Itoa(i)] = []Symbol{{Key: "w" + strconv.Itoa(i), Name: "main.f", Kind: Func}}
+	}
+	p.index = nil
+	if got := p.KeysNamed("main.f.abi0"); len(got) != 9 || !slices.IsSorted(got) {
+		t.Errorf("keys of main.f: %v", got)
+	}
+}
+
+// Two functions of one name, such as a wrapper for another ABI, are answered together.
+func TestReachMergesOneName(t *testing.T) {
+	changed := map[string]bool{}
+	symbols := []Symbol{}
+	for i := range 7 {
+		v := "v" + strconv.Itoa(i)
+		symbols, changed[v] = append(symbols, Symbol{Key: v, Kind: Data}), true
+	}
+	p := program(symbols...)
+	p.Symbols["f<0>"] = []Symbol{{Key: "f<0>", Name: "f", Kind: Func, Refs: []string{"v6", "v4", "v2", "v1"}}}
+	p.Symbols["f<1>"] = []Symbol{{Key: "f<1>", Name: "f", Kind: Func, Refs: []string{"v5", "v3", "v2", "v0"}}}
+	for range 20 {
+		if got := p.Reach(changed)["f"]; !slices.Equal(got, []string{"v0", "v1", "v2", "v3", "v4"}) {
+			t.Fatalf("got %v", got)
+		}
+	}
+}
+
+func TestCallersThroughChains(t *testing.T) {
+	for name, c := range map[string]struct {
+		symbols []Symbol
+		want    []string
+	}{
+		"a func is where it ends":           {[]Symbol{{Key: "f", Kind: Func, Calls: []string{"asked"}}, {Key: "g", Kind: Func, Refs: []string{"f"}}}, []string{"f"}},
+		"data in a circle":                  {[]Symbol{{Key: "one", Kind: Data, Calls: []string{"asked"}, Refs: []string{"two"}}, {Key: "two", Kind: Data, Refs: []string{"one"}}}, []string{Unknown}},
+		"a method table that a func uses":   {[]Symbol{{Key: "type:T", Kind: Type, Calls: []string{"asked"}}, {Key: "f", Kind: Func, Refs: []string{"type:T"}}}, []string{Unknown, "f"}},
+		"a lost mention beside a found one": {[]Symbol{{Key: "hook", Kind: Data, Calls: []string{"asked"}}, {Key: "f", Kind: Func, Refs: []string{"hook"}}, {Key: "lonely", Kind: Data, Refs: []string{}}, {Key: "data", Kind: Data, Refs: []string{"hook"}}}, []string{Unknown, "f"}},
+	} {
+		p := program(append(c.symbols, Symbol{Key: "asked", Kind: Func})...)
+		if got := p.Callers("asked"); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if got := program(Symbol{Key: "f", Kind: Func}).Callers("none"); got != nil {
+		t.Errorf("callers of nothing: %v", got)
+	}
+}
+
 func TestCompareVariants(t *testing.T) {
 	a := Symbol{Key: "k", Kind: Data, Pkg: "a", Code: Hash{1}}
 	b := Symbol{Key: "k", Kind: Data, Pkg: "b", Code: Hash{2}}
