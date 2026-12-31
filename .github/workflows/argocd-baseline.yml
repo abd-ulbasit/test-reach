@@ -1,5 +1,5 @@
 # Do Argo CD's end-to-end tests pass on this kind of machine at all, without the recorder?
-# Runs the slice of tests once with shared servers and once with fresh servers for every test.
+# Runs a list of tests with shared servers, as Argo CD does, or with fresh servers for every test.
 name: argocd-baseline
 on:
   workflow_dispatch:
@@ -7,19 +7,25 @@ on:
       runner:
         description: ubuntu-24.04-arm or ubuntu-24.04
         default: ubuntu-24.04-arm
+      list:
+        description: slice-list.tsv (55 tests) or all-tests.tsv (597 tests)
+        default: slice-list.tsv
+      servers:
+        description: 'shared, fresh or both, as a JSON list'
+        default: '["shared","fresh"]'
 permissions:
   contents: read
 env:
   GOTOOLCHAIN: local
 jobs:
   slice:
-    name: slice, ${{ matrix.servers }} servers
+    name: ${{ inputs.list }}, ${{ matrix.servers }} servers
     strategy:
       fail-fast: false
       matrix:
-        servers: [shared, fresh]
+        servers: ${{ fromJSON(inputs.servers) }}
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 150
+    timeout-minutes: 340
     env:
       WORK: /opt/reach-study/work
       SRC: /opt/reach-study/argo-cd
@@ -37,7 +43,9 @@ jobs:
       - run: study/argocd/run/setup.sh
       - run: study/argocd/run/up.sh
         if: matrix.servers == 'shared'
-      - run: study/argocd/run/run-slice.sh ${{ matrix.servers == 'fresh' && '--fresh' || '' }}
+      - run: study/argocd/run/run-slice.sh ${{ matrix.servers == 'fresh' && '--fresh' || '' }} "study/argocd/run/$LIST"
+        env:
+          LIST: ${{ inputs.list }}
       - run: sudo chmod -R a+rX /opt/reach-study/work
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
