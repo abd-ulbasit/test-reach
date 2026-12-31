@@ -36,16 +36,19 @@ type Input struct {
 func Load(in Input) (*Program, error) {
 	all := append([]Archive{{"main", in.Main}}, in.Deps...)
 	slices.SortFunc(all, func(a, b Archive) int { return strings.Compare(a.Pkg, b.Pkg) })
-	tables, pkgs, version, err := readTables(all, in.CacheDir)
-	if err != nil {
-		return nil, fmt.Errorf("reading the packages of %s: %w", in.Root, err)
-	}
-	p := &Program{Root: in.Root, GoVersion: version, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules))}
+	p := &Program{Root: in.Root, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules))}
 	p.LinkVars, _ = SplitLinkFlags(in.LdFlags)
+	// Linking comes before reading: the linker of a large program needs gigabytes, and so do
+	// the tables.
 	kept, err := link(p, in)
 	if err != nil {
 		return nil, fmt.Errorf("linking %s: %w", in.Root, err)
 	}
+	tables, pkgs, version, err := readTables(all, in.CacheDir)
+	if err != nil {
+		return nil, fmt.Errorf("reading the packages of %s: %w", in.Root, err)
+	}
+	p.GoVersion = version
 	if err := assemble(p, pkgs, tables, kept.keptNames, in.Test); err != nil {
 		return nil, fmt.Errorf("assembling %s: %w", in.Root, err)
 	}
