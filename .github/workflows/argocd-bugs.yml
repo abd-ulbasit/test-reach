@@ -97,9 +97,10 @@ jobs:
         env:
           ROUND: ${{ fromJSON(needs.settings.outputs.run).round }}
           CHANGES: ${{ fromJSON(needs.settings.outputs.run).changes }}
+          SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
         run: |
           "$PLANT" list -repo . -reach "$REACH" -recs /opt/reach-study/rec -out /opt/reach-study/out \
-            -round "$ROUND" -n "$CHANGES"
+            -round "$ROUND" -n "$CHANGES" -sabotage="$SABOTAGE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

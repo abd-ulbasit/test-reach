@@ -84,7 +84,7 @@ func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, er
 	if err := m.Base(); err != nil {
 		return nil, err
 	}
-	if err := baseSkips(m, names); err != nil {
+	if err := baseSkips(m, names, sabotage); err != nil {
 		return nil, err
 	}
 	if err := m.Restart(); err != nil {
