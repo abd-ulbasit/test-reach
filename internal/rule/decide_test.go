@@ -661,8 +661,24 @@ func TestNewTestWithoutARow(t *testing.T) {
 	}
 }
 
+func TestMatch(t *testing.T) {
+	for _, c := range []struct {
+		pattern, path string
+		want          bool
+	}{
+		{"docs/**", "docs/a/b.md", true}, {"docs/**", "docs", true}, {"docs/**", "docs2/a", false}, {"docs/**", "x/docs/a", false},
+		{"*.md", "a.md", true}, {"*.md", "x/a.md", false},
+		{"**/*.md", "a.md", true}, {"**/*.md", "x/y/a.md", true}, {"**/*.md", "x/a.md/b", false}, {"**/*.md", "x/a.mdx", false},
+		{"Makefile", "Makefile", true}, {"Makefile", "x/Makefile", false}, {"[", "[", false},
+	} {
+		if got := match(c.pattern, c.path); got != c.want {
+			t.Errorf("match(%q, %q) = %v", c.pattern, c.path, got)
+		}
+	}
+}
+
 func TestSettingsMustBeComplete(t *testing.T) {
-	for _, s := range []string{`{}`, `{"BuildInputs":[],"MinRecordings":0}`, `{"BuildInputs":["["],"MinRecordings":1}`, `{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path":"docs/**"}]}`, `{"BuildInputs":[],"MinRecordings":1,"Typo":true}`,
+	for _, s := range []string{`{}`, `{"BuildInputs":["**/["],"MinRecordings":1}`, `{"BuildInputs":[],"MinRecordings":0}`, `{"BuildInputs":["["],"MinRecordings":1}`, `{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path":"docs/**"}]}`, `{"BuildInputs":[],"MinRecordings":1,"Typo":true}`,
 		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "", "Key": "k", "Why": "w", "Files": []}]}`,
 		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "", "Why": "w", "Files": []}]}`,
 		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "k", "Why": "", "Files": []}]}`,

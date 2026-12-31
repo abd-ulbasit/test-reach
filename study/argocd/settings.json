@@ -1,0 +1,29 @@
+{
+ "BuildInputs": ["Makefile", "test/container/**", "hack/installers/**", "hack/tool-versions.sh", "hack/install.sh", "hack/goreman-start.sh", "VERSION", ".github/workflows/ci-build.yaml", "Procfile"],
+ "Harmless": [
+  {"Path": "docs/**", "Why": "text for people; Argo CD's own path filter leaves it out of the e2e job"},
+  {"Path": "mkdocs.yml", "Why": "settings of the documentation site"},
+  {"Path": "**/*.md", "Why": "text for people; Argo CD's own path filter leaves it out. A compiled-in one is compared as data"},
+  {"Path": ".github/**", "Why": "other jobs; Argo CD's own path filter leaves it out, except ci-build.yaml, which is a build input here"},
+  {"Path": "ui/**", "Why": "the web page; the e2e job builds with an empty one, and compiled-in files are compared as data"},
+  {"Path": "notifications_catalog/**", "Why": "Argo CD's own path filter leaves it out"},
+  {"Path": "examples/**", "Why": "Argo CD's own path filter leaves it out"},
+  {"Path": "renovate-presets/**", "Why": "settings of the update bot"},
+  {"Path": "renovate.json", "Why": "settings of the update bot"},
+  {"Path": "sonar-project.properties", "Why": "settings of a code scanner"},
+  {"Path": ".golangci.yaml", "Why": "settings of the linter"},
+  {"Path": "CODEOWNERS", "Why": "who reviews"},
+  {"Path": "OWNERS", "Why": "who reviews"},
+  {"Path": "SECURITY-INSIGHTS.yml", "Why": "text about the project"},
+  {"Path": "hack/tools/**", "Why": "a module of its own with code generators; the e2e job builds none of them"},
+  {"Path": "hack/update-*.sh", "Why": "run by hand or by the bot to write files that are then committed"},
+  {"Path": "hack/generate-*.sh", "Why": "writes files that are then committed; the committed files are what is built"},
+  {"Path": "**/*.proto", "Why": "source of generated Go files; the committed Go files are what is built"},
+  {"Path": "test/e2e/shard-weights.txt", "Why": "only decides which of the parallel jobs runs a test"},
+  {"Path": "Dockerfile*", "Why": "images for users and for the web page; the e2e job runs plain processes"}
+ ],
+ "Servers": [],
+ "Outside": "every version runs in one container image, whose digest is part of the build description",
+ "Ignore": [],
+ "MinRecordings": 2
+}

@@ -95,19 +95,22 @@ func (c *Config) check() error {
 	return nil
 }
 
-// match tells whether a pattern covers a path. "x/**" covers x and all below it; a star does not
-// cross a slash. A broken pattern matches nothing, which is the safe side for every caller except
+// match tells whether a pattern covers a path. "x/**" covers x and all below it, "**/*.md" covers
+// every file of that name in any folder; a star alone does not cross a slash. A broken pattern matches nothing, which is the safe side for every caller except
 // BuildInputs, where validPattern has refused it before.
 func match(pattern, name string) bool {
 	if below, ok := strings.CutSuffix(pattern, "/**"); ok {
 		return name == below || strings.HasPrefix(name, below+"/")
+	}
+	if last, ok := strings.CutPrefix(pattern, "**/"); ok {
+		pattern, name = last, path.Base(name)
 	}
 	ok, err := path.Match(pattern, name)
 	return err == nil && ok
 }
 
 func validPattern(p string) error {
-	if _, err := path.Match(strings.TrimSuffix(p, "/**"), "x"); err != nil {
+	if _, err := path.Match(strings.TrimPrefix(strings.TrimSuffix(p, "/**"), "**/"), "x"); err != nil {
 		return fmt.Errorf("settings: pattern %q: %w", p, err)
 	}
 	return nil
