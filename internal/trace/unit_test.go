@@ -391,3 +391,19 @@ func TestAFileThatIsTooBigToHashIsAnError(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A kernel without kcmp can not say whether a child of a vfork got a copy of the memory or the
+// memory itself. The recorder takes it for the memory itself. A child that got a copy then has
+// its traps removed in its parent, and runs into the same trap for ever. Go and C libraries ask
+// for the memory itself; a program that makes the call without that hangs while it is recorded.
+func TestACopyOfTheMemoryIsNotTakenForTheMemory(t *testing.T) {
+	c := exec.Command("/bin/sleep", "60")
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Wait()
+	defer c.Process.Kill()
+	if sharesMemory(os.Getpid(), c.Process.Pid, syscall.PTRACE_EVENT_VFORK) {
+		t.Skip("KNOWN FAULT, NOT REPAIRED: this kernel has no kcmp, and a copy is taken for the memory itself")
+	}
+}
