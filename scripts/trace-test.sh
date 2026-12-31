@@ -32,7 +32,7 @@ build_recorder_only() {
 (
 	cd "$root/internal/trace/testdata"
 	export GOTOOLCHAIN="$tdgo"
-	for p in straight race child forker server timer env lines files conn asm sig reexec held types srv restarts watch; do
+	for p in straight race child forker server timer env lines files conn asm sig reexec held types srv restarts watch preempt; do
 		go build -p 2 -o "$out/bin/td/$p" "./$p"
 	done
 	# "go tool covdata" would compile itself inside the small container: build it here.

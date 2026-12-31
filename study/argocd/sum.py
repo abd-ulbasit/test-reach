@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Adds up the parts of a replay: how much of the test time could have been skipped.
+
+  sum.py FOLDER...     each FOLDER holds sums.tsv, why.tsv.gz and answers.tsv.gz of one part
+
+"fitted" lets a recording of a newer version speak for an older one; "as it is" does not, so it is
+the safe lower end. The two columns for Go's own cache are upper ends: they leave out that a file
+read by a test may have changed, and the first one would even be wrong when only a server changed.
+"""
+import collections, csv, gzip, sys
+
+
+def rows(name, zipped):
+    out = []
+    for folder in sys.argv[1:]:
+        with (gzip.open(f"{folder}/{name}.tsv.gz", "rt") if zipped else open(f"{folder}/{name}.tsv")) as f:
+            out += csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+    return out
+
+
+sums, why, answers = rows("sums", False), rows("why", True), rows("answers", True)
+shas = [r["sha"] for r in sums]
+assert len(shas) == len(set(shas)), "a commit is there twice"
+kinds = ["code", "library", *sorted({r["kind"] for r in sums} - {"code", "library"})]
+print(f"commits: {len(sums)}, tests in each: {', '.join(sorted({r['tests'] for r in sums}))}\n")
+print("share of the test time that could be skipped, all commits of a kind together")
+print(f"{'kind':14}{'commits':>8}{'fitted':>9}{'as it is':>10}{'Go, test program':>18}{'Go, all programs':>18}{'nothing skipped':>17}{'all skipped':>13}")
+for kind in kinds + ["all"]:
+    of = [r for r in sums if kind in (r["kind"], "all")]
+    total = sum(float(r["seconds"]) for r in of)
+
+    def share(f):
+        return f"{sum(f(r) for r in of) / total:.1%}"
+
+    print(f"{kind:14}{len(of):8}{share(lambda r: float(r['skipped_s'])):>9}{share(lambda r: float(r['asis_s'])):>10}"
+          f"{share(lambda r: float(r['seconds']) * (r['gocache'] == 'skip')):>18}{share(lambda r: float(r['seconds']) * (r['wholecache'] == 'skip')):>18}"
+          f"{sum(r['skipped'] == '0' for r in of):>17}{sum(r['skipped'] == r['tests'] for r in of):>13}")
+
+some = [r for r in sums if 0 < int(r["skipped"]) < int(r["tests"])]
+skips = sum(int(r["skipped_a"]) + int(r["skipped_b"]) for r in some)
+refused = sum(int(r["refused_by_b"]) + int(r["refused_by_a"]) for r in some)
+print(f"\nstop rule 2, on the {len(some)} commits where some tests run and some do not:")
+print(f"  {skips} skips from one recording alone, {refused} of them refused by the other" + (f" ({refused / skips:.1%}, limit 5%)" if skips else ""))
+
+print("\nreason that comes up for the most tests, by commit")
+top = {}
+for r in why:
+    n = int(r["tests"])
+    if n > top.get(r["sha"], (0,))[0]:
+        top[r["sha"]] = (n, r["row"], r["what"])
+kind_of = {r["sha"]: r["kind"] for r in sums}
+for (kind, row), n in collections.Counter((kind_of[s], t[1]) for s, t in top.items()).most_common():
+    print(f"  {n:4} commits  {kind:12} {row}")
+
+print("\nleading reason of each test that runs (commit and test pairs)")
+for row, n in collections.Counter(r["row"] for r in answers if r["both"] == "run").most_common():
+    print(f"  {n:6}  {row}")

@@ -10,8 +10,8 @@ apt-get install -y --no-install-recommends openssh-server nginx fcgiwrap gpg gpg
 # Ubuntu starts these on install; we run our own copies.
 systemctl disable --now redis-server nginx fcgiwrap.socket fcgiwrap || true
 
-# helm, kustomize, git-lfs at the versions and checksums of hack/tool-versions.sh
-for p in helm kustomize git-lfs; do
+# helm, kustomize, git-lfs and oras at the versions and checksums of hack/tool-versions.sh
+for p in helm kustomize git-lfs oras; do
   (cd "$SRC" && BIN="$BIN" INSTALL_SUDO= ./hack/install.sh "$p")
 done
 GOBIN="$BIN" go install github.com/mattn/goreman@v0.3.17
@@ -35,4 +35,4 @@ git config --system user.name "John Doe"
 git config --system user.email john.doe@example.com
 git config --system --add safe.directory '*'
 mkdir -p /run/sshd
-{ redis-server --version; helm version --short; kustomize version; git lfs version; git --version; kubectl version; "$BIN/registry" --version; } | tee "$WORK/logs/versions.txt"
+{ redis-server --version; helm version --short; kustomize version; git lfs version; oras version; git --version; kubectl version; "$BIN/registry" --version; } | tee "$WORK/logs/versions.txt"
