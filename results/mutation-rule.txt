@@ -1,2 +1,0 @@
-allowed   touched.go: `if p := &r.Procs[i]; p.Born < r.Seq {`: `<` in column 31 became `<=` (a process born in this record would be added a second time from the same record, into sets)
-307 changes: 306 caught, 0 ran into the time limit, 1 allowed, 0 survived
