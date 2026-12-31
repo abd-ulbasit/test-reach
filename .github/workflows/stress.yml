@@ -1,0 +1,43 @@
+# Repeats some of the recorder's tests many times. A fault that shows once in fifty runs needs this.
+name: stress
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: which tests, a pattern for go test -run
+        default: TestRace|TestRestarts|TestRealSigtrap
+      count:
+        description: how often, per job
+        default: "20"
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  repeat:
+    name: ${{ matrix.cpu }} ${{ matrix.n }}
+    strategy:
+      fail-fast: false
+      matrix:
+        cpu: [arm64, x86]
+        n: [1, 2]
+    runs-on: ${{ matrix.cpu == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go test -timeout 55m -count "$COUNT" -run "$RUN" -v ./internal/trace 2>&1 | grep -v '^=== RUN' | tee stress.txt; exit "${PIPESTATUS[0]}"
+        env:
+          RUN: ${{ inputs.run }}
+          COUNT: ${{ inputs.count }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: stress-${{ matrix.cpu }}-${{ matrix.n }}
+          path: stress.txt
+          retention-days: 30
