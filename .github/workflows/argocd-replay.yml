@@ -79,8 +79,6 @@ jobs:
               rm "$f"
               { cat "rec-$order/machine" && rm "rec-$order/machine"; } >> "rec-$order/machine.txt" || echo "not noted" >> "rec-$order/machine.txt"
               { cat "rec-$order/version" && rm "rec-$order/version"; } >> "rec-$order/version.txt" || echo "not noted" >> "rec-$order/version.txt"
-              # Only the tests of this part stay.
-              find "rec-$order" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | grep -vxFf <(cut -f1 times.tsv) | while read -r other; do rm -r "rec-$order/${other:?}"; done || true
             done
           done
           rm -rf down-*

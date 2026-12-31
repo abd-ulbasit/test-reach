@@ -4,7 +4,8 @@
   sum.py FOLDER...     each FOLDER holds sums.tsv, why.tsv.gz and answers.tsv.gz of one part
 
 A part is some of the commits, and maybe only some of the tests. Lines for the same commit are added
-up: each test is decided by itself, so that is the same as asking for all tests at once.
+up. That gives the same as asking for all tests at once, because each part also knows which files
+and programs the other tests used (replay/others.go).
 
 The recordings are of the newest version, and most commits are older. In "as it is" all that was
 recorded counts. "fitted" leaves out functions that the older version does not have. In both, a
