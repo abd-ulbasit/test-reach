@@ -3,6 +3,7 @@ package objects
 // Assembles one program from the tables of its archives and the linker's list of kept names.
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"fmt"
 	"slices"
@@ -77,7 +78,19 @@ func (a *assembler) finish(c rec) (Hash, []rawRef, error) {
 			refs = append(refs, ref)
 		}
 	}
-	return sha256.Sum256(b), refs, nil
+	// Unnamed data can point at unnamed data many levels deep, and each level hands all its
+	// names on. Without this they multiply.
+	slices.SortFunc(refs, func(x, y rawRef) int {
+		return cmp.Or(strings.Compare(x.Name, y.Name), cmp.Compare(bit(x.Key), bit(y.Key)), cmp.Compare(bit(x.Mid), bit(y.Mid)))
+	})
+	return sha256.Sum256(b), slices.Clip(slices.Compact(refs)), nil
+}
+
+func bit(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 type wantRefs struct {

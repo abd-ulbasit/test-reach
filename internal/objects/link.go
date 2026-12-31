@@ -38,13 +38,13 @@ func Load(in Input) (*Program, error) {
 	slices.SortFunc(all, func(a, b Archive) int { return strings.Compare(a.Pkg, b.Pkg) })
 	p := &Program{Root: in.Root, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules))}
 	p.LinkVars, _ = SplitLinkFlags(in.LdFlags)
-	// Linking comes before reading: the linker of a large program needs gigabytes, and so do
-	// the tables.
+	// Linking comes before reading: the linker of a large program needs gigabytes, and so do the
+	// tables, if they hold more than what it keeps.
 	kept, err := link(p, in)
 	if err != nil {
 		return nil, fmt.Errorf("linking %s: %w", in.Root, err)
 	}
-	tables, pkgs, version, err := readTables(all, in.CacheDir)
+	tables, pkgs, version, err := readTables(all, kept.keptNames, in.CacheDir)
 	if err != nil {
 		return nil, fmt.Errorf("reading the packages of %s: %w", in.Root, err)
 	}
@@ -56,17 +56,25 @@ func Load(in Input) (*Program, error) {
 	return p, nil
 }
 
-func readTables(all []Archive, cache string) (map[string]*table, []string, string, error) {
+func readTables(all []Archive, kept keptNames, cache string) (map[string]*table, []string, string, error) {
 	out := make([]*table, len(all))
 	errs := make([]error, len(all))
 	var wg sync.WaitGroup
+	one := names{}
+	var trimming sync.Mutex
 	busy := make(chan bool, 3)
 	for i, a := range all {
 		busy <- true
 		wg.Add(1)
 		go func() {
 			defer func() { <-busy; wg.Done() }()
-			out[i], errs[i] = readTable(a.File, a.Pkg, cache)
+			t, err := readTable(a.File, a.Pkg, cache)
+			if err == nil {
+				trimming.Lock()
+				t.trim(kept, one)
+				trimming.Unlock()
+			}
+			out[i], errs[i] = t, err
 		}()
 	}
 	wg.Wait()
