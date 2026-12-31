@@ -18,7 +18,7 @@ type touched struct {
 	builds   map[string]map[string]bool // program -> SHA-256 of the recorded build
 	selfRead map[string]bool            // programs that were read as a file, not only started
 	files    map[fileUse]struct{}
-	env      map[string]bool     // variables it asked for, "*" for all of them
+	env      map[string]struct{} // variables it asked for, "*" for all of them
 	starts   []map[string]string // what each recording began with, see record.Record.Env
 	conns    map[record.Conn]struct{}
 	doubts   []Reason // reasons to run that need no comparison
@@ -36,7 +36,7 @@ type fileUse struct {
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[string]bool{}, conns: map[record.Conn]struct{}{},
+		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
@@ -77,13 +77,13 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc) {
 		addAll(t.lines, main, p.Lines)
 		addAll(t.types, main, p.Types)
 	} else {
-		t.env["*"] = true // nobody watched what a program that is not Go asked for
+		t.env["*"] = struct{}{} // nobody watched what a program that is not Go asked for
 	}
 	for _, f := range p.Files {
 		t.addFile(f, paths)
 	}
 	for _, e := range p.Env {
-		t.env[e.Name] = true
+		t.env[e.Name] = struct{}{}
 	}
 	for _, c := range p.Conns {
 		t.conns[c] = struct{}{}

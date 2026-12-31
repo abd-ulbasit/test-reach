@@ -279,6 +279,20 @@ func TestRow(t *testing.T) {
 			w.reads(record.File{Op: record.Open, Path: file("link"), Real: "/etc/shop.conf", SHA256: "one", Links: []record.Link{{Path: file("link"), Target: "/etc/shop.conf"}}})
 			w.in.Outside = func(string) (string, bool) { return "two", true }
 		}},
+		{"link in the tree to a file outside, the same now", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link"), Real: "/etc/shop.conf", SHA256: "one", Links: []record.Link{{Path: file("link"), Target: "/etc/shop.conf"}}})
+			w.in.Outside = func(p string) (string, bool) { return "one", p == "/etc/shop.conf" }
+		}},
+		{"file whose real place nobody could tell", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/a.txt"), SHA256: "a"})
+		}},
+		{"missing file outside the tree is a folder now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/none", Real: "/etc/none", Missing: true})
+			w.in.Outside = func(string) (string, bool) { return "", true }
+		}},
+		{"folder outside the tree that was opened is gone", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/certs", Real: "/etc/certs"})
+		}},
 		{"link outside the tree leads to another file now", RowFile, func(w *world) {
 			w.reads(record.File{Op: record.Open, Path: "/etc/current/conf", Real: "/etc/v1/conf", SHA256: "one", Links: []record.Link{{Path: "/etc/current", Target: "v1"}}})
 			w.in.Outside = func(p string) (string, bool) {

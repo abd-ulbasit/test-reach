@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"unsafe"
 
 	"testreach/internal/record"
 )
@@ -61,6 +62,38 @@ func TestLoadKeepsEveryName(t *testing.T) {
 				t.Errorf("got %+v\nwant %+v", r.Procs, want.Procs)
 			}
 		}
+	}
+}
+
+// Equal names must be one string in memory, in all records together. The names are many, because
+// the JSON reader itself shares a few.
+func TestLoadKeepsOneCopy(t *testing.T) {
+	const many = 5000
+	var names []string
+	var files []record.File
+	for i := range many {
+		n := fmt.Sprintf("name %d", i)
+		names, files = append(names, n), append(files, record.File{Path: n, Real: n, SHA256: n})
+	}
+	a, b := t.TempDir(), t.TempDir()
+	for _, dir := range []string{a, b} {
+		save(t, dir, "0000.json", &record.Record{Procs: []record.Proc{{Hit: names, Live: names, Lines: names, Types: names, Files: files}}})
+	}
+	recs, err := LoadRecords([]string{a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copies := map[*byte]bool{}
+	for _, r := range recs {
+		p := r.Procs[0]
+		for i := range many {
+			for _, s := range []string{p.Hit[i], p.Live[i], p.Lines[i], p.Types[i], p.Files[i].Path, p.Files[i].Real, p.Files[i].SHA256} {
+				copies[unsafe.StringData(s)] = true
+			}
+		}
+	}
+	if len(copies) != many {
+		t.Errorf("%d names are in memory %d times", many, len(copies))
 	}
 }
 

@@ -136,11 +136,11 @@ func sameEntry(a, b *snap.Snapshot, p string, v view) bool {
 }
 
 // inside gives the paths of a use that lie in the source tree, relative to it: the path as it was
-// asked for, and the place where it really led.
+// asked for, and the place where it really led. Often they are one.
 func (d *decider) inside(f fileUse) []string {
 	var out []string
 	for _, p := range []string{f.path, f.real} {
-		if r, ok := d.relative(p); ok && !slices.Contains(out, r) {
+		if r, ok := d.relative(p); ok {
 			out = append(out, r)
 		}
 	}
@@ -148,9 +148,6 @@ func (d *decider) inside(f fileUse) []string {
 }
 
 func (d *decider) relative(p string) (string, bool) {
-	if p == "" {
-		return "", false
-	}
 	r, err := filepath.Rel(d.in.Old.Root, p)
 	if err != nil || r == ".." || strings.HasPrefix(r, "../") {
 		return "", false
