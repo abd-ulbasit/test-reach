@@ -405,6 +405,12 @@ func TestRow(t *testing.T) {
 			s.Kind = objects.Type
 			w.replace(s)
 		}},
+		{"type comes, and the list of all types was read", RowData, func(w *world) {
+			w.procs()[1].Types = []string{"*"}
+			s := data("type:[]shop.Tea", "t")
+			s.Kind, s.Str = objects.Type, "[]shop.Tea"
+			w.replace(s)
+		}},
 		{"type nobody looked up comes", "", func(w *world) {
 			s := data("type:struct { A int }", "t")
 			s.Kind = objects.Type
@@ -419,6 +425,7 @@ func TestRow(t *testing.T) {
 			w.cfg.Servers = []Server{{Addr: "10.0.0.9:443", Key: "not there", Why: "pinned", Files: []string{}}}
 		}},
 		{"server nobody recorded", RowServer, func(w *world) { w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}} }},
+		{"nobody listened", "", func(w *world) { w.procs()[1].Conns = []record.Conn{{Addr: "127.0.0.1:81", Nobody: true}} }},
 		{"declared server", "", func(w *world) {
 			w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}}
 			w.cfg.Servers = []Server{{"10.0.0.9:443", "k8s", "the test cluster, version in the build description", []string{"cluster.yaml"}}}

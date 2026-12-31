@@ -20,6 +20,7 @@ type touched struct {
 	sources  map[source]struct{}        // the versions of the source that its recordings saw
 	files    map[fileUse]struct{}
 	env      map[string]struct{} // variables it asked for, "*" for all of them
+	ignored  map[string]struct{} // folders that the recorder left out
 	starts   []map[string]string // what each recording began with, see record.Record.Env
 	conns    map[record.Conn]struct{}
 	doubts   []Reason // reasons to run that need no comparison
@@ -41,7 +42,7 @@ type source struct{ commit, root string }
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]struct{}{}, sources: map[source]struct{}{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
+		selfRead: map[string]struct{}{}, sources: map[source]struct{}{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, ignored: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
@@ -183,6 +184,9 @@ func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 	t.millis += r.Millis
 	t.starts = append(t.starts, r.Env)
 	t.sources[source{r.Commit, r.Root}] = struct{}{}
+	for _, folder := range r.Ignored {
+		t.ignored[folder] = struct{}{}
+	}
 	if r.Status != record.Pass {
 		t.doubt(RowLastResult, "it ended with %q when recorded", r.Status)
 	}
@@ -197,7 +201,22 @@ func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 	for i := range r.Procs {
 		if p := &r.Procs[i]; p.Born < r.Seq {
 			t.addPast(g, r, p, carry)
+			t.addParents(g, p)
 		}
+	}
+}
+
+// addParents adds what the processes did that a running one came from, until it was there: it
+// may go on with a file, a variable or a setting that only they read.
+func (t *touched) addParents(g *run, p *record.Proc) {
+	for p.Parent != 0 {
+		parent := procByID(g.bySeq[p.Born], p.Parent)
+		if parent == nil {
+			t.doubt(RowUnknown, "process %d, from which process %d (%s) came, is missing in record %d", p.Parent, p.ID, p.Exe, p.Born)
+			return
+		}
+		t.addSpan(g, parent, p.Born)
+		p = parent
 	}
 }
 
@@ -207,6 +226,11 @@ func (t *touched) addPast(g *run, r *record.Record, p *record.Proc, carry bool) 
 	if carry {
 		last = r.Seq - 1
 	}
+	t.addSpan(g, p, last)
+}
+
+// addSpan adds what a process did from its start to the end of one record.
+func (t *touched) addSpan(g *run, p *record.Proc, last int) {
 	for seq := p.Born; seq <= last; seq++ {
 		past := g.bySeq[seq]
 		q := procByID(past, p.ID)

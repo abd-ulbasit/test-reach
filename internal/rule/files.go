@@ -151,11 +151,17 @@ func (d *decider) inside(f fileUse) []string {
 }
 
 func (d *decider) relative(p string) (string, bool) {
-	r, err := filepath.Rel(d.in.Old.Root, p)
-	if err != nil || r == ".." || strings.HasPrefix(r, "../") {
+	if !holds(d.in.Old.Root, p) {
 		return "", false
 	}
-	return filepath.ToSlash(r), true
+	r, err := filepath.Rel(d.in.Old.Root, p)
+	return filepath.ToSlash(r), err == nil
+}
+
+// holds tells whether a path is a folder's own or below it. If they can not be compared it is not.
+func holds(folder, p string) bool {
+	r, err := filepath.Rel(folder, p)
+	return err == nil && r != ".." && !strings.HasPrefix(r, "../")
 }
 
 var fileRow = map[record.Op]Row{record.List: RowFolder, record.Readlink: RowLink, onTheWay: RowLink}

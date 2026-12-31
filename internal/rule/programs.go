@@ -27,6 +27,9 @@ const (
 	readBuildInfo = "runtime/debug.ReadBuildInfo"
 	modinfo       = "runtime/debug.modinfo"
 	moduleList    = "runtime.modinfo" // the variable that holds it
+	// In every program this one looks whether the list is one byte long, which it never is: that
+	// keeps the linker from dropping it.
+	keepsModules = "runtime.schedinit"
 )
 
 func (d *decider) comparePrograms() {
@@ -179,6 +182,9 @@ func merge(a, b map[string][]string) map[string][]string {
 	return out
 }
 
+// anyType stands in a recording for a program that went through the list of its types itself.
+const anyType = "*"
+
 // programReasons compares the functions a test entered.
 func (d *decider) programReasons(t *touched) []Reason {
 	var out []Reason
@@ -194,8 +200,12 @@ func (d *decider) programReasons(t *touched) []Reason {
 			out = append(out, p.funcReasons(f)...)
 		}
 		for s := range t.types[main] {
-			for _, name := range p.types[s] {
-				out = append(out, Reason{RowData, name + ", looked up by name"})
+			for printed, names := range p.types {
+				for _, name := range names {
+					if s == printed || s == anyType {
+						out = append(out, Reason{RowData, name + ", looked up by name"})
+					}
+				}
 			}
 			for _, name := range p.anyTypes {
 				out = append(out, Reason{RowData, name + ", perhaps looked up by name"})
@@ -267,7 +277,7 @@ func (p *programDiff) funcReasons(f string) []Reason {
 		switch name := p.data[key]; {
 		case name != moduleList:
 			out = append(out, Reason{RowData, name})
-		case f != modinfo: // that one only hands it on, see buildReasons
+		case f != modinfo && f != keepsModules: // modinfo only hands it on, see buildReasons
 			out = append(out, Reason{RowBuildInfo, f})
 		}
 	}

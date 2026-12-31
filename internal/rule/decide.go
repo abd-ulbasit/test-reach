@@ -86,6 +86,7 @@ func (d *decider) reasons(t *touched) []Reason {
 		r = append(r, Reason{RowNew, fmt.Sprintf("recorded %d times, %d wanted", t.runs, d.in.Config.MinRecordings)})
 	}
 	r = append(r, d.sourceReasons(t)...)
+	r = append(r, d.ignoredReasons(t)...)
 	r = append(r, d.programReasons(t)...)
 	r = append(r, d.selfReadReasons(t)...)
 	r = append(r, d.fileReasons(t)...)
@@ -103,6 +104,19 @@ func (d *decider) sourceReasons(t *touched) []Reason {
 			out = append(out, Reason{RowUnknown, "it was recorded in the folder " + s.root + ", and the old snapshot describes " + d.in.Old.Root})
 		case !d.in.OtherBuild && (s.root == "" || s.commit == "" || s.commit != d.in.Old.Commit || strings.HasSuffix(s.commit, record.Edited)):
 			out = append(out, Reason{RowUnknown, fmt.Sprintf("it was recorded with the source at %q, and the old snapshot describes %q", s.commit, d.in.Old.Commit)})
+		}
+	}
+	return out
+}
+
+// ignoredReasons is about folders that the recorder left out. Outside the source tree the settings
+// may speak for them, inside it nobody can.
+func (d *decider) ignoredReasons(t *touched) []Reason {
+	var out []Reason
+	for folder := range t.ignored {
+		_, inTree := d.relative(folder)
+		if inTree || holds(folder, d.in.Old.Root) || d.in.Config.Outside == "" {
+			out = append(out, Reason{RowUnknown, "the recorder was told to leave out " + folder})
 		}
 	}
 	return out
@@ -210,7 +224,7 @@ func (d *decider) sameVariable(t *touched, name string) bool {
 func (d *decider) connReasons(t *touched) []Reason {
 	var out []Reason
 	for c := range t.conns {
-		if !c.Recorded && !d.declared(c.Addr) {
+		if !c.Recorded && !c.Nobody && !d.declared(c.Addr) {
 			out = append(out, Reason{RowServer, c.Addr})
 		}
 	}
