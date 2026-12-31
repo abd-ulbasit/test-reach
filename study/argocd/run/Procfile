@@ -1,0 +1,12 @@
+controller: [ -f /tmp/argocd-e2e-env ] && . /tmp/argocd-e2e-env; HOSTNAME=testappcontroller-1 ARGOCD_BINARY_NAME=argocd-application-controller exec "$SRC/dist/argocd" --loglevel debug --redis localhost:6379 --repo-server localhost:8081 --commit-server localhost:8086 --otlp-address=127.0.0.1:4327 --application-namespaces="$ARGOCD_APPLICATION_NAMESPACES" --server-side-diff-enabled=${ARGOCD_APPLICATION_CONTROLLER_SERVER_SIDE_DIFF:-false} --hydrator-enabled=true
+api-server: ARGOCD_BINARY_NAME=argocd-server exec "$SRC/dist/argocd" --loglevel debug --redis localhost:6379 --disable-auth=false --insecure --dex-server http://localhost:5556 --repo-server localhost:8081 --port 8088 --otlp-address=127.0.0.1:4327 --application-namespaces="$ARGOCD_APPLICATION_NAMESPACES" --hydrator-enabled=true --enable-proxy-extension
+redis: exec redis-server --save '' --appendonly no --port 6379
+repo-server: export GIT_CONFIG_GLOBAL="$SRC/test/e2e/fixture/gitconfig" GIT_CONFIG_NOSYSTEM=1; ARGOCD_BINARY_NAME=argocd-repo-server exec "$SRC/dist/argocd" --loglevel debug --port 8081 --redis localhost:6379 --otlp-address=127.0.0.1:4327
+commit-server: export GIT_CONFIG_GLOBAL="$SRC/test/e2e/fixture/gitconfig" GIT_CONFIG_NOSYSTEM=1; ARGOCD_BINARY_NAME=argocd-commit-server exec "$SRC/dist/argocd" --loglevel debug --port 8086
+applicationset-controller: ARGOCD_APPLICATIONSET_CONTROLLER_REFRESH_GRACE_PERIOD_SECONDS=0 ARGOCD_BINARY_NAME=argocd-applicationset-controller exec "$SRC/dist/argocd" --loglevel debug --metrics-addr localhost:12345 --probe-addr localhost:12346 --webhook-addr localhost:7001 --argocd-repo-server localhost:8081
+notification: ARGOCD_BINARY_NAME=argocd-notifications exec "$SRC/dist/argocd" --loglevel debug --application-namespaces="$ARGOCD_APPLICATION_NAMESPACES" --self-service-notification-enabled=false
+sshd: exec /usr/sbin/sshd -p 2222 -D -e -o KexAlgorithms=diffie-hellman-group-exchange-sha256
+fcgiwrap: rm -f /var/run/fcgiwrap.socket; fcgiwrap -s unix:/var/run/fcgiwrap.socket & p=$!; sleep 1; chmod 777 /var/run/fcgiwrap.socket; wait $p
+nginx: exec nginx -p "$SRC/" -g 'daemon off; user root;' -c "$SRC/test/fixture/testrepos/nginx.conf"
+helm-registry: exec registry serve "$WORK/registry.yml"
+oci-registry: exec registry serve "$WORK/registry-auth.yml"
