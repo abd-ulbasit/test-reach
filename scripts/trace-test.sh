@@ -3,6 +3,7 @@
 # tests in a small container. Needs Docker. Extra arguments go to the test binary,
 # for example: scripts/trace-test.sh -test.run Race
 # TD_GO picks the toolchain the test programs are built with.
+# ENGINE=container uses Apple's tool of that name instead of Docker.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/.scratch/recorder
@@ -32,7 +33,7 @@ build_recorder_only() {
 (
 	cd "$root/internal/trace/testdata"
 	export GOTOOLCHAIN="$tdgo"
-	for p in straight race child forker server timer env lines files conn asm sig reexec held types srv restarts watch preempt; do
+	for p in straight race child forker server timer env lines files conn asm sig reexec held types srv restarts watch preempt silent door typelist; do
 		go build -p 2 -o "$out/bin/td/$p" "./$p"
 	done
 	# "go tool covdata" would compile itself inside the small container: build it here.
@@ -44,7 +45,12 @@ if [ "$arch" != arm64 ]; then
 	echo "built for $arch; ptrace tests only run on the native processor"
 	exit 0
 fi
-docker run --rm --name "reach-trace-test-$$" --memory 700m --cpus 2 --cap-add SYS_PTRACE \
-	-v "$root:/w" -w /w/internal/trace golang:1.26-trixie \
+case ${ENGINE:-docker} in
+container) run="container run --memory 1g --cpus 4" ;;
+*) run="docker run --memory 700m --cpus 2 --cap-add SYS_PTRACE" ;;
+esac
+# $run is several words on purpose.
+# shellcheck disable=SC2086
+$run --rm --name "reach-trace-test-$$" -v "$root:/w" -w /w/internal/trace golang:1.26-trixie \
 	env REACH_BIN=/w/.scratch/recorder/bin/reach REACH_TD=/w/.scratch/recorder/bin/td \
 	/w/.scratch/recorder/bin/trace.test -test.timeout 5m "$@"

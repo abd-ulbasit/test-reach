@@ -20,5 +20,19 @@ var syscalls = map[uint64]call{
 	270: strange("process_vm_readv"), 271: strange("process_vm_writev"), 40: strange("mount"),
 	429: strange("move_mount"), 428: strange("open_tree"), 41: strange("pivot_root"), 51: strange("chroot"),
 	97: strange("unshare"), 268: strange("setns"), 194: strange("shmget"), 196: strange("shmat"),
-	27: plain("inotify_add_watch", kStat, 1), // a change during the run comes from the run
+	27: plain("inotify_add_watch", kWatch, 1),
+	5:  plain("setxattr", kStat, 0), 6: plain("lsetxattr", kLstat, 0), 11: plain("listxattr", kStat, 0), 12: plain("llistxattr", kLstat, 0),
+	14: plain("removexattr", kStat, 0), 15: plain("lremovexattr", kLstat, 0), 33: at("mknodat", kMkdir, 0, 1),
+	53: at("fchmodat", kStat, 0, 1), 452: atf("fchmodat2", kStatAt, 0, 1, 3), 54: atf("fchownat", kStatAt, 0, 1, 4),
+	88: atf("utimensat", kStatAt, 0, 1, 3), 438: strange("pidfd_getfd"), 180: strange("mq_open"), 186: strange("msgget"),
+	190: strange("semget"), 219: strange("keyctl"), 218: strange("request_key"), 116: strange("syslog"),
 }
+
+// harmless are the calls that tell a program nothing which this recorder must note: they work on
+// memory, on time, on the process itself or on a descriptor that a noted call gave it.
+var harmless = append([][2]uint64{
+	{0, 4}, {7, 7}, {10, 10}, {13, 13}, {16, 17}, {19, 26}, {28, 32}, {44, 44}, {46, 47}, {50, 50}, {52, 52}, {55, 55},
+	{57, 59}, {62, 77}, {80, 87}, {90, 96}, {98, 103}, {107, 111}, {113, 115}, {118, 141}, {143, 160}, {163, 169},
+	{172, 179}, {197, 200}, {202, 202}, {204, 205}, {207, 210}, {212, 216}, {222, 223}, {226, 237}, {240, 240}, {242, 243},
+	{260, 261}, {267, 267}, {274, 275}, {277, 279}, {282, 290}, {292, 293},
+}, harmlessNew...)

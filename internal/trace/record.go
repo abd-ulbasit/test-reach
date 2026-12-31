@@ -61,7 +61,7 @@ func prepare(o Options) (*tracer, func(), error) {
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, nil, err
 	}
-	begin := book.Begin{Env: hashes(os.Environ())}
+	begin := book.Begin{Env: hashes(os.Environ()), Ignored: o.Ignore}
 	if o.Source != "" {
 		if begin.Root, begin.Commit, err = version(o.Source); err != nil {
 			return nil, nil, err
@@ -69,7 +69,8 @@ func prepare(o Options) (*tracer, func(), error) {
 	}
 	t := &tracer{opts: o, sock: filepath.Join(tmp, "s"), book: book.New(hex.EncodeToString(id[:]), begin),
 		threads: map[int]*thread{}, early: map[int]syscall.WaitStatus{}, programs: map[string]*program{},
-		files: newFiles(), made: made{}, written: made{}, net: &network{}}
+		files: newFiles(), made: made{}, written: made{}, net: network{sockets: map[uint64]bool{}, files: map[inode]uint64{}},
+		gone: map[inode]bool{}, through: map[string]map[string]record.File{}}
 	self, err := os.Executable()
 	if err == nil {
 		t.self, err = identify(self)

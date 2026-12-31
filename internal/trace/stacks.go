@@ -3,6 +3,7 @@
 package trace
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"syscall"
@@ -80,8 +81,11 @@ func (s *stackScan) goroutines() ([]*goroutine, error) {
 		return nil, err
 	}
 	n, err := load(s.sp.mem, a+8)
-	if err != nil || n > 1<<22 {
+	if err != nil {
 		return nil, err
+	}
+	if n > 1<<22 {
+		return nil, fmt.Errorf("there are %d of them", n)
 	}
 	list := make([]byte, 8*n)
 	if _, err := read(s.sp.mem, ptr, list); n > 0 && err != nil {
@@ -117,9 +121,10 @@ func (s *stackScan) thread(tid int, gs []*goroutine) {
 		s.code(lr)
 		interrupted = interrupted || s.interrupting(lr)
 	}
-	if interrupted {
-		// The place to go back to may be in a register only, just after the start of
-		// asyncPreempt and just before its end.
+	if interrupted || s.growing(c.PC) {
+		// The place to go back to may be in a register only: just after the start of
+		// asyncPreempt and just before its end, and on ARM in R3 while a function asks for a
+		// larger stack.
 		for _, v := range c.R {
 			s.code(v)
 		}
@@ -167,6 +172,13 @@ func (s *stackScan) interrupting(a uint64) bool {
 	}
 	i := ix.At(a - s.sp.bias)
 	return i >= 0 && interrupts(ix.Funcs[i].Names[0])
+}
+
+// growing tells whether an address is in the code that a function calls when its stack is too small.
+func (s *stackScan) growing(a uint64) bool {
+	ix := s.sp.prog.ix
+	i := ix.At(a - s.sp.bias)
+	return i >= 0 && strings.HasPrefix(ix.Funcs[i].Names[0], "runtime.morestack")
 }
 
 // code notes the function that holds an address.

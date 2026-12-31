@@ -12,7 +12,7 @@ import (
 )
 
 // Version changes whenever the meaning of a field changes. Old recordings are then refused.
-const Version = 2
+const Version = 3
 
 // Status is how the test ended while it was recorded.
 type Status string
@@ -46,6 +46,9 @@ type Record struct {
 	// something was changed, and the folder. Empty means that nobody knows.
 	Commit, Root string
 
+	// Ignored are folders that the recorder was told to leave out. Nobody knows what was read there.
+	Ignored []string
+
 	Programs map[string]Program // by id used in Proc.Program
 	Procs    []Proc
 
@@ -69,6 +72,7 @@ type Proc struct {
 	Exe     string // path of the file that was started
 	ExeSHA  string // for an armed program, the hash of the original file
 	Args    []string
+	Parent  int  // the process it came from: a fork or a new program goes on with what that one had. 0 is none
 	Born    int  // Seq of the record in which it started
 	Ended   bool // it ended inside this record
 	Merged  int  // how many processes this entry stands for
@@ -76,7 +80,7 @@ type Proc struct {
 	Hit   []string // functions entered during this record
 	Live  []string // functions found on a stack when this record began
 	Lines []string // functions whose file and line were looked up
-	Types []string // names of types asked for while running (reflect.typesByString)
+	Types []string // names of types asked for while running (reflect.typesByString), "*" for all
 	Files []File
 	Env   []EnvRead
 	Conns []Conn
@@ -122,6 +126,7 @@ type EnvRead struct{ Name, Value string }
 type Conn struct {
 	Addr     string // host:port or a socket path
 	Recorded bool   // a recorded process was listening there
+	Nobody   bool   // nobody was: the connection was refused
 }
 
 // Read reads one record and refuses anything it does not know.

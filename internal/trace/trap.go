@@ -40,9 +40,6 @@ func (t *tracer) trap(th *thread) bool {
 	}
 	fn := &ix.Funcs[i]
 	sp.proc.Hit(fn.Names...)
-	if !sp.prog.typesByName && listsTypes(fn.Names) {
-		sp.proc.Stick("types may be looked up by name, and reflect.typesByString can not be watched")
-	}
 	cpu.PC = addr
 	if probe := probeFor(fn.Names); probe != nil && hostArch.Knows(fn.Orig) {
 		// The trap stays, so the next call stops again and no thread can slip past.
@@ -78,13 +75,16 @@ func (t *tracer) unplant(th *thread, orig []byte, addr uint64) error {
 	if err == nil {
 		return nil
 	}
+	if th.sp.ending() {
+		return nil
+	}
 	fresh, openErr := openMem(th.tid)
 	if openErr != nil {
 		return fmt.Errorf("%w (and reopening: %v)", err, openErr)
 	}
 	th.sp.mem.Close()
 	th.sp.mem = fresh
-	if _, again := fresh.WriteAt(orig, int64(addr)); again != nil {
+	if _, again := fresh.WriteAt(orig, int64(addr)); again != nil && !th.sp.ending() {
 		return fmt.Errorf("%w (and again: %v)", err, again)
 	}
 	th.sp.proc.Stick("the memory handle of the process had to be opened again: %v", err)
@@ -113,7 +113,7 @@ func (t *tracer) rearm(sp *space) {
 	}
 	for i := range sp.restored {
 		a := sp.prog.ix.Funcs[i].Addr + sp.bias
-		if _, err := sp.mem.WriteAt(hostArch.Trap(), int64(a)); err != nil {
+		if _, err := sp.mem.WriteAt(hostArch.Trap(), int64(a)); err != nil && !sp.ending() {
 			sp.proc.Stick("a trap could not be put back, later calls are not seen: %v", err)
 		}
 	}

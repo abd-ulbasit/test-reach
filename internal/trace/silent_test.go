@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,39 +22,14 @@ import (
 
 const content = "the-content"
 
-// knownGaps are the omissions that this review proved and that nobody has repaired. Each of these
+// knownGaps are the omissions that are proved and not repaired, see docs/DESIGN.md. Each of these
 // tests shows its gap and is then skipped, so a green run does NOT mean that they are closed. A
 // test whose gap is gone fails until its line is taken out here.
 var knownGaps = map[string]bool{
-	"TestSilentReopenThroughProc/reopen":    true,
-	"TestSilentReopenThroughProc/root":      true,
-	"TestSilentReopenThroughProc/cwd":       true,
-	"TestSilentOpenInRoot":                  true,
-	"TestSilentFailedCreate/exclusive":      true,
-	"TestSilentFailedCreate/lockfile":       true,
-	"TestSilentFailedCreate/mv_-n":          true,
-	"TestSilentWrittenByOutsider":           true,
-	"TestSilentReplacedWhileHeld":           true,
-	"TestSilentDaemon/fork":                 true,
-	"TestSilentDaemon/start_script":         true,
-	"TestSilentDaemonProgram":               true,
-	"TestSilentWatch/told":                  true,
-	"TestSilentWatch/toldlater":             true,
-	"TestSilentPassedDescriptor":            true,
-	"TestSilentHeldLink":                    true,
-	"TestSilentSharedMemoryFile":            true,
-	"TestSilentProgramInRenamedFolder":      true,
-	"TestSilentConnectionKeptAcrossMark":    true,
-	"TestSilentPortGivenBack":               true,
-	"TestSilentUndumpable":                  true,
-	"TestSilentClient":                      true,
-	"TestSilentPipeFromOutside":             true,
-	"TestSilentTypeList":                    true,
-	"TestSilentSecondDoor":                  true,
-	"TestSilentCallerDuringStackCheck":      true, // on ARM, and only now and then
-	"TestSilentCode":                        true,
-	"TestSilentCallsOutsideTheTable/chmod":  true,
-	"TestSilentCallsOutsideTheTable/msgget": true,
+	"TestSilentWrittenByOutsider": true, // a program that is not recorded changes a file of the run
+	"TestSilentPassedDescriptor":  true, // it hands over an open file
+	"TestSilentClient":            true, // it asks a recorded server for something
+	"TestSilentSecondDoor":        true, // assembly is entered in the middle: the rule treats it as data
 }
 
 // silent reports an omission without a warning.
@@ -77,7 +53,7 @@ func watchGap(t *testing.T) *run {
 }
 
 // used puts together what the rule counts for the last record with a name: that record, the
-// set-up, and for each process in it the record in which it was born.
+// set-up, and for each process in it the record in which it was born, with the ones it came from.
 type used struct {
 	files    []record.File
 	conns    []record.Conn
@@ -105,8 +81,13 @@ func (r *run) used(name string) (u used) {
 		}
 	}
 	for _, p := range rec.Procs {
-		if p.Born < rec.Seq {
+		for p.Born < rec.Seq {
 			add(r.recs[p.Born], p.ID)
+			i := slices.IndexFunc(r.recs[p.Born].Procs, func(q record.Proc) bool { return q.ID == p.Parent })
+			if i < 0 {
+				break
+			}
+			p = r.recs[p.Born].Procs[i]
 		}
 	}
 	return u

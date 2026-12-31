@@ -28,6 +28,8 @@ func probeFor(names []string) probe {
 			return envAll
 		case "reflect.typesByString":
 			return typeByName
+		case "reflect.typelinks", "reflect.compiledTypelinks":
+			return typeList
 		case "runtime.funcline1":
 			return lineLookup
 		}
@@ -49,24 +51,36 @@ func lineLookup(_ *tracer, sp *space, c *isa.CPU) {
 func typeByName(_ *tracer, sp *space, c *isa.CPU) {
 	name, err := goString(sp, hostArch.Arg(c, 0), hostArch.Arg(c, 1))
 	if err != nil {
+		if sp.ending() {
+			return
+		}
 		sp.proc.Stick("a type was asked for by name, which could not be read: %v", err)
 		return
 	}
 	sp.proc.Type(name)
 }
 
-// listsTypes reports whether a function gives reflect the list of all types.
-func listsTypes(names []string) bool {
-	return slices.ContainsFunc(names, func(n string) bool {
-		n = strings.TrimSuffix(n, ".abi0")
-		return n == "reflect.typelinks" || n == "reflect.compiledTypelinks"
-	})
+// typeList: a program can also go through the list of all types itself, and then nobody sees
+// which name it looks for. reflect.typesByString does it too, and its own probe has the name.
+func typeList(_ *tracer, sp *space, c *isa.CPU) {
+	from, ok := linkRegister(c)
+	if !ok { // the way back is on top of the stack
+		from, _ = load(sp.mem, c.SP)
+	}
+	ix := sp.prog.ix
+	if i := ix.At(from - sp.bias); i >= 0 && slices.Contains(ix.Funcs[i].Names, "reflect.typesByString") {
+		return
+	}
+	sp.proc.Type("*")
 }
 
 func envByName(_ *tracer, sp *space, c *isa.CPU) {
 	name, err := goString(sp, hostArch.Arg(c, 0), hostArch.Arg(c, 1))
 	all, err2 := environment(sp)
 	if err != nil || err2 != nil {
+		if sp.ending() {
+			return
+		}
 		sp.proc.Stick("an environment variable was asked for but could not be read: %v %v", err, err2)
 		return
 	}
@@ -83,6 +97,9 @@ func envByName(_ *tracer, sp *space, c *isa.CPU) {
 func envAll(_ *tracer, sp *space, _ *isa.CPU) {
 	all, err := environment(sp)
 	if err != nil {
+		if sp.ending() {
+			return
+		}
 		sp.proc.Stick("the environment was read but could not be copied: %v", err)
 		return
 	}

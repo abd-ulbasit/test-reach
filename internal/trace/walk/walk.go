@@ -63,14 +63,26 @@ func Walk(root, name, self string, followLast bool) (Result, error) {
 			return res, fmt.Errorf("walk %q: %w", name, err)
 		}
 		last := strings.Trim(strings.Join(rest, ""), ".") == "" && len(rest) == 0
-		// Links inside /proc point at things that have no path; do not follow them.
-		if info.Mode()&fs.ModeSymlink == 0 || last && !followLast || strings.HasPrefix(next, "/proc/") {
+		if info.Mode()&fs.ModeSymlink == 0 || last && !followLast {
 			at, res.Info = next, info
 			continue
 		}
 		target, err := os.Readlink(root + next)
 		if err != nil {
 			return res, fmt.Errorf("walk %q: %w", name, err)
+		}
+		if handle(next) {
+			target, deleted := strings.CutSuffix(target, " (deleted)")
+			if !path.IsAbs(target) { // a pipe or a socket: it has no path
+				res.Real, res.Info = next, info
+				return res, nil
+			}
+			if deleted {
+				res.Real, res.Missing = path.Join(append([]string{target}, rest...)...), true
+				return res, nil
+			}
+			at = target
+			continue
 		}
 		if res.Links = append(res.Links, Link{next, target}); len(res.Links) > maxLinks {
 			return res, fmt.Errorf("walk %q: more than %d links", name, maxLinks)
@@ -87,4 +99,25 @@ func Walk(root, name, self string, followLast bool) (Result, error) {
 	}
 	res.Info = info
 	return res, nil
+}
+
+// handle reports whether a path is one of the links in /proc by which a process reaches what it
+// already holds: its folder, its root, its program or an open file. They change from process to
+// process, so they are not noted as links. What they lead to is.
+func handle(p string) bool {
+	parts := strings.Split(p, "/") // "", "proc", number, ...
+	if len(parts) < 4 || parts[1] != "proc" {
+		return false
+	}
+	own := parts[3:]
+	if own[0] == "task" && len(own) > 2 {
+		own = own[2:]
+	}
+	switch own[0] {
+	case "cwd", "root", "exe":
+		return len(own) == 1
+	case "fd":
+		return len(own) == 2
+	}
+	return false
 }
