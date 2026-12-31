@@ -1,6 +1,7 @@
 package rule
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -38,6 +39,28 @@ func TestLoadRecords(t *testing.T) {
 	}
 	if names != "one two three " {
 		t.Errorf("got the records %q", names)
+	}
+}
+
+// Names are kept once in memory. That must not change or move any.
+func TestLoadKeepsEveryName(t *testing.T) {
+	want := &record.Record{Name: "one", Procs: []record.Proc{
+		{Hit: []string{"a", "b"}, Live: []string{"b", "c"}, Lines: []string{"d", "a"}, Types: []string{"e", "a"},
+			Files: []record.File{{Path: "/p", Real: "/r", SHA256: "1"}, {Path: "/r", Real: "/p", SHA256: "2"}}},
+		{Hit: []string{"c", "a"}, Files: []record.File{{Path: "/r", Real: "/r"}}},
+	}}
+	dir := t.TempDir()
+	save(t, dir, "0000.json", want)
+	for range 2 {
+		recs, err := LoadRecords([]string{dir, dir})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range recs {
+			if fmt.Sprint(r.Procs) != fmt.Sprint(want.Procs) {
+				t.Errorf("got %+v\nwant %+v", r.Procs, want.Procs)
+			}
+		}
 	}
 }
 
