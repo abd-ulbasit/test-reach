@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"testreach/bench/internal/drive"
@@ -115,5 +116,32 @@ func TestNoTestsIsAnError(t *testing.T) {
 	g := newRig(t)
 	if r, err := g.compared(); err == nil {
 		t.Errorf("no tests at all, and the result is %+v", r)
+	}
+}
+
+// For: a file outside the tree that the changed version has rewritten when the tool is asked again.
+// Then another row catches the change, and no trap about such a file can show that its row matters.
+func TestEveryQuestionFindsTheRecordedFile(t *testing.T) {
+	g := newRig(t, "TestBroken", breaks)
+	g.cfg.Rows = []string{"file"}
+	g.baseSign = []byte("as recorded")
+	log := filepath.Join(t.TempDir(), "seen")
+	write(t, filepath.Join(g.bin, "payd"), "#!/bin/sh\necho changed >'"+g.signFile()+"'\n")
+	tool, err := os.ReadFile(g.cfg.Tool.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	look := "#!/bin/sh\n[ \"$1\" = plan ] && { cat '" + g.signFile() + "'; echo; } >>'" + log + "'\n"
+	write(t, g.cfg.Tool.Path, look+strings.TrimPrefix(string(tool), "#!/bin/sh\n"))
+	g.plan("isolated", "TestBroken")
+	g.plan("isolated-file")
+	g.plan("shared", "TestBroken")
+	g.judged()
+	seen, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(seen), "as recorded\n"); n < 3 || strings.Contains(string(seen), "changed") {
+		t.Errorf("the tool found this file when it was asked:\n%s", seen)
 	}
 }

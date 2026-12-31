@@ -88,14 +88,14 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	if err := s.snap(snapshot, c); err != nil {
 		return err
 	}
-	// The tool reads recorded files outside the tree as they are now. They must be as they were
-	// while recording, not as an earlier change left them.
-	if s.baseSign != nil {
-		if err := os.WriteFile(s.signFile(), s.baseSign, 0o644); err != nil {
-			return err
-		}
-	}
 	ask := func(tool reach.Tool, row string) (map[string]bool, []byte, []string, error) {
+		// The tool reads recorded files outside the tree as they are now. Each time it is asked they
+		// must be as they were while recording, not as this change or an earlier one left them.
+		if s.baseSign != nil {
+			if err := os.WriteFile(s.signFile(), s.baseSign, 0o644); err != nil {
+				return nil, nil, nil, err
+			}
+		}
 		p, out, err := tool.Plan(old, snapshot, list, s.recordings(), row)
 		if errors.As(err, &reach.NoAnswer{}) {
 			// Without an answer every test runs. It is counted and shown in the report.

@@ -1,0 +1,14 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+ff77e394bf	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+0d2bb83b9d	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		51	246.6
+7ec9e762a0	code+library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+b6ab8d889f	library	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+b3dca30d3d	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+11d6d6f07f	code	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+0c807120c5	code	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+f0614006bd	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+aa063c5202	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: VERSION is read by the build	0	0.0
+444ff512aa	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: util/git/mocks/Client.go changed, and nobody knows who reads it	0	0.0
+e069478ec5	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+bc08af48f9	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+942f23d686	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0

@@ -78,3 +78,27 @@ func TestPartsShareEveryChangeOnce(t *testing.T) {
 		t.Error("one part is not the whole list")
 	}
 }
+
+// For: strict settings that speak about another folder than the one of this slot, or a slot that
+// changes the settings of the others.
+func TestStrictSettingsNameTheSlot(t *testing.T) {
+	g := newRig(t, "TestA", passes)
+	shared := filepath.Join(t.TempDir(), "strict.json")
+	write(t, shared, `{"What": "SLOT/env and SLOT"}`)
+	g.cfg.Strict = shared
+	if err := g.strictHere(); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]string{
+		g.cfg.toolFor(change.Change{Strict: true}).Config: `{"What": "` + g.dir + `/env and ` + g.dir + `"}`,
+		shared: `{"What": "SLOT/env and SLOT"}`,
+	} {
+		if got, err := os.ReadFile(path); err != nil || string(got) != want {
+			t.Errorf("%s holds %q, want %q: %v", filepath.Base(path), got, want, err)
+		}
+	}
+	g.cfg.Strict = ""
+	if err := g.strictHere(); err != nil || g.cfg.Strict != "" {
+		t.Errorf("a project without strict settings: %q, %v", g.cfg.Strict, err)
+	}
+}

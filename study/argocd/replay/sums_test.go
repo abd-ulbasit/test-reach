@@ -14,7 +14,7 @@ import (
 func line(q answers) []string {
 	var sums bytes.Buffer
 	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(io.Discard), why: bufio.NewWriter(io.Discard),
-		seconds: map[string]float64{"T1": 1, "T2": 2, "T3": 4}}
+		seconds: map[string]float64{"T1": 1, "T2": 2, "T3": 4}, programs: projects["argocd"]}
 	s.write(commit{sha: "0123456789abcdef", kind: "code"}, q)
 	s.sums.Flush()
 	return strings.Split(strings.TrimSuffix(sums.String(), "\n"), "\t")
@@ -43,7 +43,7 @@ func TestEachCountAlone(t *testing.T) {
 	if got := strings.Join(line(q), "|"); got != want {
 		t.Errorf("sums\n%s\nwant\n%s", got, want)
 	}
-	q.gos, q.whole = false, true
+	q.same, q.whole = nil, true
 	if got := line(q); got[8] != "run" || got[9] != "skip" {
 		t.Errorf("caches %s %s, want run skip", got[8], got[9])
 	}

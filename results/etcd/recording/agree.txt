@@ -1,0 +1,17 @@
+tests: 281
+
+per test, the share of all things seen by either recording that one of them missed:
+  function  middle   0.32%  highest   2.30%  tests with no difference 0 of 281
+  file      middle  78.26%  highest  99.10%  tests with no difference 4 of 281
+  variable  middle   0.00%  highest   0.00%  tests with no difference 281 of 281
+  server    middle   0.00%  highest  50.00%  tests with no difference 212 of 281
+
+functions seen by one recording only, by where they are from (test and function pairs):
+    7019  Go runtime
+    2318  Go standard library
+     795  etcd's own code
+     478  other libraries
+
+files seen by one recording only (test and file pairs):
+   37715  below /tmp
+      16  elsewhere

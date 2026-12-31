@@ -5,6 +5,7 @@ package trace
 import (
 	"maps"
 	"syscall"
+	"time"
 )
 
 // handle deals with one report about one thread.
@@ -12,7 +13,7 @@ func (t *tracer) handle(tid int, ws syscall.WaitStatus) {
 	th := t.thread(tid)
 	if ws.Exited() || ws.Signaled() {
 		if tid == t.root {
-			t.done, t.rootExit = true, ws.ExitStatus()
+			t.done, t.doneAt, t.rootExit = true, time.Now(), ws.ExitStatus()
 			if ws.Signaled() {
 				t.rootExit = 128 + int(ws.Signal())
 			}
@@ -22,6 +23,7 @@ func (t *tracer) handle(tid int, ws syscall.WaitStatus) {
 			t.lost(th, "the program died of SIGTRAP")
 		}
 		t.drop(tid)
+		t.adoptOrphans()
 		return
 	}
 	if !ws.Stopped() {
@@ -31,6 +33,7 @@ func (t *tracer) handle(tid int, ws syscall.WaitStatus) {
 	if th == nil {
 		if ev != syscall.PTRACE_EVENT_EXEC {
 			t.early[tid] = ws
+			t.adoptOrphans()
 			return
 		}
 		th = &thread{tid: tid, ready: true}
@@ -70,6 +73,12 @@ func (t *tracer) born(parent *thread, ev int) {
 	tid, err := eventMsg(parent.tid)
 	if err != nil {
 		t.warn("new child of thread %d can not be named: %v", parent.tid, err)
+		t.resume(parent, 0)
+		return
+	}
+	if o := t.threads[tid]; o != nil && o.adopted {
+		// It was started as the child of somebody else, who had ended.
+		parent.sp.proc.Stick("started process %d as the child of another one: what the two share is not followed", tid)
 		t.resume(parent, 0)
 		return
 	}
