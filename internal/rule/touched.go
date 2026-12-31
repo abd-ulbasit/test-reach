@@ -15,10 +15,11 @@ type touched struct {
 	lines    map[string]map[string]bool
 	types    map[string]map[string]bool // program -> names of types it looked up while running
 	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
-	builds   map[string]map[string]bool // program -> TextID of the recorded build
+	builds   map[string]map[string]bool // program -> SHA-256 of the recorded build
 	selfRead map[string]bool            // programs that were read as a file, not only started
 	files    map[fileUse]struct{}
-	env      map[record.EnvRead]struct{}
+	env      map[string]bool     // variables it asked for, "*" for all of them
+	starts   []map[string]string // what each recording began with, see record.Record.Env
 	conns    map[record.Conn]struct{}
 	doubts   []Reason // reasons to run that need no comparison
 }
@@ -35,9 +36,12 @@ type fileUse struct {
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[record.EnvRead]struct{}{}, conns: map[record.Conn]struct{}{},
+		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[string]bool{}, conns: map[record.Conn]struct{}{},
 	}
 }
+
+// onTheWay is a link that was followed to reach something else.
+const onTheWay record.Op = "link on the way"
 
 // links are kept apart: a link is an input of its own.
 func (t *touched) addFile(f record.File, programs map[string]string) {
@@ -51,7 +55,7 @@ func (t *touched) addFile(f record.File, programs map[string]string) {
 		t.files[fileUse{f.Op, f.Path, f.Real, f.Missing, f.Made, f.SHA256}] = struct{}{}
 	}
 	for _, l := range f.Links {
-		t.files[fileUse{op: record.Readlink, path: l.Path, real: l.Path, made: f.Made}] = struct{}{}
+		t.files[fileUse{op: onTheWay, path: l.Path, real: l.Path, made: l.Made}] = struct{}{}
 	}
 }
 
@@ -67,17 +71,19 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc) {
 	if p.Program != "" {
 		prog := rec.Programs[p.Program]
 		main := prog.Main // one without a name is in no snapshot, so its users run
-		addAll(t.builds, main, []string{prog.TextID})
+		addAll(t.builds, main, []string{prog.SHA256})
 		addAll(t.noTrap, main, prog.NoTrap)
 		addAll(t.funcs, main, p.Hit, p.Live)
 		addAll(t.lines, main, p.Lines)
 		addAll(t.types, main, p.Types)
+	} else {
+		t.env["*"] = true // nobody watched what a program that is not Go asked for
 	}
 	for _, f := range p.Files {
 		t.addFile(f, paths)
 	}
 	for _, e := range p.Env {
-		t.env[e] = struct{}{}
+		t.env[e.Name] = true
 	}
 	for _, c := range p.Conns {
 		t.conns[c] = struct{}{}
@@ -154,6 +160,7 @@ func collect(recs []*record.Record, carry bool) ([]*touched, error) {
 func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 	t.runs++
 	t.millis += r.Millis
+	t.starts = append(t.starts, r.Env)
 	if r.Status != record.Pass {
 		t.doubt(RowLastResult, "it ended with %q when recorded", r.Status)
 	}

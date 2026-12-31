@@ -1,6 +1,7 @@
 package objects
 
-// Tables are cached under the archive's own hash, so a second snapshot only reads what changed.
+// Tables are cached under the hash of the archive and of the running program: a repaired
+// reader never gets what the old one made. A second snapshot only reads what changed.
 // A cache file carries a checksum; one that does not match is read again from the archive,
 // which gives the same answer, only slower.
 
@@ -13,10 +14,22 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 )
 
-// formatVersion must change whenever a table made from one archive can come out differently.
-const formatVersion = "2"
+// toolID is the hash of the running program.
+var toolID = sync.OnceValues(func() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(exe)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:]), nil
+})
 
 func sortedCopy(l []string) []string {
 	s := slices.Clone(l)
@@ -34,7 +47,11 @@ func readTable(file, pkg, dir string) (*table, error) {
 	if dir != "" {
 		// The package path is part of the keys of file-local symbols.
 		sum := sha256.Sum256(append(b, "\x00"+pkg...))
-		cached = filepath.Join(dir, hex.EncodeToString(sum[:])+".v"+formatVersion)
+		tool, err := toolID()
+		if err != nil {
+			return nil, fmt.Errorf("hashing the running program for the table cache: %w", err)
+		}
+		cached = filepath.Join(dir, hex.EncodeToString(sum[:])+"."+tool)
 		if t := loadTable(cached); t != nil {
 			return t, nil
 		}

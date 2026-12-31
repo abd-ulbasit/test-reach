@@ -18,7 +18,6 @@ import (
 	"sort"
 	"strings"
 
-	"testreach/internal/textid"
 	"testreach/internal/trace/isa"
 )
 
@@ -75,13 +74,9 @@ func build(in string) (*Index, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	id, err := textid.Of(in)
-	if err != nil {
-		return nil, nil, err
-	}
 	sum := sha256.Sum256(img)
 	ix := &Index{Version: IndexVersion, Arch: string(arch), SHA256: hex.EncodeToString(sum[:]), GoVersion: info.GoVersion,
-		Main: info.Path, TextID: id, Entry: f.Entry, TextEnd: text.Addr + text.Size, Vars: vars}
+		Main: info.Path, Entry: f.Entry, TextEnd: text.Addr + text.Size, Vars: vars}
 	plant(ix, img, text, arch, all)
 	img = append(img, mark+ix.SHA256...)
 	armed := sha256.Sum256(img)

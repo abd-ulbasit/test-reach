@@ -1,6 +1,7 @@
 package rule
 
 import (
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -109,7 +110,7 @@ func viewOf(op record.Op) view {
 		return attributes
 	case record.List:
 		return names
-	case record.Readlink:
+	case record.Readlink, onTheWay:
 		return target
 	}
 	return whole
@@ -157,7 +158,7 @@ func (d *decider) relative(p string) (string, bool) {
 	return filepath.ToSlash(r), true
 }
 
-var fileRow = map[record.Op]Row{record.List: RowFolder, record.Readlink: RowLink}
+var fileRow = map[record.Op]Row{record.List: RowFolder, record.Readlink: RowLink, onTheWay: RowLink}
 
 func (d *decider) fileReasons(t *touched) []Reason {
 	var out []Reason
@@ -166,45 +167,75 @@ func (d *decider) fileReasons(t *touched) []Reason {
 		if row == "" {
 			row = RowFile
 		}
-		in := d.inside(f)
-		for _, p := range in {
+		for _, p := range d.inside(f) {
 			if !sameEntry(d.in.Old, d.in.New, p, viewOf(f.op)) {
 				out = append(out, Reason{row, p})
 			}
 		}
-		if r, ok := d.unexplained(f, in); ok {
+		if r, ok := d.unexplained(f); ok {
 			out = append(out, r)
 		}
 	}
 	return out
 }
 
-// unexplained deals with files that neither tree can speak for.
-func (d *decider) unexplained(f fileUse, in []string) (Reason, bool) {
+// unexplained deals with what the comparison of the trees cannot speak for. What counts is the
+// place where a path led: a link in the tree says nothing about the file behind it.
+func (d *decider) unexplained(f fileUse) (Reason, bool) {
 	if f.made {
 		return Reason{}, false // a recorded process wrote it, so it follows from what that one used
 	}
-	if len(in) > 0 {
-		if f.missing || d.known(in) {
-			return Reason{}, false
-		}
-		return Reason{RowUnknown, in[0] + " was read, but it is not part of the source tree and nothing recorded made it"}, true
+	p, ok := d.relative(f.real)
+	if !ok {
+		return d.outside(f)
 	}
-	if d.in.Config.Outside != "" {
-		return Reason{}, false
-	}
-	sha, ok := d.in.Outside(f.real)
-	if ok == f.missing || (f.op == record.Open || f.op == record.Exec) && ok && sha != f.sha {
-		return Reason{RowFile, f.path + " (outside the source tree)"}, true
+	old, known := d.in.Old.Tree[p]
+	switch {
+	case f.missing:
+		return Reason{RowFile, p}, d.exists(p)
+	case !known:
+		return Reason{RowUnknown, p + " was read, but it is not part of the source tree and nothing recorded made it"}, true
+	case !d.in.OtherBuild && f.sha != "" && f.sha != old.Hash:
+		return Reason{RowUnknown, p + " had other content when recorded than in the old snapshot"}, true
 	}
 	return Reason{}, false
 }
 
-func (d *decider) known(in []string) bool {
-	for _, p := range in {
-		if _, ok := d.in.Old.Tree[p]; ok {
-			return true
-		}
+// exists tells whether a path of the source tree is there now. The tree leaves out what git
+// ignores, but the lists of names in its folders do not.
+func (d *decider) exists(p string) bool {
+	tree := d.in.New.Tree
+	if _, ok := tree[p]; ok {
+		return true
 	}
-	return false
+	for p != "." {
+		folder := path.Dir(p)
+		if e, ok := tree[folder]; ok {
+			return e.Type == "link" || slices.Contains(e.Names, path.Base(p))
+		}
+		p = folder
+	}
+	return true // the tree does not even have its top folder
+}
+
+// outside compares a file that is not in the source tree. The path as it was asked for is what
+// counts, because a link on the way may lead to another file now.
+func (d *decider) outside(f fileUse) (Reason, bool) {
+	if d.in.Config.Outside != "" || f.op == onTheWay {
+		return Reason{}, false
+	}
+	p := f.path
+	if _, inside := d.relative(p); inside {
+		p = f.real // the links in the tree have been compared
+	}
+	sha, there := d.in.Outside(p)
+	switch {
+	case f.missing && !there:
+		return Reason{}, false
+	case f.missing || !there:
+		return Reason{RowFile, p + " (outside the source tree)"}, true
+	case f.op != record.Open && f.op != record.Exec:
+		return Reason{RowUnknown, p + " (outside the source tree) was looked at, and what was seen is not recorded"}, true
+	}
+	return Reason{RowFile, p + " (outside the source tree)"}, sha != f.sha
 }

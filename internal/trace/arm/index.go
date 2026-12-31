@@ -9,7 +9,7 @@ import (
 )
 
 // IndexVersion changes when the meaning of an index changes.
-const IndexVersion = 1
+const IndexVersion = 2
 
 // Suffix is added to the armed program's path to get its index.
 const Suffix = ".reach"
@@ -32,7 +32,6 @@ type Index struct {
 	ArmedSHA256 string
 	GoVersion   string
 	Main        string
-	TextID      string
 	Entry       uint64
 	TextEnd     uint64
 	Funcs       []Func // sorted by address

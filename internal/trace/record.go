@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -57,7 +58,7 @@ func prepare(o Options) (*tracer, func(), error) {
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, nil, err
 	}
-	t := &tracer{opts: o, sock: filepath.Join(tmp, "s"), book: book.New(hex.EncodeToString(id[:])),
+	t := &tracer{opts: o, sock: filepath.Join(tmp, "s"), book: book.New(hex.EncodeToString(id[:]), hashes(os.Environ())),
 		threads: map[int]*thread{}, early: map[int]syscall.WaitStatus{}, programs: map[string]*program{},
 		files: newFiles(), made: made{}, written: made{}, net: &network{}}
 	self, err := os.Executable()
@@ -68,6 +69,18 @@ func prepare(o Options) (*tracer, func(), error) {
 		return nil, nil, err
 	}
 	return t, func() { os.RemoveAll(tmp) }, nil
+}
+
+// hashes keeps no values: a recording may be published, and an environment may hold secrets.
+func hashes(env []string) map[string]string {
+	out := map[string]string{}
+	for _, kv := range env {
+		name, value, _ := strings.Cut(kv, "=")
+		if _, twice := out[name]; !twice { // programs see the first one
+			out[name] = hash([]byte(value))
+		}
+	}
+	return out
 }
 
 // run is the loop. It waits for the programs on the thread that attached to them: handing

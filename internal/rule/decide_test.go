@@ -2,6 +2,7 @@ package rule
 
 import (
 	"crypto/sha256"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -27,7 +28,7 @@ func data(name, value string, refs ...string) objects.Symbol {
 }
 
 func program(symbols ...objects.Symbol) *objects.Program {
-	p := &objects.Program{Root: server, TextID: "build 1", GoVersion: "go1.27.5", Symbols: map[string][]objects.Symbol{}, InitOrder: []string{"runtime", "shop"}, LinkVars: map[string]string{"shop.version": "1"}, Modules: []string{"lib v1"}, Unexplained: map[string]objects.Hash{"shop/c": hash("c")}}
+	p := &objects.Program{Root: server, SHA256: "build 1", Body: "body 1", GoVersion: "go1.27.5", Symbols: map[string][]objects.Symbol{}, InitOrder: []string{"runtime", "shop"}, LinkVars: map[string]string{"shop.version": "1"}, Modules: []string{"lib v1"}, Unexplained: map[string]objects.Hash{"shop/c": hash("c")}}
 	for _, s := range symbols {
 		p.Symbols[s.Key] = append(p.Symbols[s.Key], s)
 	}
@@ -60,7 +61,7 @@ func version() *snap.Snapshot {
 			"untouched.json": {Type: "file", Size: 9, Hash: "json"},
 		},
 		Build: map[string]string{"GOVERSION": "go1.27.5", "flags": "-trimpath", "k8s": "v1.37.0"},
-		Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
+		Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"}, EnvWhole: true,
 	}
 }
 
@@ -68,10 +69,12 @@ func version() *snap.Snapshot {
 func recording() []*record.Record {
 	var out []*record.Record
 	for _, id := range []string{"r1", "r2"} {
-		progs := map[string]record.Program{"s": {Path: "/bin/server", Main: server, TextID: "build 1", NoTrap: []string{"shop.tiny"}}}
+		progs := map[string]record.Program{"s": {Path: "/bin/server", Main: server, SHA256: "build 1", NoTrap: []string{"shop.tiny"}}}
 		setup := &record.Record{Version: 1, Setup: true, Seq: 0, Run: id, Status: record.Pass, Programs: progs,
+			Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
 			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.start", "shop.loop"}}}}
 		first := &record.Record{Version: 1, Name: "TestA", Seq: 1, Run: id, Status: record.Pass, Millis: 100, Programs: progs,
+			Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
 			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.handle"}, Live: []string{"shop.loop"}}}}
 		out = append(out, setup, first)
 	}
@@ -102,8 +105,25 @@ func (w *world) reads(f record.File) {
 	}
 }
 
+// build gives a program that was changed the hashes of another build.
+func (w *world) build() {
+	o, n := w.old.Programs[server], w.new.Programs[server]
+	if o != nil && n != nil && fmt.Sprint(o.Symbols, o.LinkVars, o.Modules, o.InitOrder, o.GoDebug, o.GoVersion, o.Unexplained) != fmt.Sprint(n.Symbols, n.LinkVars, n.Modules, n.InitOrder, n.GoDebug, n.GoVersion, n.Unexplained) {
+		n.SHA256, n.Body = "build 2", "body 2"
+	}
+}
+
+func (w *world) asks(names ...string) {
+	for _, p := range w.procs() {
+		for _, n := range names {
+			p.Env = append(p.Env, record.EnvRead{Name: n})
+		}
+	}
+}
+
 func (w *world) decide(t *testing.T) *Plan {
 	t.Helper()
+	w.build()
 	w.in.Old, w.in.New, w.in.Records, w.in.Config = w.old, w.new, w.recs, w.cfg
 	if w.in.Outside == nil {
 		w.in.Outside = func(string) (string, bool) { return "", false }
@@ -190,7 +210,10 @@ func TestRow(t *testing.T) {
 			}
 			w.new.Programs[server].LinkVars = map[string]string{"shop.version": "2"}
 		}},
-		{"recording of another build", RowUnknown, func(w *world) { w.old.Programs[server].TextID = "build 0" }},
+		{"recording of another build", RowUnknown, func(w *world) { w.old.Programs[server].SHA256 = "build 0" }},
+		{"the program differs, and we found no difference", RowUnknown, func(w *world) { w.new.Programs[server].Body = "body 3" }},
+		{"the program differs in its build id only", "", func(w *world) { w.new.Programs[server].SHA256 = "build 3" }},
+		{"nobody hashed the programs", RowUnknown, func(w *world) { w.old.Programs[server].Body, w.new.Programs[server].Body = "", "" }},
 		{"function that cannot be watched", RowFunc, func(w *world) { w.replace(fn("shop.tiny", "2")) }},
 		{"recorded function that no snapshot knows", RowUnknown, func(w *world) { w.procs()[0].Hit = append(w.procs()[0].Hit, "shop.ghost") }},
 		{"file it opened", RowFile, func(w *world) {
@@ -237,6 +260,61 @@ func TestRow(t *testing.T) {
 			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
 		}},
 		{"file in the tree that git does not know", RowUnknown, func(w *world) { w.reads(open("dist/tool", "t")) }},
+		{"link in the tree to a file that git does not know", RowUnknown, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link"), Real: file("dist/tool"), SHA256: "t", Links: []record.Link{{Path: file("link"), Target: "dist/tool"}}})
+		}},
+		{"link that git does not know, to a file that it knows", RowUnknown, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("l2"), Real: file("data/a.txt"), SHA256: "a", Links: []record.Link{{Path: file("l2"), Target: "data/a.txt"}}})
+		}},
+		{"link that git does not know, to a file that the run made", RowUnknown, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("l2"), Real: "/tmp/made", Made: true, Links: []record.Link{{Path: file("l2"), Target: "/tmp/made"}}})
+		}},
+		{"link that the run made, to a file that it made", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("l2"), Real: "/tmp/made", Made: true, Links: []record.Link{{Path: file("l2"), Target: "/tmp/made", Made: true}}})
+		}},
+		{"file through a link in the tree, nothing changed", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link"), Real: file("data/a.txt"), SHA256: "a", Links: []record.Link{{Path: file("link"), Target: "data/a.txt"}}})
+		}},
+		{"link in the tree to a file outside that is different now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link"), Real: "/etc/shop.conf", SHA256: "one", Links: []record.Link{{Path: file("link"), Target: "/etc/shop.conf"}}})
+			w.in.Outside = func(string) (string, bool) { return "two", true }
+		}},
+		{"link outside the tree leads to another file now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/current/conf", Real: "/etc/v1/conf", SHA256: "one", Links: []record.Link{{Path: "/etc/current", Target: "v1"}}})
+			w.in.Outside = func(p string) (string, bool) {
+				if p == "/etc/current/conf" {
+					return "two", true
+				}
+				return "one", true
+			}
+		}},
+		{"content that is not the old version's", RowUnknown, func(w *world) { w.reads(open("data/a.txt", "edited")) }},
+		{"file that git ignores was missing and is there now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/z.tmp"), Real: file("data/z.tmp"), Missing: true})
+			for _, v := range []*snap.Snapshot{w.old, w.new} {
+				v.Tree["data"] = snap.Entry{Type: "dir", Names: []string{"a.txt", "b.txt", "z.tmp"}}
+			}
+		}},
+		{"folder that git ignores was missing and is there now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: file("dist/x/y"), Real: file("dist/x/y"), Missing: true})
+			for _, v := range []*snap.Snapshot{w.old, w.new} {
+				v.Tree["."] = snap.Entry{Type: "dir", Names: []string{"data", "dist"}}
+			}
+		}},
+		{"file that was missing when recorded is in both versions", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/a.txt"), Real: file("data/a.txt"), Missing: true})
+		}},
+		{"file below a file is still missing", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/a.txt/x"), Real: file("data/a.txt/x"), Missing: true})
+		}},
+		{"file below what is a link now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link/x"), Real: file("link/x"), Missing: true})
+		}},
+		{"missing file, and the tree has no top folder", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("x"), Real: file("x"), Missing: true})
+			delete(w.old.Tree, ".")
+			delete(w.new.Tree, ".")
+		}},
 		{"file outside the tree that is different now", RowFile, func(w *world) {
 			w.reads(record.File{Op: record.Open, Path: "/etc/shop.conf", Real: "/etc/shop.conf", SHA256: "one"})
 			w.in.Outside = func(string) (string, bool) { return "two", true }
@@ -250,9 +328,7 @@ func TestRow(t *testing.T) {
 			w.replace(fn("shop.never", "2"))
 		}},
 		{"variable it asked for", RowEnv, func(w *world) {
-			for _, p := range w.procs() {
-				p.Env = []record.EnvRead{{Name: "SHOP_MODE", Value: "x"}}
-			}
+			w.asks("SHOP_MODE")
 			w.new.Env["SHOP_MODE"] = "z"
 		}},
 		{"variable it asked for, with a value a script had changed", RowEnv, func(w *world) {
@@ -262,23 +338,42 @@ func TestRow(t *testing.T) {
 			w.new.Env["SHOP_MODE"] = "z"
 		}},
 		{"variable that was empty and is now gone", RowEnv, func(w *world) {
-			for _, p := range w.procs() {
-				p.Env = []record.EnvRead{{Name: "EMPTY"}}
-			}
-			w.old.Env["EMPTY"] = ""
+			w.asks("EMPTY")
+			w.recs[1].Env["EMPTY"], w.recs[3].Env["EMPTY"] = "", ""
+		}},
+		{"variable that one recording began with another value of", RowEnv, func(w *world) {
+			w.asks("SHOP_MODE")
+			w.recs[3].Env["SHOP_MODE"] = "q"
 		}},
 		{"variable it asked for stays, another one changes", "", func(w *world) {
-			for _, p := range w.procs() {
-				p.Env = []record.EnvRead{{Name: "SHOP_MODE", Value: "x"}, {Name: "NOT_SET"}}
-			}
+			w.asks("SHOP_MODE", "NOT_SET")
 			w.new.Env["OTHER"] = "z"
 		}},
 		{"variable it did not ask for", "", func(w *world) { w.new.Env["SHOP_MODE"] = "z" }},
 		{"new variable for someone who reads them all", RowEnv, func(w *world) {
-			for _, p := range w.procs() {
-				p.Env = []record.EnvRead{{Name: "*"}}
-			}
+			w.asks("*")
 			w.new.Env["NEW"] = "1"
+		}},
+		{"variable that is gone, for someone who reads them all", RowEnv, func(w *world) {
+			w.asks("*")
+			delete(w.new.Env, "OTHER")
+		}},
+		{"nothing changed for someone who reads them all", "", func(w *world) { w.asks("*") }},
+		{"someone reads them all, and the snapshot does not have them all", RowEnv, func(w *world) {
+			w.asks("*")
+			w.new.EnvWhole = false
+		}},
+		{"variable that the snapshot says nothing about", RowEnv, func(w *world) {
+			w.asks("NOT_SET")
+			w.new.EnvWhole = false
+		}},
+		{"variable that the snapshot has, though not all of them", "", func(w *world) {
+			w.asks("SHOP_MODE")
+			w.new.EnvWhole = false
+		}},
+		{"a program we do not look inside may read every variable", RowEnv, func(w *world) {
+			w.recs[1].Procs = append(w.recs[1].Procs, record.Proc{ID: 9, Exe: "/bin/sh", Born: 1})
+			w.new.Env["OTHER"] = "z"
 		}},
 		{"build flags", RowBuild, func(w *world) { w.new.Build["flags"] = "-trimpath -race" }},
 		{"another version of reach", RowBuild, func(w *world) { w.new.Tool = "tool2" }},
@@ -388,25 +483,29 @@ func TestRow(t *testing.T) {
 			w.entry("pkg/x_test.go", snap.Entry{Type: "file", Size: 9, Hash: "n2"})
 		}},
 		{"missing file in the tree is still missing", "", func(w *world) {
-			w.reads(record.File{Op: record.Open, Path: file("data/c.txt"), Missing: true})
+			w.reads(record.File{Op: record.Open, Path: file("data/c.txt"), Real: file("data/c.txt"), Missing: true})
 		}},
 		{"missing file outside the tree is still missing", "", func(w *world) {
-			w.reads(record.File{Op: record.Open, Path: "/etc/none", Missing: true})
+			w.reads(record.File{Op: record.Open, Path: "/etc/none", Real: "/etc/none", Missing: true})
 		}},
 		{"missing file outside the tree is there now", RowFile, func(w *world) {
-			w.reads(record.File{Op: record.Open, Path: "/etc/none", Missing: true})
+			w.reads(record.File{Op: record.Open, Path: "/etc/none", Real: "/etc/none", Missing: true})
 			w.in.Outside = func(string) (string, bool) { return "one", true }
 		}},
-		{"folder above the tree is looked at", "", func(w *world) {
+		{"folder outside the tree was looked at: we cannot tell what was seen", RowUnknown, func(w *world) {
 			w.reads(record.File{Op: record.Stat, Path: "/src", Real: "/src"})
 			w.in.Outside = func(string) (string, bool) { return "", true }
 		}},
+		{"folder outside the tree was listed", RowUnknown, func(w *world) {
+			w.reads(record.File{Op: record.List, Path: "/etc/certs", Real: "/etc/certs"})
+			w.in.Outside = func(string) (string, bool) { return "", true }
+		}},
+		{"link outside the tree was read", RowUnknown, func(w *world) {
+			w.reads(record.File{Op: record.Readlink, Path: "/etc/l", Real: "/etc/l"})
+			w.in.Outside = func(string) (string, bool) { return "one", true }
+		}},
 		{"outside program that was started is different now", RowFile, func(w *world) {
 			w.reads(record.File{Op: record.Exec, Path: "/bin/git", Real: "/bin/git", SHA256: "one"})
-			w.in.Outside = func(string) (string, bool) { return "two", true }
-		}},
-		{"outside file that was only looked at", "", func(w *world) {
-			w.reads(record.File{Op: record.Stat, Path: "/bin/git", Real: "/bin/git", SHA256: "one"})
 			w.in.Outside = func(string) (string, bool) { return "two", true }
 		}},
 		{"outside files are fixed by the image", "", func(w *world) {
@@ -635,6 +734,68 @@ func TestExceptionsAndSwitchedOffRows(t *testing.T) {
 	p := w.decide(t)
 	if len(p.Everything) != 0 || !slices.Equal(p.Tests[0].Reasons, []Reason{{RowFunc, "shop.handle"}}) {
 		t.Errorf("without the build row: everything %q, TestA %q", p.Everything, p.Tests[0].Reasons)
+	}
+}
+
+// The list of changed data behind a function is cut short. What the user excused must not fill it
+// up and push out what counts.
+func TestExcusedDataHidesNothingElse(t *testing.T) {
+	w := newWorld()
+	w.cfg.Ignore = []Exception{{Row: RowData, What: "junk.*", Why: "test"}}
+	refs := []string{"shop.zz"}
+	for i := range 9 {
+		name := fmt.Sprintf("junk.%d", i)
+		refs = append(refs, name)
+		w.old.Programs[server].Symbols[name] = []objects.Symbol{data(name, "1")}
+		w.replace(data(name, "2"))
+	}
+	for _, v := range []*snap.Snapshot{w.old, w.new} {
+		v.Programs[server].Symbols["shop.handle"] = []objects.Symbol{fn("shop.handle", "1", refs...)}
+	}
+	if d := w.decide(t).Tests[0]; d.Run {
+		t.Fatalf("runs because of %q, all of it excused", d.Reasons)
+	}
+	w.old.Programs[server].Symbols["shop.zz"] = []objects.Symbol{data("shop.zz", "1")}
+	w.replace(data("shop.zz", "2"))
+	if d := w.decide(t).Tests[0]; !slices.Equal(d.Reasons, []Reason{{RowData, "shop.zz"}}) {
+		t.Errorf("reasons are %q, want the one that is not excused", d.Reasons)
+	}
+}
+
+// Two changed types may be printed alike, or not be printable at all. Excusing one says nothing
+// about the other.
+func TestExcusedTypeHidesNothingElse(t *testing.T) {
+	for _, printed := range []string{"[]shop.Tea", ""} {
+		w := newWorld()
+		w.cfg.Ignore = []Exception{{Row: RowData, What: "type:b, looked up by name", Why: "test"}, {Row: RowData, What: "type:b, perhaps looked up by name", Why: "test"}}
+		for _, p := range w.procs() {
+			p.Types = []string{"[]shop.Tea"}
+		}
+		for _, name := range []string{"type:a", "type:b"} {
+			s := data(name, "1")
+			s.Kind, s.Str = objects.Type, printed
+			w.replace(s)
+		}
+		if got := w.decide(t).Tests[0]; len(got.Reasons) != 1 || !strings.HasPrefix(got.Reasons[0].What, "type:a") {
+			t.Errorf("printed %q: reasons are %q, want type:a", printed, got.Reasons)
+		}
+	}
+}
+
+// The names inside a type are pieces of their own. Nobody can look one up as a type, and the
+// type they belong to has changed too.
+func TestNamePieceIsNotLookedUp(t *testing.T) {
+	w := newWorld()
+	for _, p := range w.procs() {
+		p.Types = []string{"[]shop.Tea"}
+	}
+	for _, name := range []string{"type:.namedata.Price-", "type:.importpath.shop."} {
+		s := data(name, "1")
+		s.Kind = objects.Type
+		w.replace(s)
+	}
+	if got := w.decide(t).Tests[0]; got.Run {
+		t.Errorf("runs because of %q", got.Reasons)
 	}
 }
 

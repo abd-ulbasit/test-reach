@@ -12,7 +12,7 @@ import (
 )
 
 // Version changes whenever the meaning of a field changes. Old recordings are then refused.
-const Version = 1
+const Version = 2
 
 // Status is how the test ended while it was recorded.
 type Status string
@@ -34,6 +34,10 @@ type Record struct {
 	Status  Status
 	Millis  int64
 
+	// Env is what the recorded command began with: the SHA-256 of each variable's value. All
+	// later values follow from it and from programs and scripts, which are recorded themselves.
+	Env map[string]string
+
 	Programs map[string]Program // by id used in Proc.Program
 	Procs    []Proc
 
@@ -44,9 +48,8 @@ type Record struct {
 // Program is a Go program whose functions are recorded.
 type Program struct {
 	Path   string
-	SHA256 string   // of the original file, before traps were written
+	SHA256 string   // of the original file, before traps were written: it tells which version was recorded
 	Main   string   // main package path, from the program's build information
-	TextID string   // textid.Of the original file, so the rule can match a recording to a version
 	NoTrap []string // functions that could not get a trap: a change in one means every user runs
 }
 

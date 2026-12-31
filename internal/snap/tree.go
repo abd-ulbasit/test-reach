@@ -7,17 +7,55 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 )
 
 func exists(file string) bool {
 	_, err := os.Lstat(file)
 	return err == nil
+}
+
+// reading is the tree at one moment, with the time each file was last written: a file edited
+// and put back while the compiler ran has the same content and another time.
+type reading struct {
+	tree    map[string]Entry
+	written map[string]time.Time
+}
+
+func (t *taker) reading() (reading, error) {
+	tree, err := t.tree()
+	if err != nil {
+		return reading{}, fmt.Errorf("reading the source tree %s: %w", t.root, err)
+	}
+	r := reading{tree, map[string]time.Time{}}
+	for name, e := range tree {
+		if e.Type != "file" {
+			continue
+		}
+		info, err := os.Lstat(filepath.Join(t.root, filepath.FromSlash(name)))
+		if err != nil {
+			return reading{}, fmt.Errorf("reading the source tree %s: %w", t.root, err)
+		}
+		r.written[name] = info.ModTime()
+	}
+	return r, nil
+}
+
+// changed names the first path that differs between two readings, or nothing.
+func (r reading) changed(later reading) string {
+	paths := differing(r.tree, later.tree, sameEntry)
+	paths = append(paths, differing(r.written, later.written, time.Time.Equal)...)
+	if len(paths) == 0 {
+		return ""
+	}
+	return slices.Min(paths)
 }
 
 func (t *taker) tree() (map[string]Entry, error) {

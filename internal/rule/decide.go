@@ -155,18 +155,21 @@ func keysOf[V any](all ...map[string]V) []string {
 	return slices.Sorted(maps.Keys(together))
 }
 
-// envReasons compares the variables the test asked for. It does not matter which value the test
-// saw: a script may have made it out of the one that changed.
+// envReasons compares the variables the test asked for: what the recordings began with, and what
+// a run would begin with now. It does not matter which value the test saw: a script may have
+// made it out of the one that changed.
 func (d *decider) envReasons(t *touched) []Reason {
 	var out []Reason
-	old, now := d.in.Old.Env, d.in.New.Env
-	for e := range t.env {
-		names := []string{e.Name}
-		if e.Name == "*" {
-			names = keysOf(old, now)
+	for asked := range t.env {
+		names := []string{asked}
+		if asked == "*" {
+			names = keysOf(append([]map[string]string{d.in.New.Env}, t.starts...)...)
+			if !d.in.New.EnvWhole {
+				out = append(out, Reason{RowEnv, "all of it, and the new snapshot does not have all of it"})
+			}
 		}
 		for _, name := range names {
-			if differs(old, now, name) {
+			if !d.sameVariable(t, name) {
 				out = append(out, Reason{RowEnv, name})
 			}
 		}
@@ -174,10 +177,17 @@ func (d *decider) envReasons(t *touched) []Reason {
 	return out
 }
 
-func differs(a, b map[string]string, k string) bool {
-	x, okX := a[k]
-	y, okY := b[k]
-	return x != y || okX != okY
+func (d *decider) sameVariable(t *touched, name string) bool {
+	now, set := d.in.New.Env[name]
+	if !set && !d.in.New.EnvWhole {
+		return false // nobody said that it is not set
+	}
+	for _, start := range t.starts {
+		if was, wasSet := start[name]; was != now || wasSet != set {
+			return false
+		}
+	}
+	return true
 }
 
 func (d *decider) connReasons(t *touched) []Reason {

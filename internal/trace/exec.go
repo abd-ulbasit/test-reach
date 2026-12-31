@@ -136,7 +136,7 @@ func (t *tracer) program(pid int, exe string) (*program, string) {
 	if ix.Arch != string(hostArch) {
 		return nil, fmt.Sprintf("%s was armed for %s", exe, ix.Arch)
 	}
-	id := t.book.Program(record.Program{Path: exe, SHA256: ix.SHA256, Main: ix.Main, TextID: ix.TextID, NoTrap: ix.NoTrap})
+	id := t.book.Program(record.Program{Path: exe, SHA256: ix.SHA256, Main: ix.Main, NoTrap: ix.NoTrap})
 	for _, fn := range ix.Funcs {
 		if fn.Orig != nil && probeFor(fn.Names) != nil && !hostArch.Knows(fn.Orig) {
 			t.book.ProgramWarn(id, fmt.Sprintf("%s starts with an unknown instruction: what it is asked is not seen", fn.Names[0]))

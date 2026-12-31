@@ -4,19 +4,11 @@ package objects
 // and in which order packages initialise. The program it writes is read once and deleted.
 
 import (
-	"bufio"
-	"bytes"
 	"debug/elf"
 	"fmt"
-	"io"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
-
-	"testreach/internal/textid"
 )
 
 // Archive is one compiled package.
@@ -34,6 +26,10 @@ type Input struct {
 	Env      []string  // environment for the linker: GOOS, GOARCH, GOTOOLCHAIN and so on
 	CacheDir string    // where tables are cached; empty for no cache
 	TmpDir   string    // for the linker's output
+	Test     bool      // the program is a test binary
+	Program  string    // the program as the go command built it
+	// Symbols is Program with a symbol table, a second build if Program is stripped.
+	Symbols string
 }
 
 // Load reads the archives, links them and describes the program.
@@ -50,7 +46,7 @@ func Load(in Input) (*Program, error) {
 	if err != nil {
 		return nil, fmt.Errorf("linking %s: %w", in.Root, err)
 	}
-	if err := assemble(p, pkgs, tables, kept.keptNames); err != nil {
+	if err := assemble(p, pkgs, tables, kept.keptNames, in.Test); err != nil {
 		return nil, fmt.Errorf("assembling %s: %w", in.Root, err)
 	}
 	p.addMissing(kept.functions)
@@ -134,97 +130,22 @@ func SplitLinkFlags(flags []string) (vars map[string]string, rest []string) {
 	return vars, rest
 }
 
-type keptNames map[string]bool
-
-type linked struct {
-	keptNames
-	functions []string // functions in the linked program's symbol table
-}
-
-func link(p *Program, in Input) (*linked, error) {
-	dir, err := os.MkdirTemp(in.TmpDir, "reach-link")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	var cfg strings.Builder
-	for _, a := range in.Deps {
-		fmt.Fprintf(&cfg, "packagefile %s=%s\n", a.Pkg, a.File)
-	}
-	cfgFile, bin := filepath.Join(dir, "importcfg"), filepath.Join(dir, "program")
-	if err := os.WriteFile(cfgFile, []byte(cfg.String()), 0o600); err != nil {
-		return nil, err
-	}
-	// Build information is left out, so that it cannot differ between versions. The module
-	// list is compared on its own.
-	args := []string{"tool", "link", "-importcfg", cfgFile, "-buildmode=exe", "-w", "-buildid=reach", "-X=runtime.godebugDefault=" + in.GoDebug, "-dumpdep", "-o", bin}
-	// The caller's flags, except that the symbol table stays: we read it, and -s changes
-	// nothing else.
-	cmd := exec.Command(in.Go, append(append(args, in.LdFlags...), "-s=false", in.Main)...)
-	cmd.Env = in.Env
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	if err := cmd.Start(); err != nil {
-		return nil, err
-	}
-	res := &linked{keptNames: keptNames{}}
-	parseErr := res.parse(out, p)
-	io.Copy(io.Discard, out)
-	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("go tool link: %w: %s", err, stderr.String())
-	}
-	if parseErr != nil {
-		return nil, parseErr
-	}
-	if res.functions, err = elfFunctions(bin); err != nil {
-		return nil, fmt.Errorf("reading the linked program: %w", err)
-	}
-	if p.TextID, err = textid.Of(bin); err != nil {
-		return nil, fmt.Errorf("identifying the linked program: %w", err)
-	}
-	return res, nil
-}
-
-var dumpFlags = []string{" <UsedInIface>", " <ReflectMethod>"}
-
-func stripFlags(name string) string {
-	for again := true; again; {
-		again = false
-		for _, f := range dumpFlags {
-			if s, ok := strings.CutSuffix(name, f); ok {
-				name, again = s, true
-			}
+// Stripped says whether linker flags leave the symbol table out. The last -s wins.
+func Stripped(flags []string) bool {
+	_, rest := SplitLinkFlags(flags)
+	out := false
+	for i := 0; i < len(rest); i++ {
+		if !strings.HasPrefix(rest[i], "-") {
+			continue
+		}
+		switch name, value, joined := strings.Cut(strings.TrimLeft(rest[i], "-"), "="); {
+		case name == "s":
+			out = value != "false" && value != "0"
+		case valueFlags[name] && !joined:
+			i++
 		}
 	}
-	return name
-}
-
-// parse reads "from -> to" lines. Each name appears as "to" once, when the linker first keeps
-// it, and the start-up records are first reached from the linker's ordered lists.
-func (res *linked) parse(r io.Reader, p *Program) error {
-	sc := bufio.NewScanner(r)
-	sc.Buffer(nil, 1<<26)
-	for sc.Scan() {
-		from, to, ok := strings.Cut(sc.Text(), " -> ")
-		if !ok {
-			return fmt.Errorf("unexpected line from the linker: %q", sc.Text())
-		}
-		to = stripFlags(to)
-		if strings.HasPrefix(from, "go:main.inittasks") || strings.HasPrefix(from, "go:runtime.inittasks") {
-			p.InitOrder = append(p.InitOrder, to)
-		}
-		if !strings.HasPrefix(to, "go:info.") && !strings.HasPrefix(to, "go:cuinfo") { // debug data
-			res.keptNames[strings.Clone(to)] = true
-		}
-	}
-	if len(p.InitOrder) == 0 && sc.Err() == nil {
-		return fmt.Errorf("the linker reported no start-up order")
-	}
-	return sc.Err()
+	return out
 }
 
 func elfFunctions(file string) ([]string, error) {

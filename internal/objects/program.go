@@ -87,7 +87,7 @@ type wantRefs struct {
 
 // assemble builds the symbols of the kept names. pkgs lists the archives in a fixed order, so
 // that the variants of a duplicated name always come in the same order.
-func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[string]bool) error {
+func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[string]bool, test bool) error {
 	a := &assembler{tables: tables, strs: map[string]string{}, memo: map[dep]*resolved{}}
 	p.Symbols = map[string][]Symbol{}
 	p.Unexplained = map[string]Hash{}
@@ -113,7 +113,7 @@ func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[stri
 				continue
 			}
 			found[s.Name] = true
-			sym := Symbol{Key: a.intern(s.Key), Name: a.intern(s.Name), Pkg: a.intern(pkg), Kind: kindOf(p.Root, pkg, s), Str: a.intern(s.Str)}
+			sym := Symbol{Key: a.intern(s.Key), Name: a.intern(s.Name), Pkg: a.intern(pkg), Kind: kindOf(test, pkg, s), Str: a.intern(s.Str)}
 			var refs []rawRef
 			for _, f := range []struct {
 				from rec
@@ -211,7 +211,9 @@ func (a *assembler) link(p *Program, todo []wantRefs) {
 
 var testLists = map[string]bool{"main.tests": true, "main.benchmarks": true, "main.fuzzTargets": true, "main.examples": true}
 
-func kindOf(root, pkg string, s *rawSym) Kind {
+// kindOf names the rule that applies. test says that the program was asked for as a test
+// binary: only there are these variables of package main the generated lists.
+func kindOf(test bool, pkg string, s *rawSym) Kind {
 	switch {
 	case s.Type == kinds.text || s.Type == kinds.textFIPS:
 		return Func
@@ -219,7 +221,7 @@ func kindOf(root, pkg string, s *rawSym) Kind {
 		return InitTask
 	case strings.HasPrefix(s.Name, "type:") || strings.HasPrefix(s.Name, "go:itab."):
 		return Type
-	case strings.HasSuffix(root, ".test") && pkg == "main" && testLists[s.Name]:
+	case test && pkg == "main" && testLists[s.Name]:
 		return TestList
 	}
 	return Data

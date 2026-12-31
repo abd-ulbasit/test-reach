@@ -73,8 +73,12 @@ type Program struct {
 	// Unresolved lists kept names and linked functions that no archive defines: the linker
 	// makes them up. One that comes or goes is reported.
 	Unresolved []string
-	// TextID identifies the functions of the linked program, see internal/textid.
-	TextID string
+	// SHA256 is the hash of the program as go build or go test -c makes it, in hex. A recording
+	// of any other file is a recording of another program.
+	SHA256 string
+	// Body is SHA256 with the build ids blanked. Two builds that differ in no more than those
+	// have one Body; the rule uses it as a net under the comparison of symbols.
+	Body string
 
 	index *index
 }

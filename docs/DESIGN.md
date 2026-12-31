@@ -45,12 +45,15 @@ For a test, *touched* means: hit during the test, still running when it began, o
 | Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |
 | File: content, mode, existence, link target | Those that opened it, looked at it, or found it missing |
 | Folder: names in it | Those that listed it |
-| Environment variable | Those that asked for it, whatever value they saw. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables |
+| Environment variable | Those that asked for it, whatever value they saw, if it is not now what the recording began with. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables. A variable that the snapshot says nothing about counts as changed |
 | Go version, build flags, base image, the set of programs, `reach` itself or its settings | All |
 | A changed file that nothing compiled and nothing recorded touched | All, unless it is on a written list of harmless paths, each with a reason. "Nobody we watched read it" is not enough: a container or the CI system may have |
 | Anything else: unknown name, unreadable object, C code, bytes we cannot explain | All that used that program |
+| The program differs, build ids apart, and the comparison found nothing | All that used that program. This is the net under the comparison |
 
 A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared (with its version and the files it reads), started a program that was built during the run, or if its recording has a warning. Two unknowns are never equal.
+
+A recording belongs to a version when the SHA-256 of the recorded program is that of the program which the old snapshot describes. The snapshot makes that program with the real `go build` or `go test -c`; a recording of any other build counts as a recording of something else. Files are held against the old snapshot too: a file with other content than it has there was recorded in another state.
 
 **Exceptions** (for example "line numbers used only for log lines") live in one file, each with a reason. The default is none. Reports show numbers with and without them.
 

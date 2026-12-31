@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"testreach/internal/objects"
@@ -25,9 +26,13 @@ type Options struct {
 	Tags     string
 	Flags    []string // further build flags, for example -gcflags=all=-N
 	Env      []string // "NAME=value" the tests will get
+	EnvFile  string   // the whole environment the tests start with, one NAME=value per line
 	CacheDir string   // for archive tables; empty for no cache
 	Settings string   // reach's settings file, may be empty
 	Facts    []string // "NAME=value" about the test machine, such as the cluster version
+
+	// compiled is for tests: it runs between compiling and the second reading of the tree.
+	compiled func()
 }
 
 // version of the Snapshot format.
@@ -67,21 +72,8 @@ func Take(o Options) (*Snapshot, error) {
 	if err := t.build(s); err != nil {
 		return nil, err
 	}
-	for _, p := range o.Packages {
-		if err := t.program(s, p, false); err != nil {
-			return nil, err
-		}
-	}
-	for _, p := range o.Tests {
-		if err := t.program(s, p, true); err != nil {
-			return nil, err
-		}
-	}
-	if len(s.Programs) == 0 {
-		return nil, errors.New("no program given: use -pkg or -test")
-	}
-	if s.Tree, err = t.tree(); err != nil {
-		return nil, fmt.Errorf("reading the source tree %s: %w", t.root, err)
+	if err := t.programs(s); err != nil {
+		return nil, err
 	}
 	for _, kv := range o.Facts {
 		name, value, ok := strings.Cut(kv, "=")
@@ -90,18 +82,66 @@ func Take(o Options) (*Snapshot, error) {
 		}
 		s.Build[name] = value
 	}
-	for _, kv := range o.Env {
-		name, value, ok := strings.Cut(kv, "=")
-		if !ok {
-			return nil, fmt.Errorf("environment entry %q is not NAME=value", name)
-		}
-		sum := sha256.Sum256([]byte(value))
-		s.Env[name] = hex.EncodeToString(sum[:])
+	if err := s.environment(o.EnvFile, o.Env); err != nil {
+		return nil, err
 	}
 	if s.Tool, err = toolHash(o.Settings); err != nil {
 		return nil, fmt.Errorf("hashing reach itself: %w", err)
 	}
 	return s, nil
+}
+
+// programs describes the programs and the tree. The tree is read before compiling and again
+// after it: an edit in between would leave a snapshot of no version that ever was.
+func (t *taker) programs(s *Snapshot) error {
+	var targets []target
+	for test, patterns := range [][]string{t.o.Packages, t.o.Tests} {
+		for _, p := range patterns {
+			found, err := t.targets(p, test == 1)
+			if err != nil {
+				return err
+			}
+			targets = append(targets, found...)
+		}
+	}
+	if len(targets) == 0 {
+		return errors.New("no program given: use -pkg or -test")
+	}
+	t.moduleFiles(t.files)
+	before, err := t.reading()
+	if err != nil {
+		return err
+	}
+	dir, err := os.MkdirTemp("", "reach-build")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	for i, what := range targets {
+		sub := filepath.Join(dir, strconv.Itoa(i))
+		if err := os.Mkdir(sub, 0o700); err != nil {
+			return err
+		}
+		if err := t.program(s, what, sub); err != nil {
+			return err
+		}
+		// Programs can be large, and the next one needs the room.
+		if err := os.RemoveAll(sub); err != nil {
+			return err
+		}
+	}
+	if t.o.compiled != nil {
+		t.o.compiled()
+	}
+	after, err := t.reading()
+	if err != nil {
+		return err
+	}
+	if changed := before.changed(after); changed != "" {
+		return fmt.Errorf("%s changed while the programs were being compiled: take the snapshot again", changed)
+	}
+	s.Tree = after.tree
+	return nil
 }
 
 func (t *taker) run(name string, args ...string) ([]byte, error) {

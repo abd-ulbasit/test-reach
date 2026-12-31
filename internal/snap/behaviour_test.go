@@ -2,7 +2,9 @@ package snap
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -89,16 +91,36 @@ func TestQueries(t *testing.T) {
 	}
 }
 
-// The recorder records a program built by go build. It must be the program we linked.
-func TestTextIDMatchesGoBuild(t *testing.T) {
+// The recorder records a program built by go build or go test -c. The snapshot names it by
+// the hash of that very file, stripped or not.
+func TestSHA256MatchesGoBuild(t *testing.T) {
 	t.Parallel()
 	p := newProject(t)
-	if got, id := p.take(Options{}).Programs[cmdProg].TextID, p.built(); got != id {
-		t.Errorf("TextID %s, go build gives %s", got, id)
+	for ldflags, o := range map[string]Options{"": {Packages: []string{"./cmd"}, Tests: []string{"./t"}}, "-s -w": {LdFlags: "-s -w"}} {
+		s := p.take(o)
+		for name, args := range map[string][]string{cmdProg: {"build", "./cmd"}, "example.com/probe/t.test": {"test", "./t", "-c"}} {
+			program := s.Programs[name]
+			if program == nil {
+				continue
+			}
+			bin := filepath.Join(t.TempDir(), "program")
+			flags := []string{args[0]}
+			flags = append(flags, args[2:]...)
+			cmd := exec.Command("go", append(flags, "-trimpath", "-buildvcs=false", "-ldflags="+ldflags, "-o", bin, args[1])...)
+			cmd.Dir = p.dir
+			out, err := cmd.CombinedOutput()
+			must(t, wrap(err, out))
+			b, err := os.ReadFile(bin)
+			must(t, err)
+			sum := sha256.Sum256(b)
+			if got := hex.EncodeToString(sum[:]); program.SHA256 != got {
+				t.Errorf("%s with %q: SHA256 %s, go builds %s", name, ldflags, program.SHA256, got)
+			}
+		}
 	}
 }
 
-// built is the text id of the program that go build makes.
+// built is the text id of the program that go build makes: it shows a change of functions.
 func (p *project) built() string {
 	p.t.Helper()
 	bin := filepath.Join(p.t.TempDir(), "cmd")
@@ -109,6 +131,16 @@ func (p *project) built() string {
 	id, err := textid.Of(bin)
 	must(p.t, err)
 	return id
+}
+
+// A constant changes no name and no size of any function, and it is another program.
+func TestSHA256TellsVersionsApart(t *testing.T) {
+	t.Parallel()
+	a := newProject(t).take(Options{}).Programs[cmdProg]
+	b := newProject(t, edit{mainGo, "n*3 + 1", "n*3 + 2"}).take(Options{}).Programs[cmdProg]
+	if a.SHA256 == "" || a.SHA256 == b.SHA256 {
+		t.Errorf("SHA256 %q and %q", a.SHA256, b.SHA256)
+	}
 }
 
 func TestTestBinary(t *testing.T) {
@@ -172,8 +204,9 @@ func profile(offset int) []byte {
 	return b
 }
 
+// The build cache starts empty here: go list alone then compiles without the profile.
 func TestProfileGuidedBuild(t *testing.T) {
-	t.Parallel()
+	t.Setenv("GOCACHE", t.TempDir())
 	a := newProject(t)
 	src, err := os.ReadFile(filepath.Join(a.dir, mainGo))
 	must(t, err)
@@ -188,10 +221,11 @@ func TestProfileGuidedBuild(t *testing.T) {
 	}
 	b := newProject(t, edit{"cmd/default.pgo", "", string(profile(call - start))})
 	// What go build makes is the judge: without a real change there is nothing to find.
+	// It comes last: it fills go's build cache, and a snapshot must be right without that.
+	d := describe(objects.Compare(a.take(Options{}).Programs[cmdProg], b.take(Options{}).Programs[cmdProg]))
 	if a.built() == b.built() {
 		t.Fatal("the profile does not change the program that go build makes, so this test proves nothing")
 	}
-	d := describe(objects.Compare(a.take(Options{}).Programs[cmdProg], b.take(Options{}).Programs[cmdProg]))
 	if !slices.Contains(d, "code func main.main") {
 		t.Errorf("the profile changed main.main, but the differences are %q", d)
 	}

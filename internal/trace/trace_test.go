@@ -3,6 +3,8 @@
 package trace_test
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,7 +12,7 @@ import (
 	"testing"
 
 	"testreach/internal/record"
-	"testreach/internal/textid"
+	"testreach/internal/trace"
 )
 
 func TestStraight(t *testing.T) {
@@ -25,9 +27,9 @@ func TestStraight(t *testing.T) {
 		t.Errorf("program output: %s", r.out)
 	}
 	prog := rec.Programs[p.Program]
-	id, err := textid.Of(filepath.Join(env(t, "REACH_TD"), "straight"))
-	if err != nil || prog.TextID != id || prog.Main != "td/straight" || prog.SHA256 == "" || p.ExeSHA != prog.SHA256 {
-		t.Errorf("program: %+v exesha %s textid %s %v", prog, p.ExeSHA, id, err)
+	original, err := os.ReadFile(filepath.Join(env(t, "REACH_TD"), "straight"))
+	if err != nil || prog.SHA256 != sum(string(original)) || prog.Main != "td/straight" || p.ExeSHA != prog.SHA256 {
+		t.Errorf("program: %+v exesha %s, the original has %s (%v)", prog, p.ExeSHA, sum(string(original)), err)
 	}
 	if prog.Path != p.Exe {
 		t.Errorf("program path %q, exe %q", prog.Path, p.Exe)
@@ -41,6 +43,23 @@ func TestStraight(t *testing.T) {
 		}
 	}
 	t.Errorf("no exec entry for the program: %+v", p.Files)
+}
+
+func sum(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
+
+// The rule compares what the recording began with, so our own variable must not be in it, and no
+// value may be readable.
+func TestStartEnvironment(t *testing.T) {
+	t.Setenv("REACH_SECRET", "hunter2")
+	r := newRun(t)
+	r.record([]string{"-name", "n"}, r.armed("straight"))
+	got := r.named("n").Env
+	if got["REACH_SECRET"] != sum("hunter2") || got["PATH"] != sum(os.Getenv("PATH")) {
+		t.Errorf("start environment: %v", got)
+	}
+	if _, ok := got[trace.SockEnv]; ok {
+		t.Errorf("the recorder's own variable %s is in the start environment", trace.SockEnv)
+	}
 }
 
 func TestRace(t *testing.T) {

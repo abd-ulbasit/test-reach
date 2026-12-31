@@ -18,6 +18,7 @@ type Snapshot struct {
 	Tree     map[string]Entry  // every file, link and folder of the source tree, by relative path
 	Build    map[string]string // Go version, flags, GOARCH, GOAMD64, GOEXPERIMENT and so on
 	Env      map[string]string // environment the tests will get, values hashed
+	EnvWhole bool              // Env is all of it: a name that is not there is unset
 	Tool     string            // SHA-256 of reach itself and of its settings file
 }
 

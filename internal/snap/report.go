@@ -18,12 +18,13 @@ type Report struct {
 	Programs             map[string]*objects.Diff // programs in both
 	OnlyOld, OnlyNew     []string                 // programs in one
 	Tree, Build, Env     []string                 // names that differ
+	EnvWhole             bool                     // one knows the whole environment and the other does not
 	Tool                 bool
 }
 
 // Compare lists the differences.
 func Compare(old, new *Snapshot) *Report {
-	r := &Report{OldCommit: old.Commit, NewCommit: new.Commit, Programs: map[string]*objects.Diff{}, Tool: old.Tool != new.Tool}
+	r := &Report{OldCommit: old.Commit, NewCommit: new.Commit, Programs: map[string]*objects.Diff{}, Tool: old.Tool != new.Tool, EnvWhole: old.EnvWhole != new.EnvWhole}
 	for _, name := range slices.Sorted(maps.Keys(old.Programs)) {
 		if p := new.Programs[name]; p != nil {
 			r.Programs[name] = objects.Compare(old.Programs[name], p)
@@ -36,12 +37,14 @@ func Compare(old, new *Snapshot) *Report {
 			r.OnlyNew = append(r.OnlyNew, name)
 		}
 	}
-	r.Tree = differing(old.Tree, new.Tree, func(a, b Entry) bool {
-		return a.Type == b.Type && a.Exec == b.Exec && a.Size == b.Size && a.Hash == b.Hash && a.Target == b.Target && slices.Equal(a.Names, b.Names)
-	})
+	r.Tree = differing(old.Tree, new.Tree, sameEntry)
 	same := func(a, b string) bool { return a == b }
 	r.Build, r.Env = differing(old.Build, new.Build, same), differing(old.Env, new.Env, same)
 	return r
+}
+
+func sameEntry(a, b Entry) bool {
+	return a.Type == b.Type && a.Exec == b.Exec && a.Size == b.Size && a.Hash == b.Hash && a.Target == b.Target && slices.Equal(a.Names, b.Names)
 }
 
 func differing[V any](a, b map[string]V, same func(V, V) bool) []string {
@@ -80,6 +83,9 @@ func (r *Report) Print(w io.Writer, limit int) {
 	}
 	list("build settings", r.Build)
 	list("environment", r.Env)
+	if r.EnvWhole {
+		fmt.Fprintln(w, "only one snapshot knows the whole environment")
+	}
 	list("files and folders", r.Tree)
 	list("programs only in old", r.OnlyOld)
 	list("programs only in new", r.OnlyNew)

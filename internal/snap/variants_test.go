@@ -109,6 +109,10 @@ var variants = []variant{
 		{mainGo, "func main() {", "func main() {\n\tlib.Warn()"}},
 		edits: change("lib/warn.go", "func Warn() { emit() }", "func Warn() { warn() }; func warn() { emit() }"), want: []string{
 			"frame func example.com/probe/lib.Warn", "line func example.com/probe/lib.Warn"}},
+	// The name of an unnamed struct type holds its field tags, which can hold the arrow the
+	// linker prints between two names.
+	{name: "a field tag with an arrow", base: []edit{{"cmd/arrow.go", "", "package main\n\ntype item struct{ V int32 }\n\nvar out struct {\n\tIn item `doc:\"in -> out\"`\n}\n\nvar sink any\n\nfunc init() {\n\tsink = &out\n\tprintln(sink)\n}\n"}},
+		edits: change("cmd/arrow.go", "V int32", "V uint32"), want: []string{"code type type:main.item"}},
 }
 
 func differences(t *testing.T, v variant, o Options) []string {

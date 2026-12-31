@@ -23,12 +23,13 @@ type listModule struct {
 }
 
 type listPackage struct {
-	Dir, ImportPath, Name, Export, ForTest, DefaultGODEBUG string
-	Standard                                               bool
-	DepOnly                                                bool
-	Deps                                                   []string
-	Module                                                 *listModule
-	Error                                                  *struct{ Err string }
+	Dir, ImportPath, Name, Export, BuildID, ForTest string
+	DefaultGODEBUG                                  string
+	Standard                                        bool
+	DepOnly                                         bool
+	Deps                                            []string
+	Module                                          *listModule
+	Error                                           *struct{ Err string }
 
 	GoFiles, CgoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles []string
 	SwigFiles, SwigCXXFiles, SysoFiles, EmbedFiles                      []string
@@ -44,15 +45,21 @@ func plain(path string) string {
 	return p
 }
 
-func (t *taker) list(pattern string, test bool) ([]*listPackage, error) {
-	args := []string{"list", "-trimpath", "-buildvcs=false", "-deps", "-export", "-json"}
+// buildArgs are the flags of the snapshot. The build and every go list get the same.
+func (t *taker) buildArgs(ldflags string) []string {
+	args := []string{"-trimpath", "-buildvcs=false"}
 	if t.o.Tags != "" {
 		args = append(args, "-tags="+t.o.Tags)
 	}
-	if t.ldflags != "" {
-		args = append(args, "-ldflags="+t.ldflags)
+	if ldflags != "" {
+		args = append(args, "-ldflags="+ldflags)
 	}
-	args = append(args, t.flags...)
+	return append(args, t.flags...)
+}
+
+// list asks what a pattern is made of, without compiling anything.
+func (t *taker) list(pattern string, test bool) ([]*listPackage, error) {
+	args := append([]string{"list", "-deps", "-json"}, t.buildArgs(t.ldflags)...)
 	if test {
 		args = append(args, "-test")
 	}
@@ -90,30 +97,53 @@ func roots(all []*listPackage, test bool) []*listPackage {
 	return out
 }
 
-// program describes every program a pattern names.
-func (t *taker) program(s *Snapshot, pattern string, test bool) error {
+// target is one program to describe, and the packages it is made of.
+type target struct {
+	pkg    string // what go build or go test -c is given
+	test   bool
+	root   *listPackage
+	byPath map[string]*listPackage
+}
+
+// targets finds the programs a pattern names, without compiling anything, and notes their
+// source files so that they can be read before the compiler reads them.
+func (t *taker) targets(pattern string, test bool) ([]target, error) {
 	all, err := t.list(pattern, test)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	found := roots(all, test)
+	if len(found) == 0 {
+		return nil, fmt.Errorf("%s names no program (test binary: %v)", pattern, test)
 	}
 	byPath := map[string]*listPackage{}
 	for _, p := range all {
 		byPath[p.ImportPath] = p
+		t.sources(p, t.files)
 	}
-	found := roots(all, test)
-	if len(found) == 0 {
-		return fmt.Errorf("%s names no program (test binary: %v)", pattern, test)
-	}
+	var out []target
 	for _, root := range found {
-		if err := t.one(s, root, byPath); err != nil {
-			return err
+		pkg := root.ImportPath
+		if test {
+			pkg = strings.TrimSuffix(pkg, ".test")
 		}
+		out = append(out, target{pkg, test, root, byPath})
 	}
-	return nil
+	return out, nil
 }
 
-func (t *taker) one(s *Snapshot, root *listPackage, byPath map[string]*listPackage) error {
-	in := objects.Input{Root: root.ImportPath, Main: root.Export, GoDebug: root.DefaultGODEBUG, Go: "go", Env: t.env, CacheDir: t.o.CacheDir}
+// moduleLine is one entry of the module list.
+func moduleLine(m *listModule) string {
+	line := m.Path + " " + m.Version + " " + m.Sum
+	if r := m.Replace; r != nil {
+		line += " => " + r.Path + " " + r.Version + " " + r.Sum
+	}
+	return line
+}
+
+func (t *taker) load(s *Snapshot, what target, archives map[string]string, in objects.Input) error {
+	root := what.root
+	in.Root, in.GoDebug, in.Go, in.Env, in.CacheDir = root.ImportPath, root.DefaultGODEBUG, "go", t.env, t.o.CacheDir
 	var err error
 	if in.LdFlags, err = splitFlags(t.ldflags); err != nil {
 		return err
@@ -125,20 +155,19 @@ func (t *taker) one(s *Snapshot, root *listPackage, byPath map[string]*listPacka
 		if d == "unsafe" {
 			continue
 		}
-		p := byPath[d]
-		if p == nil || p.Export == "" {
-			return fmt.Errorf("%s needs %s, and go list gave no archive for it", root.ImportPath, d)
+		p := what.byPath[d]
+		if p == nil || archives[plain(d)] == "" {
+			return fmt.Errorf("%s needs %s, and the build linked no archive for it", root.ImportPath, d)
 		}
-		in.Deps = append(in.Deps, objects.Archive{Pkg: plain(d), File: p.Export})
+		in.Deps = append(in.Deps, objects.Archive{Pkg: plain(d), File: archives[plain(d)]})
 		pkgs = append(pkgs, p)
+	}
+	if len(in.Deps)+1 != len(archives) {
+		return fmt.Errorf("%s: the build linked %d archives, go list names %d packages", root.ImportPath, len(archives), len(in.Deps)+1)
 	}
 	for _, p := range pkgs {
 		if m := p.Module; m != nil && !m.Main {
-			line := m.Path + " " + m.Version + " " + m.Sum
-			if r := m.Replace; r != nil {
-				line += " => " + r.Path + " " + r.Version + " " + r.Sum
-			}
-			modules[line] = true
+			modules[moduleLine(m)] = true
 		}
 		t.sources(p, compiled)
 	}
@@ -151,13 +180,7 @@ func (t *taker) one(s *Snapshot, root *listPackage, byPath map[string]*listPacka
 		return fmt.Errorf("program %s named twice", root.ImportPath)
 	}
 	s.Programs[root.ImportPath] = program
-	for _, f := range []string{"go.mod", "go.sum", "go.work", "go.work.sum", "vendor/modules.txt"} {
-		for dir := t.dir; strings.HasPrefix(dir+"/", t.root+"/"); dir = filepath.Dir(dir) {
-			if exists(filepath.Join(dir, f)) {
-				compiled[filepath.Join(dir, f)] = true
-			}
-		}
-	}
+	t.moduleFiles(compiled)
 	var rel []string
 	for f := range compiled {
 		t.files[f] = true
@@ -170,6 +193,17 @@ func (t *taker) one(s *Snapshot, root *listPackage, byPath map[string]*listPacka
 	slices.Sort(rel)
 	s.Compiled[root.ImportPath] = rel
 	return nil
+}
+
+// moduleFiles adds the files that say which modules are built.
+func (t *taker) moduleFiles(into map[string]bool) {
+	for _, f := range []string{"go.mod", "go.sum", "go.work", "go.work.sum", "vendor/modules.txt"} {
+		for dir := t.dir; strings.HasPrefix(dir+"/", t.root+"/"); dir = filepath.Dir(dir) {
+			if exists(filepath.Join(dir, f)) {
+				into[filepath.Join(dir, f)] = true
+			}
+		}
+	}
 }
 
 // sources adds the files of a package that belong to the project: those inside the source

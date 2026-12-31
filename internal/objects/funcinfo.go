@@ -59,7 +59,7 @@ func (e *encoder) function(i int) (frame, line, noVersion rec, err error) {
 			e.pcFile(&l, e.auxData(a.sym), file)
 		}
 	}
-	// The names of inlined functions are deps of both line fingerprints.
+	// The line fingerprints hold no names: those of inlined functions are in the frame one.
 	line, noVersion = l.with.rec(), l.without.rec()
 	noVersion.Deps, noVersion.Refs = line.Deps, nil
 	return f.rec(), line, noVersion, e.err

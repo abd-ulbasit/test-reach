@@ -1,6 +1,9 @@
 package rule
 
 import (
+	"slices"
+	"strings"
+
 	"testreach/internal/objects"
 )
 
@@ -12,8 +15,8 @@ type programDiff struct {
 	funcs    map[string]bool // functions whose code or frame data changed, came or went
 	lines    map[string]bool
 	data     map[string]string   // key of changed data -> name to print
-	types    map[string]string   // changed type, as reflect prints it -> name to print
-	anyType  string              // a changed type whose printed form we cannot tell
+	types    map[string][]string // changed type, as reflect prints it -> names to print
+	anyTypes []string            // changed types whose printed form we cannot tell
 	reach    map[string][]string // function -> changed data it can reach
 	askers   map[string]bool     // functions that ask for the module list, set only when it changed
 	differs  bool
@@ -23,6 +26,7 @@ type programDiff struct {
 const (
 	readBuildInfo = "runtime/debug.ReadBuildInfo"
 	modinfo       = "runtime/debug.modinfo"
+	moduleList    = "runtime.modinfo" // the variable that holds it
 )
 
 func (d *decider) comparePrograms() {
@@ -33,12 +37,26 @@ func (d *decider) comparePrograms() {
 			d.everyone(RowBuild, "the program %s is in one version only", main)
 			continue
 		}
-		d.programs[main] = compareProgram(main, o, n)
+		p := compareProgram(main, o, n)
+		p.reach = merge(o.Reach(d.counting(p.data)), n.Reach(d.counting(p.data)))
+		d.programs[main] = p
 	}
 }
 
+// counting gives the keys of the changed data that nobody excused. Reach keeps only a few keys for
+// each function, so an excused one must not take the place of one that counts.
+func (d *decider) counting(changed map[string]string) map[string]bool {
+	keys := map[string]bool{}
+	for key, name := range changed {
+		if name == moduleList || !d.dropped(Reason{RowData, name}) {
+			keys[key] = true
+		}
+	}
+	return keys
+}
+
 func compareProgram(main string, o, n *objects.Program) *programDiff {
-	p := &programDiff{main: main, old: o, new: n, funcs: map[string]bool{}, lines: map[string]bool{}, data: map[string]string{}, types: map[string]string{}}
+	p := &programDiff{main: main, old: o, new: n, funcs: map[string]bool{}, lines: map[string]bool{}, data: map[string]string{}, types: map[string][]string{}}
 	diff := objects.Compare(o, n)
 	if diff.InitOrder {
 		p.user(RowInit, "order of start-up code in "+main)
@@ -58,9 +76,17 @@ func compareProgram(main string, o, n *objects.Program) *programDiff {
 	for _, c := range diff.Changed {
 		p.symbol(c)
 	}
-	p.differs = p.differs || len(diff.Changed) > 0
-	p.reach = merge(o.Reach(keySet(p.data)), n.Reach(keySet(p.data)))
+	if (o.Body == "" || o.Body != n.Body) && nothing(diff) {
+		p.user(RowUnknown, "the program "+main+" differs, and we found no difference")
+	}
+	p.differs = o.SHA256 == "" || o.SHA256 != n.SHA256
 	return p
+}
+
+// nothing tells whether the comparison came out empty. If the programs differ all the same, the
+// comparison has a hole, and this is the net under it.
+func nothing(d *objects.Diff) bool {
+	return len(d.Changed)+len(d.LinkVars)+len(d.Unexplained) == 0 && !d.InitOrder && !d.GoDebug && !d.GoVersion && !d.Modules
 }
 
 func (p *programDiff) user(row Row, what string) {
@@ -70,7 +96,7 @@ func (p *programDiff) user(row Row, what string) {
 // modules deals with a changed module list. Libraries ask for it while they start, so the rule
 // names who asked: one caller can then be excused in the settings, and others not.
 func (p *programDiff) modules() {
-	p.variable("runtime.modinfo")
+	p.variable(moduleList)
 	p.askers = map[string]bool{}
 	for _, prog := range []*objects.Program{p.old, p.new} {
 		for _, name := range []string{readBuildInfo, modinfo} {
@@ -88,7 +114,6 @@ func (p *programDiff) modules() {
 // variable marks a variable whose value the linker sets. If nobody can say where it lives, every
 // test that used the program runs.
 func (p *programDiff) variable(name string) {
-	p.differs = true
 	found := false
 	for _, prog := range []*objects.Program{p.old, p.new} {
 		if key, ok := prog.VarKey(name); ok {
@@ -127,24 +152,21 @@ func (p *programDiff) symbol(c objects.Change) {
 // byName notes a changed type under its printed name. A program can find it by that name, without
 // any pointer from the code that asks (reflect.StructOf does).
 func (p *programDiff) byName(name string) {
+	if strings.HasPrefix(name, "type:.") {
+		return // a piece that types point at (a name, an import path), not a type of its own
+	}
 	known := false
 	for _, prog := range []*objects.Program{p.old, p.new} {
 		if s, ok := prog.TypeString(name); ok {
-			p.types[s] = name
+			if !slices.Contains(p.types[s], name) {
+				p.types[s] = append(p.types[s], name)
+			}
 			known = true
 		}
 	}
 	if !known {
-		p.anyType = name
+		p.anyTypes = append(p.anyTypes, name)
 	}
-}
-
-func keySet(m map[string]string) map[string]bool {
-	s := make(map[string]bool, len(m))
-	for k := range m {
-		s[k] = true
-	}
-	return s
 }
 
 func merge(a, b map[string][]string) map[string][]string {
@@ -175,10 +197,11 @@ func (d *decider) programReasons(t *touched) []Reason {
 			out = append(out, p.funcReasons(f)...)
 		}
 		for s := range t.types[main] {
-			if name, ok := p.types[s]; ok {
+			for _, name := range p.types[s] {
 				out = append(out, Reason{RowData, name + ", looked up by name"})
-			} else if p.anyType != "" {
-				out = append(out, Reason{RowData, p.anyType + ", perhaps looked up by name"})
+			}
+			for _, name := range p.anyTypes {
+				out = append(out, Reason{RowData, name + ", perhaps looked up by name"})
 			}
 		}
 		for f := range t.lines[main] {
@@ -195,7 +218,7 @@ func (d *decider) programReasons(t *touched) []Reason {
 func (p *programDiff) buildReasons(t *touched, otherBuild bool) []Reason {
 	var out []Reason
 	for id := range t.builds[p.main] {
-		if !otherBuild && (id == "" || id != p.old.TextID) {
+		if !otherBuild && (id == "" || id != p.old.SHA256) {
 			out = append(out, Reason{RowUnknown, "the recording of " + p.main + " is from another build than the old snapshot"})
 		}
 	}
@@ -231,7 +254,7 @@ func (p *programDiff) funcReasons(f string) []Reason {
 	var out []Reason
 	for _, key := range p.reach[f] {
 		switch name := p.data[key]; {
-		case name != "runtime.modinfo":
+		case name != moduleList:
 			out = append(out, Reason{RowData, name})
 		case f != modinfo: // that one only hands it on, see buildReasons
 			out = append(out, Reason{RowBuildInfo, f})
