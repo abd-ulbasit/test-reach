@@ -26,30 +26,31 @@ Record what each end-to-end test makes real server processes run and read. After
 ## Parts
 
 1. **`reach arm`** writes a copy of a program with a trap at every function entry, and an index of names and original bytes. Functions it cannot cover are listed, and a change in one of them runs everything.
-2. **`reach record`** starts the servers and the tests under ptrace. `reach mark NAME` ends one test and begins the next: it stops the servers, saves the hits, puts the traps back, and scans every goroutine stack for functions that are still running (a loop entered an hour ago would otherwise look unused). It also logs files opened, looked at, or missing, folder listings, every link on the way to a file, programs started, environment variables asked for by name, whose line number was looked up, servers contacted, and any system call it does not understand.
+2. **`reach record`** starts the servers and the tests under ptrace. **Every test gets freshly started servers while it is recorded.** Otherwise a value that one test makes the server load, and the next test only reads from memory, is missing from the second record. `reach mark NAME` ends one record and begins the next. For servers that cannot be restarted it puts the traps back, scans every goroutine stack for functions still running, and counts open files as used. It also logs files opened, looked at, or missing, folder listings, every link on the way to a file, programs started, environment variables and types asked for by name, whose line number was looked up, servers contacted, and any system call it does not understand.
 3. **`reach snap`** describes one version: every symbol by name with its content, what data it points at, start-up order, `-X` values, module list, Go version, flags, and the source tree with folder lists, links and modes.
 4. **`reach plan`** compares two snapshots and the recordings, and decides.
 5. **`bench`** plants changes and counts wrong skips.
 
 ## The rule
 
-For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. With several recordings, all of them together.
+For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. With two or more recordings, made in different orders, all of them together.
 
 | Difference between the versions | Tests that run |
 |---|---|
-| Function (code, frame data) | Those that touched it |
+| Function (code, frame data, names of inlined functions) | Those that touched it |
 | Data, types, embedded files, by variable name | Those that touched a function that can reach it through data |
+| A type that came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends) |
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
-| Module list or `-X` value | Those that can reach it |
+| Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |
 | File: content, mode, existence, link target | Those that opened it, looked at it, or found it missing |
 | Folder: names in it | Those that listed it |
-| Environment variable | Those that asked for it. A program not written in Go "asks for" all of them |
+| Environment variable | Those that asked for it. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables |
 | Go version, build flags, base image, `reach` itself or its settings | All |
-| A changed file that nothing compiled and nothing recorded touched | None, but only if the set-up was recorded too. Otherwise all, unless it is on a written list of harmless paths |
+| A changed file that nothing compiled and nothing recorded touched | All, unless it is on a written list of harmless paths, each with a reason. "Nobody we watched read it" is not enough: a container or the CI system may have |
 | Anything else: unknown name, unreadable object, C code, bytes we cannot explain | All that used that program |
 
-A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared, or if its recording has a warning. Two unknowns are never equal.
+A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared (with its version and the files it reads), started a program that was built during the run, or if its recording has a warning. Two unknowns are never equal.
 
 **Exceptions** (for example "line numbers used only for log lines") live in one file, each with a reason. The default is none. Reports show numbers with and without them.
 
@@ -61,19 +62,22 @@ A test also runs if it is new, failed or was skipped last time, contacted a serv
 | Marks | A server with a loop entered before the mark; work that ends after the test | Timing hides it | Many random orders, printed seed |
 | Snapshot | Each of 30 one-line changes must show up under the right name | We only try changes we thought of | Unexplained bytes in a package file are an error |
 | Rule | One toy per row of the table; change each line of the rule, a test must fail | Toys are tiny | Random changes in Helm and etcd |
-| Bench | A rule broken on purpose must be caught | The seed was seen while writing the rule | The seed is computed from the rule's own source, so a new rule gets changes nobody has seen |
-| Argo CD | Two recordings of each test | Both miss the same thing | Plant changes in the servers and run the skipped tests for real |
+| Bench | A rule broken on purpose must be caught | The seed was seen while writing the rule, or the rule was edited until a seed came out clean | The seed is computed from all sources, generator included. Every run ever made goes into one list, and misses are added up over the list |
+| Bench | Skipped tests are run and compared | A skip can hide a failure in a later test on the same server | The reduced run is compared with the full run |
+| Argo CD | Two recordings of each test, the second in shuffled order | Both miss the same thing | Plant changes in the servers and run the skipped tests for real |
 
 ## Known gaps, stated in every report
 
-Clock, random numbers, thread timing, and memory that an earlier test left in a shared server. For the last one `reach` also prints a stricter number: a test then counts everything its server ran since it started.
+Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis or in the cluster. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach` counts everything a server ran since it started, which saves much less.
 
 ## Stop rules (fixed before any result)
 
 1. A free tool already does this: stop, help it.
-2. **Recordings disagree:** over the replayed commits, more than 5% of the skips from one recording would be refused by the other: stop the shared-server design. Try a fresh server per test once, then stop.
+2. **Recordings disagree:** over the replayed commits, more than 5% of the skips from one recording would be refused by the other, counting only commits where some tests run and some do not: stop.
 3. More than 10% of tests that pass normally fail while being recorded, after two attempts to fix it: stop.
 4. Test time skipped on Argo CD: 50% or more, go on. 25 to 50%, library updates only. Under 25%, stop and publish.
 5. A wrong skip that one more simple rule cannot fix: stop. If a rule fixes it, add it and measure again with new seeds.
+
+The attack on this design (31 December) changed it in nine places, and its author expects 25 to 40% on Argo CD, with about a one in ten chance of 50%. That was written down before any measurement.
 
 Order of work: Argo CD under the recorder comes before anything pretty, because rules 2 to 4 are the likely ends.
