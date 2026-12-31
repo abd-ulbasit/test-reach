@@ -27,23 +27,27 @@ Record what each end-to-end test makes real server processes run and read. After
 
 1. **`reach arm`** writes a copy of a program with a trap at every function entry, and an index of names and original bytes. Functions it cannot cover are listed, and a change in one of them runs everything.
 2. **`reach record`** starts the servers and the tests under ptrace. **Every test gets freshly started servers while it is recorded.** Otherwise a value that one test makes the server load, and the next test only reads from memory, is missing from the second record. `reach mark NAME` ends one record and begins the next. For servers that cannot be restarted it puts the traps back, scans every goroutine stack for functions still running, and counts open files as used. It also logs files opened, looked at, or missing, folder listings, every link on the way to a file, programs started, environment variables and types asked for by name, whose line number was looked up, servers contacted, and any system call it does not understand. A file that the run made itself is listed without a hash: what is in it follows from what its writer used, and that is in the record.
+   What the recorder must never do is miss an input without saying so. Three rules follow from that:
+   - Every system call is in one of three lists: followed, known to tell the program nothing, or strange. A call that is in none of them gives a warning, as a strange one does, and a test with a warning is never skipped.
+   - What a process already has counts again after each mark, because using it needs no new call: open files with the links that led to them, mapped files, watched folders, connections, and what the processes it came from had read.
+   - A server is known by its socket, not by its address or by the process that opened it. If nobody listens at an address of this machine, the recorder tries it once itself: only a refusal counts as "nobody there".
 3. **`reach snap`** describes one version: every symbol by name with its content, what data it points at, start-up order, `-X` values, module list, Go version, flags, and the source tree with folder lists, links and modes.
 4. **`reach plan`** compares two snapshots and the recordings, and decides.
 5. **`bench`** plants changes and counts wrong skips.
 
 ## The rule
 
-For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. With two or more recordings, made in different orders, all of them together. A function that cannot get a trap counts as touched by every user of its program.
+For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. If that server came from another process (a start script, or a program that went to the background), what that one did before counts too. With two or more recordings, made in different orders, all of them together. A function that cannot get a trap counts as touched by every user of its program.
 
 | Difference between the versions | Tests that run |
 |---|---|
 | Function (code, frame data, names of inlined functions) | Those that touched it |
 | Data, types, embedded files, by variable name | Those that touched a function that can reach it through data |
-| A type that changed, came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends) |
+| A type that changed, came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends), and those that went through the list of all types |
 | The list of tests in a test program | None because of the list: every test runs alone, chosen by name. The list of examples is data, as it says what they should print |
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
-| Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |
+| Module list or `-X` value | Those that can reach it. The runtime itself looks in every program whether the list is one byte long, which it never is, to keep the linker from dropping it: that look does not count. Builds for tests need fixed commit and date stamps, or everything runs |
 | File: content, size, executable bit, existence, link target | Those that opened it, looked at it, or found it missing. Only a test that could see what changed counts as a reader for the row on files nobody read |
 | A link outside the source tree on the way from a path in it | Those that followed it, unless everything outside is fixed by the image: where it leads now cannot be asked again |
 | Folder: names in it | Those that listed it |
@@ -53,7 +57,7 @@ For a test, *touched* means: hit during the test, still running when it began, o
 | Anything else: unknown name, unreadable object, C code, bytes we cannot explain | All that used that program |
 | The program differs, build ids apart, and the comparison found nothing | All that used that program. This is a thin net under the comparison: an edit that moves a line gives a difference, and then this row says nothing |
 
-A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared (with its version and the files it reads), started a program that was built during the run, or if its recording has a warning. Two unknowns are never equal.
+A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared (with its version and the files it reads), started a program that was built during the run, if the recorder was told to leave out a folder that the settings do not speak for, or if its recording has a warning. Two unknowns are never equal.
 
 A recording belongs to a version when the SHA-256 of the recorded program is that of the program which the old snapshot describes. The snapshot makes that program with the real `go build` or `go test -c`; a recording of any other build counts as a recording of something else. Files are held against the old snapshot too: a file with other content than it has there was recorded in another state. What a listing, a look at a file or a link gave is not in the record, so the recorder also notes the commit and the folder of the source (`reach record -C`), and both must be those of the old snapshot. A tree with changes that nobody committed equals no version.
 
@@ -73,7 +77,15 @@ A recording belongs to a version when the SHA-256 of the recorded program is tha
 
 ## Known gaps, stated in every report
 
-Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis, in the cluster or in a file. A changed file mode beyond the executable bit is not seen, as git does not keep it. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach` counts everything a server ran since it started, which saves much less.
+Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis, in the cluster or in a file. A changed file mode beyond the executable bit is not seen, as git does not keep it. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach plan -carry` counts everything a server ran since it started, which saves much less. It is off unless asked for.
+
+What the recorder does not see. An independent review (31 December) found 29 ways to use an input that left no entry and no warning. 25 are repaired. These are left, and each has a test that shows it (`knownGaps` in `internal/trace/silent_test.go`) or is written down here only:
+
+- **Anybody who is not recorded and takes part:** a client that asks a recorded server for something, a program that changes a file which the run made, one that hands over an open file. So everything that takes part in a test must run under the recorder. A server that is contacted, a pipe that the command was started with and a folder that is watched do give an entry or a warning.
+- Assembly that is entered past its first instruction is not listed as entered. A change in it counts as changed data, for everyone who can reach it.
+- `/proc`, `/sys` and `/dev` are not recorded, apart from `/dev/shm`, the environment in `/proc`, and files reached through them.
+- C code in a Go program: it is asked for nothing, so such a program counts as having read every variable. The studies build without C.
+- A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded.
 
 ## Stop rules (fixed before any result)
 
