@@ -31,6 +31,34 @@ func TestLinkerValue(t *testing.T) {
 	}
 }
 
+// Only the -X values may differ without making every test run.
+func TestLinkerFlagsInBuild(t *testing.T) {
+	t.Parallel()
+	p := newProject(t)
+	a := p.take(Options{LdFlags: "-s -X 'main.version=a b'"})
+	b := p.take(Options{Flags: []string{"-ldflags=-X=main.version=1", "-ldflags", "-s -X main.version=2"}})
+	r := Compare(a, b)
+	if len(r.Build) != 0 {
+		t.Errorf("Build differs in %v: %q and %q", r.Build, a.Build, b.Build)
+	}
+	check(t, describe(r.Programs[cmdProg]), []string{"-X main.version"})
+
+	// The linker refuses a broken -X, so this half needs no build.
+	for _, broken := range []string{"-X main.version", "-X=version=1", "-s -X"} {
+		one, err := buildLdFlags(broken)
+		must(t, err)
+		other, err := buildLdFlags(broken + "x")
+		must(t, err)
+		if one == "" || one == other {
+			t.Errorf("%q: Build gets %q and %q", broken, one, other)
+		}
+	}
+	// A value of another flag is not an -X.
+	if got, err := buildLdFlags("-extldflags -X=a.b=1"); err != nil || !strings.Contains(got, "a.b=1") {
+		t.Errorf("value of -extldflags: %q %v", got, err)
+	}
+}
+
 func TestQueries(t *testing.T) {
 	t.Parallel()
 	s := newProject(t).take(Options{})
@@ -65,17 +93,22 @@ func TestQueries(t *testing.T) {
 func TestTextIDMatchesGoBuild(t *testing.T) {
 	t.Parallel()
 	p := newProject(t)
-	s := p.take(Options{})
-	bin := filepath.Join(t.TempDir(), "cmd")
+	if got, id := p.take(Options{}).Programs[cmdProg].TextID, p.built(); got != id {
+		t.Errorf("TextID %s, go build gives %s", got, id)
+	}
+}
+
+// built is the text id of the program that go build makes.
+func (p *project) built() string {
+	p.t.Helper()
+	bin := filepath.Join(p.t.TempDir(), "cmd")
 	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-o", bin, "./cmd")
 	cmd.Dir = p.dir
 	out, err := cmd.CombinedOutput()
-	must(t, wrap(err, out))
+	must(p.t, wrap(err, out))
 	id, err := textid.Of(bin)
-	must(t, err)
-	if got := s.Programs[cmdProg].TextID; got != id {
-		t.Errorf("TextID %s, go build gives %s", got, id)
-	}
+	must(p.t, err)
+	return id
 }
 
 func TestTestBinary(t *testing.T) {
@@ -154,6 +187,10 @@ func TestProfileGuidedBuild(t *testing.T) {
 		}
 	}
 	b := newProject(t, edit{"cmd/default.pgo", "", string(profile(call - start))})
+	// What go build makes is the judge: without a real change there is nothing to find.
+	if a.built() == b.built() {
+		t.Fatal("the profile does not change the program that go build makes, so this test proves nothing")
+	}
 	d := describe(objects.Compare(a.take(Options{}).Programs[cmdProg], b.take(Options{}).Programs[cmdProg]))
 	if !slices.Contains(d, "code func main.main") {
 		t.Errorf("the profile changed main.main, but the differences are %q", d)
@@ -238,8 +275,10 @@ func TestGo126(t *testing.T) {
 	if !exists(old) {
 		t.Skip("the go1.26.12 toolchain is not downloaded")
 	}
-	a := newProject(t)
-	b := newProject(t, edit{mainGo, "n*3 + 1", "n*3 + 2"})
+	// A string comparison calls runtime.memequal, whose number differs between the versions.
+	compare := edit{"cmd/eq.go", "", "package main\n\nimport \"os\"\n\nfunc init() { println(os.Args[0] == os.Args[len(os.Args)-1]) }\n"}
+	a := newProject(t, compare)
+	b := newProject(t, compare, edit{mainGo, "n*3 + 1", "n*3 + 2"})
 	take := func(p *project) *objects.Program {
 		tk := Options{Dir: p.dir, Packages: []string{"./cmd"}, CacheDir: p.cache}
 		file := filepath.Join(t.TempDir(), "s")
@@ -258,6 +297,10 @@ func TestGo126(t *testing.T) {
 		t.Fatalf("built with %s", x.GoVersion)
 	}
 	check(t, describe(objects.Compare(x, y)), []string{"code func main.probeUsed"})
+	// Runtime functions are referenced by number. The wrong table of numbers would name others.
+	if got := x.Callers("runtime.memequal"); !slices.Contains(got, "main.init.0") && !slices.Contains(got, "main.init.1") {
+		t.Errorf("an init of main compares strings, but the callers of memequal are %v", got)
+	}
 }
 
 // TestHelperTake is TestGo126's other half.
@@ -269,4 +312,27 @@ func TestHelperTake(t *testing.T) {
 	s, err := Take(Options{Dir: dir, Packages: []string{"./cmd"}})
 	must(t, err)
 	must(t, s.Save(os.Getenv("SNAP_OUT")))
+}
+
+// A fact about the test machine is part of how the version was built and run: another value,
+// or a fact that only one side has, is a difference.
+func TestFacts(t *testing.T) {
+	t.Parallel()
+	p := newProject(t)
+	a := p.take(Options{Facts: []string{"kubernetes=v1.37.3"}})
+	b := p.take(Options{Facts: []string{"kubernetes=v1.36.1"}})
+	none := p.take(Options{})
+	if got := Compare(a, a).Build; len(got) != 0 {
+		t.Errorf("the same fact differs: %v", got)
+	}
+	for name, other := range map[string]*Snapshot{"other value": b, "missing": none} {
+		if got := Compare(a, other).Build; !slices.Equal(got, []string{"kubernetes"}) {
+			t.Errorf("%s: Build differs in %v, want kubernetes", name, got)
+		}
+	}
+	for _, bad := range []string{"kubernetes", "kubernetes=", "ldflags=x"} {
+		if _, err := Take(Options{Dir: p.dir, Packages: []string{cmdProg}, Facts: []string{bad}}); err == nil {
+			t.Errorf("fact %q was accepted", bad)
+		}
+	}
 }

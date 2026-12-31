@@ -4,7 +4,6 @@ package snap
 
 import (
 	"archive/zip"
-	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"os"
@@ -16,9 +15,6 @@ import (
 
 	"testreach/internal/objects"
 )
-
-// Two arm64 ELF objects that differ in one byte of a note section: C code as the linker sees it.
-const syso = "f0VMRgIBAQAAAAAAAAAAAAEAtwABAAAAAAAAAAAAAAAAAAAAAAAAAKgAAAAAAAAAAAAAAEAAAAAAAEAABQABAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFwAAAAAAAwAAAAAAAAAAAAAAAAAAAAAAAC50ZXh0AC5ub3RlLnJlYWNodGVzdAAkZAAuc3RydGFiAC5zeW10YWIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoAAAADAAAAAAAAAAAAAAAAAAAAAAAAAHgAAAAAAAAAKgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAQAAAAYAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABwAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAACIAAAACAAAAAAAAAAAAAAAAAAAAAAAAAEgAAAAAAAAAMAAAAAAAAAABAAAAAgAAAAgAAAAAAAAAGAAAAAAAAAA="
 
 type edit struct{ file, old, new string }
 
@@ -149,12 +145,7 @@ func (p *project) edit(e edit) {
 	file := filepath.Join(p.dir, e.file)
 	content := e.new
 	if strings.HasSuffix(e.file, ".syso") {
-		b, err := base64.StdEncoding.DecodeString(syso)
-		must(p.t, err)
-		if e.new == "changed" {
-			b[0x40] ^= 1 // inside the note section
-		}
-		content = string(b)
+		content = string(elfObject(e.new))
 	}
 	if e.old != "" {
 		b, err := os.ReadFile(file)

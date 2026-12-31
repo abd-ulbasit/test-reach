@@ -57,6 +57,9 @@ var variants = []variant{
 		"code func main.init"}},
 	{name: "swapped calls", edits: change(mainGo, "probeUsed(3), probeTwo(4)", "probeTwo(4), probeUsed(3)"), want: []string{
 		"code func main.init.0"}},
+	// The instructions are the same bytes: only the name behind one address differs.
+	{name: "reads another variable", edits: change(mainGo, "return takeA + takeB", "return takeB + takeA"), want: []string{
+		"code func main.readTake"}},
 	{name: "inlined function", edits: change(mainGo, "n + 7", "n + 8"), want: []string{
 		"code func main.init.0"}},
 	{name: "new method", edits: appendTo(mainGo, lastOfMain, "\nfunc (probeT) Hidden() int { return 1 }\n"), want: []string{
@@ -94,6 +97,12 @@ var variants = []variant{
 		"line-version func example.com/dep.Value", "modules"}},
 	{name: "generic function body in another package", edits: change("lib/lib.go", "a > b", "a < b"), want: []string{
 		"code func example.com/probe/lib.Max[go.shape.int]"}},
+	// Both have an inlined helper, and only its name differs. A stack walk reports it.
+	{name: "the inlined helper is another function", base: []edit{
+		{"lib/warn.go", "", "package lib\n\nimport \"runtime\"\n\nvar Last string\n\n//go:noinline\nfunc emit() {\n\tpc, _, _, _ := runtime.Caller(1)\n\tLast = runtime.FuncForPC(pc).Name()\n}\n\n//go:noinline\nfunc Warn() { warn() }; func warn() { emit() }\n"},
+		{mainGo, "func main() {", "func main() {\n\tlib.Warn()"}},
+		edits: change("lib/warn.go", "func Warn() { warn() }; func warn() { emit() }", "func Warn() { note() }; func note() { emit() }"), want: []string{
+			"frame func example.com/probe/lib.Warn"}},
 	// The machine code is the same: only what a stack walk reports differs.
 	{name: "a call moves into an inlined helper", base: []edit{
 		{"lib/warn.go", "", "package lib\n\nimport \"runtime\"\n\nvar Last string\n\n//go:noinline\nfunc emit() {\n\tpc, _, _, _ := runtime.Caller(2)\n\tLast = runtime.FuncForPC(pc).Name()\n}\n\n//go:noinline\nfunc Warn() { emit() }\n"},

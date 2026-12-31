@@ -27,6 +27,7 @@ func runSnap(args []string) error {
 	f.StringVar(&o.Tags, "tags", "", "as for go build")
 	f.Var((*repeated)(&o.Flags), "buildflag", "further go build flag (repeatable)")
 	f.Var((*repeated)(&o.Env), "env", "NAME=value the tests will get (repeatable)")
+	f.Var((*repeated)(&o.Facts), "fact", "NAME=value about the test machine, for example the cluster version; another value makes every test run (repeatable)")
 	f.StringVar(&o.Settings, "settings", "", "settings file of reach")
 	cache, err := os.UserCacheDir()
 	if err == nil {

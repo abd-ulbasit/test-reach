@@ -44,7 +44,8 @@ func Load(in Input) (*Program, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading the packages of %s: %w", in.Root, err)
 	}
-	p := &Program{Root: in.Root, GoVersion: version, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules)), LinkVars: linkVars(in.LdFlags)}
+	p := &Program{Root: in.Root, GoVersion: version, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules))}
+	p.LinkVars, _ = SplitLinkFlags(in.LdFlags)
 	kept, err := link(p, in)
 	if err != nil {
 		return nil, fmt.Errorf("linking %s: %w", in.Root, err)
@@ -90,27 +91,47 @@ func readTables(all []Archive, cache string) (map[string]*table, []string, strin
 	return tables, pkgs, version, nil
 }
 
-// linkVars picks the -X values out of linker flags.
-func linkVars(flags []string) map[string]string {
-	out := map[string]string{}
+// valueFlags are the linker flags that take their value as the next word, so that a value
+// that looks like -X is not read as one.
+var valueFlags = map[string]bool{"B": true, "E": true, "H": true, "I": true, "L": true, "R": true, "T": true, "buildid": true,
+	"buildmode": true, "extar": true, "extld": true, "extldflags": true, "importcfg": true, "installsuffix": true, "k": true,
+	"libgcc": true, "linkmode": true, "o": true, "pluginpath": true, "r": true, "tmpdir": true}
+
+// SplitLinkFlags parts linker flags, one word each, into the -X values and all the rest, the
+// way the linker's flag parsing reads them. An -X it cannot read stays in the rest.
+func SplitLinkFlags(flags []string) (vars map[string]string, rest []string) {
+	vars = map[string]string{}
 	for i := 0; i < len(flags); i++ {
-		v, ok := strings.CutPrefix(flags[i], "-X")
-		if !ok {
-			v, ok = strings.CutPrefix(flags[i], "--X")
-		}
-		if !ok {
+		word := flags[i]
+		flag, value, joined := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(word, "-"), "-"), "=")
+		separate := !joined && i+1 < len(flags)
+		switch {
+		case !strings.HasPrefix(word, "-"):
+		case flag == "X" && (joined || separate):
+			if separate {
+				value = flags[i+1]
+			}
+			name, v, ok := strings.Cut(value, "=")
+			if ok && strings.Contains(name, ".") {
+				vars[name] = v
+			} else {
+				rest = append(rest, flags[i:i+1]...)
+				if separate {
+					rest = append(rest, value)
+				}
+			}
+			if separate {
+				i++
+			}
+			continue
+		case valueFlags[flag] && separate:
+			rest = append(rest, word, flags[i+1])
+			i++
 			continue
 		}
-		v = strings.TrimPrefix(v, "=")
-		if v == "" && i+1 < len(flags) {
-			i++
-			v = flags[i]
-		}
-		if name, value, ok := strings.Cut(v, "="); ok {
-			out[name] = value
-		}
+		rest = append(rest, word)
 	}
-	return out
+	return vars, rest
 }
 
 type keptNames map[string]bool
@@ -137,7 +158,9 @@ func link(p *Program, in Input) (*linked, error) {
 	// Build information is left out, so that it cannot differ between versions. The module
 	// list is compared on its own.
 	args := []string{"tool", "link", "-importcfg", cfgFile, "-buildmode=exe", "-w", "-buildid=reach", "-X=runtime.godebugDefault=" + in.GoDebug, "-dumpdep", "-o", bin}
-	cmd := exec.Command(in.Go, append(append(args, in.LdFlags...), in.Main)...)
+	// The caller's flags, except that the symbol table stays: we read it, and -s changes
+	// nothing else.
+	cmd := exec.Command(in.Go, append(append(args, in.LdFlags...), "-s=false", in.Main)...)
 	cmd.Env = in.Env
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

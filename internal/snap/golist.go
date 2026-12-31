@@ -49,10 +49,10 @@ func (t *taker) list(pattern string, test bool) ([]*listPackage, error) {
 	if t.o.Tags != "" {
 		args = append(args, "-tags="+t.o.Tags)
 	}
-	if t.o.LdFlags != "" {
-		args = append(args, "-ldflags="+t.o.LdFlags)
+	if t.ldflags != "" {
+		args = append(args, "-ldflags="+t.ldflags)
 	}
-	args = append(args, t.o.Flags...)
+	args = append(args, t.flags...)
 	if test {
 		args = append(args, "-test")
 	}
@@ -115,7 +115,7 @@ func (t *taker) program(s *Snapshot, pattern string, test bool) error {
 func (t *taker) one(s *Snapshot, root *listPackage, byPath map[string]*listPackage) error {
 	in := objects.Input{Root: root.ImportPath, Main: root.Export, GoDebug: root.DefaultGODEBUG, Go: "go", Env: t.env, CacheDir: t.o.CacheDir}
 	var err error
-	if in.LdFlags, err = splitFlags(t.o.LdFlags); err != nil {
+	if in.LdFlags, err = splitFlags(t.ldflags); err != nil {
 		return err
 	}
 	modules := map[string]bool{}
@@ -193,6 +193,52 @@ func (t *taker) sources(p *listPackage, into map[string]bool) {
 	if local && m.GoMod != "" {
 		into[m.GoMod] = true
 	}
+}
+
+// linkerFlags takes every -ldflags out of the caller's build flags and gives the one the
+// linker would get: as in go build, the last one wins. A form for other packages than the
+// program cannot be passed to our own link, so it is refused.
+func linkerFlags(first string, flags []string) (ldflags string, others []string, err error) {
+	given := []string{}
+	if first != "" {
+		given = append(given, first)
+	}
+	for i := 0; i < len(flags); i++ {
+		name, value, joined := strings.Cut(strings.TrimPrefix(flags[i], "-"), "=")
+		switch {
+		case strings.TrimPrefix(name, "-") != "ldflags":
+			others = append(others, flags[i])
+		case joined:
+			given = append(given, value)
+		case i+1 < len(flags):
+			i++
+			given = append(given, flags[i])
+		default:
+			return "", nil, fmt.Errorf("-ldflags without a value")
+		}
+	}
+	for _, v := range given {
+		v = strings.TrimPrefix(strings.TrimSpace(v), "all=")
+		if v != "" && !strings.HasPrefix(v, "-") && !strings.HasPrefix(v, "'") && !strings.HasPrefix(v, `"`) {
+			return "", nil, fmt.Errorf("-ldflags %q: only flags for all packages or for the program are read", v)
+		}
+		ldflags = v
+	}
+	return ldflags, others, nil
+}
+
+// buildLdFlags is the part of the linker flags that goes into Snapshot.Build. The -X values are
+// left out: they are compared one by one as LinkVars, and do not make every test run.
+func buildLdFlags(ldflags string) (string, error) {
+	words, err := splitFlags(ldflags)
+	if err != nil {
+		return "", err
+	}
+	_, rest := objects.SplitLinkFlags(words)
+	if len(rest) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%q", rest), nil
 }
 
 // splitFlags splits a flag string the way the go command does: at spaces, except inside quotes.

@@ -2,7 +2,6 @@
 //
 // The table is Copyright The Go Authors, under the BSD-style licence in LICENSE-go.
 
-
 package objects
 
 // Predeclared runtime symbols are referenced by number, and the numbers differ between versions.

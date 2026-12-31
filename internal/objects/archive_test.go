@@ -3,6 +3,7 @@ package objects
 import (
 	"bytes"
 	"errors"
+	"math/rand/v2"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -153,5 +154,28 @@ func TestDamagedCacheIsReadAgain(t *testing.T) {
 	got, err := readTable(file, "p", cache)
 	if err != nil || len(got.Syms) != len(want.Syms) || got.Syms[0].Code.Sum != want.Syms[0].Code.Sum {
 		t.Fatal("a damaged cache file changed the answer", err)
+	}
+}
+
+// The fuzz test runs only when asked for. This gives every run some thousands of damaged files.
+func TestRandomDamage(t *testing.T) {
+	b := realArchive(t)
+	const seed = 1
+	r := rand.New(rand.NewPCG(seed, seed))
+	refused := 0
+	for range 20000 {
+		c := bytes.Clone(b)
+		for range 1 + r.IntN(4) {
+			c[r.IntN(len(c))] ^= 1 << r.IntN(8)
+		}
+		tab, err := read(c)
+		if err != nil {
+			refused++
+		} else if len(tab.GoVersion) == 0 {
+			t.Fatalf("seed %d: no error and no table", seed)
+		}
+	}
+	if refused == 0 {
+		t.Errorf("seed %d: no damaged file was refused", seed)
 	}
 }

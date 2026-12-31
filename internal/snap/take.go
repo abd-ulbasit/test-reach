@@ -27,6 +27,7 @@ type Options struct {
 	Env      []string // "NAME=value" the tests will get
 	CacheDir string   // for archive tables; empty for no cache
 	Settings string   // reach's settings file, may be empty
+	Facts    []string // "NAME=value" about the test machine, such as the cluster version
 }
 
 // version of the Snapshot format.
@@ -39,6 +40,8 @@ var buildEnv = []string{"GOVERSION", "GOOS", "GOARCH", "GOAMD64", "GOARM", "GOAR
 type taker struct {
 	o         Options
 	dir, root string
+	ldflags   string   // the -ldflags the linker gets
+	flags     []string // the other build flags
 	env       []string // for the go command
 	goEnv     map[string]string
 	files     map[string]bool // every compiled file, by absolute path
@@ -79,6 +82,13 @@ func Take(o Options) (*Snapshot, error) {
 	}
 	if s.Tree, err = t.tree(); err != nil {
 		return nil, fmt.Errorf("reading the source tree %s: %w", t.root, err)
+	}
+	for _, kv := range o.Facts {
+		name, value, ok := strings.Cut(kv, "=")
+		if _, taken := s.Build[name]; !ok || value == "" || taken {
+			return nil, fmt.Errorf("fact %q is not NAME=value with a new name and a value", kv)
+		}
+		s.Build[name] = value
 	}
 	for _, kv := range o.Env {
 		name, value, ok := strings.Cut(kv, "=")
@@ -132,8 +142,14 @@ func (t *taker) build(s *Snapshot) error {
 	if w := t.goEnv["GOWORK"]; w != "" && w != "off" {
 		s.Build["workspace"] = "on"
 	}
-	s.Build["ldflags"], s.Build["tags"] = t.o.LdFlags, t.o.Tags
-	s.Build["flags"] = strings.Join(append([]string{"-trimpath", "-buildvcs=false"}, t.o.Flags...), " ")
+	if t.ldflags, t.flags, err = linkerFlags(t.o.LdFlags, t.o.Flags); err != nil {
+		return err
+	}
+	if s.Build["ldflags"], err = buildLdFlags(t.ldflags); err != nil {
+		return err
+	}
+	s.Build["tags"] = t.o.Tags
+	s.Build["flags"] = strings.Join(append([]string{"-trimpath", "-buildvcs=false"}, t.flags...), " ")
 	return nil
 }
 
