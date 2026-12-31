@@ -28,7 +28,7 @@ func Helm(source string) *Project {
 	p := &Project{
 		Name:     "helm",
 		Source:   source,
-		Env:      map[string]string{"HELM_DEBUG": "false", "HELM_NAMESPACE": "default"},
+		Env:      map[string]string{"HELM_DEBUG": "false", "HELM_NAMESPACE": ""},
 		OtherEnv: map[string]string{"HELM_DEBUG": "true", "HELM_NAMESPACE": "zz"},
 		TestEnv:  []string{"HELM_DEBUG", "HELM_NAMESPACE"},
 		build:    buildHelm,
