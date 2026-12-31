@@ -18,7 +18,8 @@ type probe func(t *tracer, sp *space, c *isa.CPU)
 // probeFor gives the probe for a function, if its arguments matter.
 func probeFor(names []string) probe {
 	for _, n := range names {
-		switch strings.TrimSuffix(n, ".abi0") {
+		// Exact names: an ".abi0" wrapper takes its arguments on the stack.
+		switch n {
 		case "syscall.Getenv", "runtime.gogetenv":
 			return envByName
 		case "syscall.Environ":

@@ -3,8 +3,6 @@
 package trace
 
 import (
-	"fmt"
-	"os"
 	"syscall"
 )
 
@@ -19,6 +17,9 @@ func (t *tracer) handle(tid int, ws syscall.WaitStatus) {
 			}
 		}
 		delete(t.early, tid)
+		if th != nil && th.sp.prog != nil && tid == th.sp.tgid && ws.Signaled() && ws.Signal() == syscall.SIGTRAP {
+			t.lost(th, "the program died of SIGTRAP")
+		}
 		t.drop(tid)
 		return
 	}
@@ -55,20 +56,6 @@ func (t *tracer) handle(tid int, ws syscall.WaitStatus) {
 		if sig == syscall.SIGTRAP && t.trap(th) {
 			t.resume(th, 0)
 			return
-		}
-		if sig == syscall.SIGTRAP && os.Getenv("DBG") != "" {
-			code, e := sigCode(th.tid)
-			var r syscall.PtraceRegs
-			e2 := regs(ptraceGetRegSet, th.tid, &r)
-			c := toCPU(&r)
-			name, i := "", -1
-			if th.sp.prog != nil {
-				ix := th.sp.prog.ix
-				if i = ix.At(c.PC - th.sp.bias); i >= 0 {
-					name = ix.Funcs[i].Names[0]
-				}
-				fmt.Fprintf(os.Stderr, "DBG pass tid=%d code=%d %v %v pc=%#x %s orig=%x lr=%#x\n", th.tid, code, e, e2, c.PC, name, ix.Funcs[i].Orig, c.R[30])
-			}
 		}
 		t.resume(th, int(sig))
 	default:

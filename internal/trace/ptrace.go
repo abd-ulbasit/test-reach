@@ -26,6 +26,7 @@ const (
 	ntPrstatus       = 1
 )
 
+// ptrace is for requests whose arguments are plain numbers.
 func ptrace(req, tid int, addr, data uintptr) error {
 	_, _, e := syscall.Syscall6(syscall.SYS_PTRACE, uintptr(req), uintptr(tid), addr, data, 0, 0)
 	if e != 0 {
@@ -34,9 +35,20 @@ func ptrace(req, tid int, addr, data uintptr) error {
 	return nil
 }
 
+// ptraceInto is for requests where the kernel reads or writes our memory. The address must
+// stay a pointer until the system call itself: a number made from it earlier goes stale when
+// the stack moves, and the answer is lost without an error.
+func ptraceInto(req, tid int, addr uintptr, data unsafe.Pointer) error {
+	_, _, e := syscall.Syscall6(syscall.SYS_PTRACE, uintptr(req), uintptr(tid), addr, uintptr(data), 0, 0)
+	if e != 0 {
+		return e
+	}
+	return nil
+}
+
 func regs(req, tid int, r *syscall.PtraceRegs) error {
 	v := syscall.Iovec{Base: (*byte)(unsafe.Pointer(r)), Len: uint64(unsafe.Sizeof(*r))}
-	return ptrace(req, tid, ntPrstatus, uintptr(unsafe.Pointer(&v)))
+	return ptraceInto(req, tid, ntPrstatus, unsafe.Pointer(&v))
 }
 
 func eventMsg(tid int) (int, error) {
@@ -47,7 +59,7 @@ func eventMsg(tid int) (int, error) {
 // sigCode tells a trap instruction (above 0) from a signal somebody sent (0 or below).
 func sigCode(tid int) (int32, error) {
 	var si [128]byte
-	err := ptrace(ptraceGetSigInfo, tid, 0, uintptr(unsafe.Pointer(&si[0])))
+	err := ptraceInto(ptraceGetSigInfo, tid, 0, unsafe.Pointer(&si[0]))
 	return int32(binary.LittleEndian.Uint32(si[8:])), err
 }
 

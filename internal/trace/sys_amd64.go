@@ -7,7 +7,7 @@ var syscalls = map[uint64]call{
 	85: plain("creat", kCreat, 0), 4: plain("stat", kStat, 0), 6: plain("lstat", kLstat, 0),
 	262: atf("newfstatat", kStatAt, 0, 1, 3), 332: atf("statx", kStatAt, 0, 1, 2),
 	21: plain("access", kStat, 0), 269: at("faccessat", kStat, 0, 1), 439: atf("faccessat2", kStatAt, 0, 1, 3),
-	137: plain("statfs", kStat, 0), 191: plain("getxattr", kStat, 0), 192: plain("lgetxattr", kLstat, 0),
+	80: plain("chdir", kStat, 0), 137: plain("statfs", kStat, 0), 191: plain("getxattr", kStat, 0), 192: plain("lgetxattr", kLstat, 0),
 	303: atf("name_to_handle_at", kStat, 0, 1, -1),
 	89:  plain("readlink", kLink, 0), 267: at("readlinkat", kLink, 0, 1),
 	78: at("getdents", kList, 0, -1), 217: at("getdents64", kList, 0, -1),

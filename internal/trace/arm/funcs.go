@@ -34,7 +34,10 @@ func functions(f *elf.File, text *elf.Section) (map[uint64]*found, map[string]ui
 			textStart = s.Value
 		}
 		if slices.Contains(varNames, strings.TrimSuffix(s.Name, ".abi0")) {
-			vars[strings.TrimSuffix(s.Name, ".abi0")] = s.Value
+			// Where a function exists twice, the assembly one holds the real code.
+			if name := strings.TrimSuffix(s.Name, ".abi0"); name != s.Name || vars[name] == 0 {
+				vars[name] = s.Value
+			}
 		}
 		if elf.ST_TYPE(s.Info) != elf.STT_FUNC || s.Value < text.Addr || s.Value >= text.Addr+text.Size || s.Size == 0 {
 			continue
