@@ -167,13 +167,14 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	a, b := fit(s.a, old, s.recorded, true), fit(s.b, old, s.recorded, true)
-	best := slices.Concat(fit(s.a, old, s.recorded, false), fit(s.b, old, s.recorded, false))
+	asIs := unwatched(slices.Concat(s.a, s.b), old, s.recorded)
+	a, b := fit(unwatched(s.a, old, s.recorded), old), fit(unwatched(s.b, old, s.recorded), old)
+	best := fit(slices.Concat(s.a, s.b), old)
 	var plans [5]*rule.Plan
 	for i, q := range []struct {
 		recordings int
 		recs       []*record.Record
-	}{{2, slices.Concat(a, b)}, {2, slices.Concat(s.a, s.b)}, {1, a}, {1, b}, {2, best}} {
+	}{{2, slices.Concat(a, b)}, {2, asIs}, {1, a}, {1, b}, {2, best}} {
 		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
 			return err
 		}
