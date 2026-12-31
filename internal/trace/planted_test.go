@@ -139,6 +139,8 @@ var mistakes = []planted{
 	// What main added after that.
 	{"other open files of the caller reach the command", "launch.go", "sysCloseRange, 3,", "sysCloseRange, 10,"},
 	{"a program built with a profile is armed", "arm/arm.go", "if slices.ContainsFunc(info.Settings,", "if false && slices.ContainsFunc(info.Settings,"},
+	{"a file that gets a second name is not counted as read", "syscalls.go", "return t.leaves(sp, tid, from)", "return nil"},
+	{"no warning for a renamed folder from before the run", "syscalls.go", "if !f.Missing && res.Info.IsDir() {", "if false && res.Info.IsDir() {"},
 }
 
 // TestPlanted puts one mistake at a time into a copy of the recorder and runs its tests. It takes
