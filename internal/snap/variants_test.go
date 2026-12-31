@@ -115,6 +115,18 @@ var variants = []variant{
 		edits: change("cmd/arrow.go", "V int32", "V uint32"), want: []string{"code type type:main.item"}},
 }
 
+// The default GODEBUG comes from go.mod and reaches the linker only as a flag.
+func godebugVariants() []variant {
+	base := change("go.mod", "go 1.26\n", "go 1.26\n\ngodebug panicnil=0\n")
+	line := change("go.mod", "panicnil=0", "panicnil=1")
+	return []variant{
+		{name: "a godebug line", base: base, edits: line, want: []string{"godebug"}},
+		{name: "a godebug line and a moved line", base: base, edits: append(change(mainGo, "import (", "// one\n\nimport ("), line...), want: []string{
+			"godebug", "line func main.init", "line func main.init.0", "line func main.main", "line func main.probeTwo", "line func main.probeUsed", "line func main.readData",
+			"line func main.readFiles", "line func main.readShared", "line func main.readSwap", "line func main.readTake"}},
+	}
+}
+
 func differences(t *testing.T, v variant, o Options) []string {
 	a := newProject(t, v.base...).take(o)
 	b := newProject(t, append(slices.Clone(v.base), v.edits...)...).take(o)
@@ -134,7 +146,7 @@ func check(t *testing.T, got, want []string) {
 }
 
 func TestVariants(t *testing.T) {
-	for _, v := range variants {
+	for _, v := range append(godebugVariants(), variants...) {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()
 			check(t, differences(t, v, Options{}), v.want)

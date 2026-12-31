@@ -17,7 +17,7 @@ func smallProgram(t *testing.T, constant string) Input {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
 		"go.mod":  "module p\n\ngo 1.26\n",
-		"main.go": "package main\n\nvar tests = []string{\"a\"}\n\nvar v = []int{" + constant + "}\n\n//go:noinline\nfunc f() int { return v[0] + len(tests) }\n\nvar hook = f\n\nfunc init() { println() }\n\nfunc main() { println(hook()) }\n",
+		"main.go": "package main\n\nvar tests = []string{\"a\"}\n\nvar v = []int{" + constant + "}\n\n//go:noinline\nfunc f() int { return v[0] + len(tests) }\n\nvar hook = f\n\nfunc init() { println() }\n\nfunc main() { println(hook()) }\n\n//go:noinline\nfunc unused() int { return 7 }\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)

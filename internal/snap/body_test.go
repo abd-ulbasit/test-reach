@@ -37,6 +37,21 @@ func TestBodyLeavesOutBuildIDs(t *testing.T) {
 	}
 }
 
+// Values that no instruction holds are part of the body too.
+func TestBodyHoldsData(t *testing.T) {
+	t.Parallel()
+	o := Options{Packages: []string{"./cmd"}}
+	base := newProject(t).take(o).Programs[cmdProg]
+	for name, e := range map[string]edit{
+		"a variable": {mainGo, "var swapA = 11", "var swapA = 12"},
+		"a string":   {"cmd/files/a.txt", "one", "onf"},
+	} {
+		if got := newProject(t, e).take(o).Programs[cmdProg]; got.Body == base.Body {
+			t.Errorf("%s alone changed, and the body did not", name)
+		}
+	}
+}
+
 func TestWholeEnvironment(t *testing.T) {
 	t.Parallel()
 	p := newProject(t)

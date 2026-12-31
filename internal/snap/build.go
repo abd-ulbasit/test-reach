@@ -125,7 +125,7 @@ func (t *taker) program(s *Snapshot, what target, dir string) error {
 func sameBuild(programID, root, archiveID string) error {
 	parts := strings.Split(programID, "/")
 	if len(parts) != 4 || archiveID == "" || parts[1]+"/"+parts[2] != archiveID {
-		return fmt.Errorf("the archive of %s is not the one in the program: the program has build id %q, the archive %q", root, programID, archiveID)
+		return fmt.Errorf("the archive of %s is not the one in the program (-buildid in the linker flags is not supported): the program has build id %q, the archive %q", root, programID, archiveID)
 	}
 	return nil
 }

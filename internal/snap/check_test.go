@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"testreach/internal/objects"
 )
 
 var later = time.Now().Add(time.Hour)
@@ -54,6 +56,26 @@ func TestSameBuild(t *testing.T) {
 	}
 	if err := sameBuild("x///y", "p", ""); err == nil {
 		t.Error("two missing ids were taken as equal")
+	}
+}
+
+// The program gets its build id from -buildid, and nothing then says what is inside it.
+func TestBuildIDInLinkerFlags(t *testing.T) {
+	t.Parallel()
+	p := newProject(t)
+	_, err := Take(Options{Dir: p.dir, Packages: []string{"./cmd"}, CacheDir: p.cache, LdFlags: "-buildid=mine"})
+	if err == nil || !strings.Contains(err.Error(), "-buildid in the linker flags is not supported") {
+		t.Errorf("-buildid in the linker flags: %v", err)
+	}
+}
+
+// An archive that go list does not name would not be described.
+func TestLoadRefusesUnnamedArchive(t *testing.T) {
+	root := &listPackage{ImportPath: "p", Deps: []string{"a", "unsafe"}}
+	what := target{root: root, byPath: map[string]*listPackage{"a": {ImportPath: "a"}}}
+	err := (&taker{}).load(nil, what, map[string]string{"p": "p.a", "a": "a.a", "extra": "extra.a"}, objects.Input{})
+	if err == nil || !strings.Contains(err.Error(), "linked 3 archives, go list names 2") {
+		t.Errorf("an archive too many: %v", err)
 	}
 }
 
