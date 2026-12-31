@@ -75,8 +75,29 @@ func Decide(in *Input) (*Plan, error) {
 		}
 	}
 	slices.SortFunc(p.Tests, func(a, b Decision) int { return strings.Compare(a.Test, b.Test) })
+	d.together(p.Tests)
 	p.Accounted = d.accounted()
 	return p, nil
+}
+
+// together makes all tests run if one of them does, unless the settings say that no test sees
+// what another one leaves behind. A chosen test must find what the skipped ones would have left,
+// and a skipped one may break on what a chosen one leaves now.
+func (d *decider) together(tests []Decision) {
+	first := slices.IndexFunc(tests, func(t Decision) bool { return t.Run })
+	if d.in.Config.Isolated != "" || first < 0 {
+		return
+	}
+	r := Reason{RowShared, "it may share a server with " + tests[first].Test + ", which runs"}
+	if d.dropped(r) {
+		return
+	}
+	for i := range tests {
+		if !tests[i].Run {
+			tests[i].Run, tests[i].Reasons = true, []Reason{r}
+			d.hits[Difference{Row: r.Row, What: r.What}]++
+		}
+	}
 }
 
 // reasons lists why one test must run, apart from what makes every test run.
@@ -110,13 +131,30 @@ func (d *decider) sourceReasons(t *touched) []Reason {
 }
 
 // ignoredReasons is about folders that the recorder left out. Outside the source tree the settings
-// may speak for them, inside it nobody can.
+// may speak for them, inside it nobody can. Nobody can for a program under test either: it is
+// another one in each version, and whether a test read it as a file is not in the recording.
 func (d *decider) ignoredReasons(t *touched) []Reason {
 	var out []Reason
 	for folder := range t.ignored {
 		_, inTree := d.relative(folder)
 		if inTree || holds(folder, d.in.Old.Root) || d.in.Config.Outside == "" {
 			out = append(out, Reason{RowUnknown, "the recorder was told to leave out " + folder})
+		}
+		for main := range d.within(folder) {
+			if p := d.programs[main]; p == nil || p.differs {
+				out = append(out, Reason{RowUnknown, "the recorder was told to leave out " + folder + ", which holds the program " + main})
+			}
+		}
+	}
+	return out
+}
+
+// within gives the recorded programs that lie below a folder.
+func (d *decider) within(folder string) map[string]struct{} {
+	out := map[string]struct{}{}
+	for file, list := range mainsOf(d.in.Records) {
+		if holds(folder, file) {
+			maps.Copy(out, list)
 		}
 	}
 	return out
