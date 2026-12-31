@@ -2,3 +2,6 @@
 /bin/
 /out/
 *.traced
+*.snap
+core
+__pycache__/

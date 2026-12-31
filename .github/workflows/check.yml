@@ -1,5 +1,5 @@
-# Runs everything a change needs, on both CPU types. The recorder writes trap instructions into
-# programs, so x86 needs its own run: it cannot be tested on an ARM Mac.
+# Runs everything a change needs, on both processors, in parts side by side. The recorder writes
+# trap instructions into programs, so each processor needs its own run.
 name: check
 on:
   push:
@@ -9,13 +9,23 @@ permissions:
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
+env:
+  GOTOOLCHAIN: local
 jobs:
-  check:
+  part:
+    name: ${{ matrix.part.name }} (${{ matrix.cpu }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
+        cpu: [arm64, x86]
+        part:
+          - {name: lint, run: make lint}
+          - {name: mutate, run: make mutate}
+          - {name: rule, run: 'make test PKG="./internal/rule/... ./internal/record/... ./cmd/... ./bench/..."'}
+          - {name: objects, run: make test PKG=./internal/objects/...}
+          - {name: snap, run: make test PKG=./internal/snap/...}
+          - {name: trace, run: 'make test PKG="./internal/trace/... ./internal/textid/..."'}
+    runs-on: ${{ matrix.cpu == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -24,25 +34,5 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      - run: make check
-  bench:
-    needs: check
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - run: make bench
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: bench-${{ matrix.os }}
-          path: out/bench
+          cache: false
+      - run: ${{ matrix.part.run }}
