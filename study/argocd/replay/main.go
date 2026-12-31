@@ -50,7 +50,7 @@ func main() {
 	recB := flag.String("b", "", "folder with the recordings of the second run")
 	config := flag.String("config", "study/argocd/settings.json", "settings of the rule")
 	times := flag.String("times", "", "file with test and seconds without the recorder")
-	recorded := flag.String("recorded", "6a942ce03a2852b6a7e6e5bee19d1523464dcc43", "the version that was recorded")
+	recorded := flag.String("recorded", "", "the version that was recorded; default the newest of the commits")
 	part := flag.String("part", "1/1", "which part of the commits")
 	out := flag.String("o", "", "folder for the results")
 	flag.Parse()
@@ -64,6 +64,13 @@ func run(project, commits, snaps, recA, recB, config, times, recorded, part, out
 	list, err := readCommits(commits, part)
 	if err != nil {
 		return err
+	}
+	if recorded == "" {
+		all, err := readCommits(commits, "1/1")
+		if err != nil {
+			return err
+		}
+		recorded = all[0].sha
 	}
 	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}, programs: projects[project]}
 	if s.programs == nil {

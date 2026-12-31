@@ -33,9 +33,9 @@ func build() []change.Change {
 		with(trap("outside-only-file", "unread-file", "a file that only an unrecorded program reads", "TestDoorSign",
 			replace("deploy/sign.txt", "Push", "Pull")),
 			func(c *change.Change) { c.Strict = true }),
-		with(trap("leftover-state", "", "a test leaves something in the server that breaks a later test", "TestGuestBGreeted",
+		with(trap("leftover-state", "shared-server", "a test leaves something in the server that breaks a later test", "TestGuestBGreeted",
 			replace("internal/guest/guest.go", `names = append(names, r.URL.Query().Get("name"))`,
 				`names = append(names, r.URL.Query().Get("name"))`+"\n\tword = \"go away\"")),
-			func(c *change.Change) { c.Gap = "what an earlier test left behind in a shared server" }),
+			func(c *change.Change) { c.Shared = true }),
 	}
 }

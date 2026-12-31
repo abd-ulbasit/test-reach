@@ -4,6 +4,9 @@ name: argocd-snapshots
 on:
   workflow_dispatch:
     inputs:
+      commits:
+        description: which commits, commits.tsv or commits-2.tsv
+        default: commits.tsv
       parts:
         description: how many parts to run, as a JSON list
         default: '[1,2,3,4,5,6,7,8]'
@@ -43,6 +46,7 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           OF: ${{ inputs.of }}
+          COMMITS: ${{ inputs.commits }}
           REACH: /opt/reach-study/reach
           SRC: /opt/reach-study/argo-cd
           CACHE: /opt/reach-study/cache

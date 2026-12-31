@@ -3,5 +3,6 @@
  "Harmless": [{"Path": "docs/**", "Why": "text for people; no program or script reads it"}],
  "Servers": [],
  "Ignore": [],
+ "Isolated": "the benchmark gives every test servers of its own, while recording and while finding out what breaks. It then judges each change again with shared servers and without this line",
  "MinRecordings": 2
 }
