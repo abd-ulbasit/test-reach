@@ -184,6 +184,10 @@ func embedAdded(s *source) *change.Change {
 // in a recording, or one the test makes into a folder the project names.
 func (s *source) linkTargets() []string {
 	out := slices.Clone(s.cfg.Usage.Linked)
+	if s.cfg.OnlyUsed {
+		slices.Sort(out)
+		return slices.Compact(out)
+	}
 	var roots []string
 	for _, l := range s.links {
 		if target, err := filepath.EvalSymlinks(filepath.Join(s.cfg.Tree, l)); err == nil {
@@ -217,7 +221,7 @@ func behindLink(s *source) *change.Change {
 
 // retarget points an existing link to a neighbour of its target.
 func retarget(s *source) *change.Change {
-	link, ok := pick(s, s.links, nil, 0)
+	link, ok := pick(s, s.usedLinks(), nil, 0)
 	if !ok {
 		return nil
 	}
@@ -242,6 +246,26 @@ func retarget(s *source) *change.Change {
 	}
 	return &change.Change{Sub: "retargeted", Where: link, Desc: old + "  =>  " + to,
 		Edits: []change.Edit{{Op: change.Link, Path: link, To: to}}}
+}
+
+// usedLinks are all links, or with OnlyUsed those that point to or into what a test read.
+func (s *source) usedLinks() []string {
+	if !s.cfg.OnlyUsed {
+		return s.links
+	}
+	read := slices.Concat(s.cfg.Usage.Files, s.cfg.Usage.Linked)
+	var out []string
+	for _, l := range s.links {
+		old, err := os.Readlink(filepath.Join(s.cfg.Tree, l))
+		if err != nil || filepath.IsAbs(old) {
+			continue
+		}
+		target := path.Join(path.Dir(l), old)
+		if slices.ContainsFunc(read, func(f string) bool { return f == target || strings.HasPrefix(f, target+"/") }) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func envValue(s *source) *change.Change {
