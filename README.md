@@ -17,7 +17,7 @@ The hard part is not skipping much. It is never skipping a test that would have 
 | `study/argocd` | The newest 100 Argo CD commits that its own CI tests, and the settings for them | Chosen before any result. See the dates of the commits |
 | `study/argocd/run`, `study/etcd` | Scripts that run and record the end-to-end tests of Argo CD and etcd | Work on GitHub's ARM machines |
 
-`scripts/mutate.go` changes the deciding code in 777 small ways ([output](results/mutation.txt)). Each change must make a test fail or be on a [short list](scripts/mutate-allowed.txt) with its reason.
+`scripts/mutate.go` changes the deciding code in 799 small ways ([output](results/mutation.txt)). Each change must make a test fail or be on a [short list](scripts/mutate-allowed.txt) with its reason.
 
 ## Results so far
 
