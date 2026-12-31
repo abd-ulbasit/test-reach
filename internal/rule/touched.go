@@ -1,0 +1,214 @@
+package rule
+
+import (
+	"fmt"
+	"sort"
+
+	"testreach/internal/record"
+)
+
+// touched is all that one test used, from all its recordings together.
+type touched struct {
+	name     string
+	runs     int
+	millis   int64
+	funcs    map[string]map[string]bool // program (main package path) -> function
+	lines    map[string]map[string]bool
+	types    map[string]map[string]bool // program -> names of types it looked up while running
+	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
+	builds   map[string]map[string]bool // program -> TextID of the recorded build
+	selfRead map[string]bool            // programs that were read as a file, not only started
+	files    map[fileUse]bool
+	env      map[record.EnvRead]bool
+	conns    map[record.Conn]bool
+	doubts   []Reason // reasons to run that need no comparison
+}
+
+// fileUse is a File without the parts that may differ from one recording to the next.
+type fileUse struct {
+	op         record.Op
+	path, real string
+	missing    bool
+	made       bool
+	sha        string
+}
+
+func newTouched(name string) *touched {
+	return &touched{
+		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
+		selfRead: map[string]bool{}, files: map[fileUse]bool{}, env: map[record.EnvRead]bool{}, conns: map[record.Conn]bool{},
+	}
+}
+
+// links are kept apart: a link is an input of its own.
+func (t *touched) addFile(f record.File, programs map[string]string) {
+	if main, ok := programs[f.Real]; ok {
+		if f.Op != record.Exec && f.Op != record.Stat {
+			t.selfRead[main] = true
+		}
+		return
+	}
+	if f.Op != record.Write {
+		t.files[fileUse{f.Op, f.Path, f.Real, f.Missing, f.Made, f.SHA256}] = true
+	}
+	for _, l := range f.Links {
+		t.files[fileUse{op: record.Readlink, path: l.Path, real: l.Path, made: f.Made}] = true
+	}
+}
+
+func (t *touched) doubt(row Row, format string, args ...any) {
+	t.doubts = append(t.doubts, Reason{row, fmt.Sprintf(format, args...)})
+}
+
+func (t *touched) addProc(rec *record.Record, p *record.Proc) {
+	paths := map[string]string{}
+	for _, q := range rec.Programs {
+		paths[q.Path] = q.Main
+	}
+	if p.Program != "" {
+		prog := rec.Programs[p.Program]
+		main := prog.Main
+		if main == "" {
+			t.doubt(RowUnknown, "program %q of %s has no main package", p.Program, rec.Name)
+		}
+		addAll(t.builds, main, []string{prog.TextID})
+		addAll(t.noTrap, main, prog.NoTrap)
+		addAll(t.funcs, main, p.Hit, p.Live)
+		addAll(t.lines, main, p.Lines)
+		addAll(t.types, main, p.Types)
+	}
+	for _, f := range p.Files {
+		t.addFile(f, paths)
+	}
+	for _, e := range p.Env {
+		t.env[e] = true
+	}
+	for _, c := range p.Conns {
+		t.conns[c] = true
+	}
+}
+
+func addAll(m map[string]map[string]bool, key string, lists ...[]string) {
+	if m[key] == nil {
+		m[key] = map[string]bool{}
+	}
+	for _, l := range lists {
+		for _, x := range l {
+			m[key][x] = true
+		}
+	}
+}
+
+// run is one run of the recorder, in order.
+type run struct {
+	bySeq map[int]*record.Record
+	setup []*record.Record
+	tests []*record.Record
+}
+
+func groupRuns(recs []*record.Record) (map[string]*run, error) {
+	runs := map[string]*run{}
+	for _, r := range recs {
+		g := runs[r.Run]
+		if g == nil {
+			g = &run{bySeq: map[int]*record.Record{}}
+			runs[r.Run] = g
+		}
+		if old := g.bySeq[r.Seq]; old != nil {
+			return nil, fmt.Errorf("recordings: run %s has two records number %d (%q and %q)", r.Run, r.Seq, old.Name, r.Name)
+		}
+		g.bySeq[r.Seq] = r
+		if r.Setup {
+			g.setup = append(g.setup, r)
+		} else {
+			g.tests = append(g.tests, r)
+		}
+	}
+	return runs, nil
+}
+
+// collect puts together what each test used: its own record, the set-up, and the start of every
+// process that was already running. With carry, also everything those processes did since then.
+func collect(recs []*record.Record, carry bool) ([]*touched, error) {
+	runs, err := groupRuns(recs)
+	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(runs))
+	for id := range runs {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	byName := map[string]*touched{}
+	for _, id := range ids {
+		g := runs[id]
+		for _, r := range g.tests {
+			t := byName[r.Name]
+			if t == nil {
+				t = newTouched(r.Name)
+				byName[r.Name] = t
+			}
+			t.addRecord(g, r, carry)
+		}
+	}
+	out := make([]*touched, 0, len(byName))
+	for _, t := range byName {
+		t.millis /= int64(t.runs)
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out, nil
+}
+
+func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
+	t.runs++
+	t.millis += r.Millis
+	if r.Status != record.Pass {
+		t.doubt(RowLastResult, "it ended with %q when recorded", r.Status)
+	}
+	for _, s := range append([]*record.Record{r}, g.setup...) {
+		for _, w := range s.Warnings {
+			t.doubt(RowWarning, "%s", w)
+		}
+		for i := range s.Procs {
+			t.addProc(s, &s.Procs[i])
+		}
+	}
+	for i := range r.Procs {
+		if p := &r.Procs[i]; p.Born < r.Seq {
+			t.addPast(g, r, p, carry)
+		}
+	}
+}
+
+// addPast adds what a process did before this test began.
+func (t *touched) addPast(g *run, r *record.Record, p *record.Proc, carry bool) {
+	last := p.Born
+	if carry {
+		last = r.Seq - 1
+	}
+	for seq := p.Born; seq <= last; seq++ {
+		past := g.bySeq[seq]
+		q := procByID(past, p.ID)
+		if q == nil {
+			t.doubt(RowUnknown, "record %d, where process %d (%s) was running, is missing", seq, p.ID, p.Exe)
+			return
+		}
+		t.addProc(past, q)
+		for _, w := range past.Warnings {
+			t.doubt(RowWarning, "%s", w)
+		}
+	}
+}
+
+func procByID(r *record.Record, id int) *record.Proc {
+	if r == nil {
+		return nil
+	}
+	for i := range r.Procs {
+		if r.Procs[i].ID == id {
+			return &r.Procs[i]
+		}
+	}
+	return nil
+}

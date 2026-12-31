@@ -1,0 +1,515 @@
+package rule
+
+import (
+	"crypto/sha256"
+	"slices"
+	"strings"
+	"testing"
+
+	"testreach/internal/objects"
+	"testreach/internal/record"
+	"testreach/internal/snap"
+)
+
+const (
+	server = "shop/cmd/server"
+	root   = "/src/shop"
+)
+
+func hash(s string) objects.Hash { return sha256.Sum256([]byte(s)) }
+
+func fn(name, code string, refs ...string) objects.Symbol {
+	return objects.Symbol{Key: name, Name: name, Pkg: "shop", Kind: objects.Func, Code: hash(name + code), Frame: hash("f"), Line: hash("l"), LineNV: hash("l"), Refs: refs}
+}
+
+func data(name, value string, refs ...string) objects.Symbol {
+	return objects.Symbol{Key: name, Name: name, Pkg: "shop", Kind: objects.Data, Code: hash(name + value), Refs: refs}
+}
+
+func program(symbols ...objects.Symbol) *objects.Program {
+	p := &objects.Program{Root: server, TextID: "build 1", GoVersion: "go1.27.5", Symbols: map[string][]objects.Symbol{}, InitOrder: []string{"runtime", "shop"}, LinkVars: map[string]string{"shop.version": "1"}, Modules: []string{"lib v1"}, Unexplained: map[string]objects.Hash{"shop/c": hash("c")}}
+	for _, s := range symbols {
+		p.Symbols[s.Key] = append(p.Symbols[s.Key], s)
+	}
+	return p
+}
+
+// version is a small world: a server with a few functions, and a source tree.
+func version() *snap.Snapshot {
+	tasks := data("shop..inittask", "init.0")
+	tasks.Kind = objects.InitTask
+	list := data("main.tests", "TestA")
+	list.Kind = objects.TestList
+	return &snap.Snapshot{
+		Version: 1, Commit: "old", Root: root, Tool: "tool",
+		Programs: map[string]*objects.Program{server: program(
+			fn("shop.start", "1"), fn("shop.handle", "1", "shop.prices"), fn("shop.other", "1", "shop.unused"), fn("shop.loop", "1"),
+			fn("shop.about", "1", "runtime.modinfo", "shop.version"), fn("shop.never", "1"), fn("shop.tiny", "1"),
+			data("shop.prices", "10", "shop.names"), data("shop.names", "tea"), data("shop.unused", "0"),
+			data("runtime.modinfo", ""), data("shop.version", ""), tasks, list)},
+		Compiled: map[string][]string{server: {"server.go", "go.mod"}},
+		Tree: map[string]snap.Entry{
+			".":              {Type: "dir", Names: []string{"data", "go.mod", "link", "notes.txt", "server.go"}},
+			"data":           {Type: "dir", Names: []string{"a.txt", "b.txt"}},
+			"data/a.txt":     {Type: "file", Size: 1, Hash: "a"},
+			"data/b.txt":     {Type: "file", Size: 1, Hash: "b"},
+			"link":           {Type: "link", Target: "data/a.txt"},
+			"notes.txt":      {Type: "file", Size: 9, Hash: "notes"},
+			"server.go":      {Type: "file", Size: 9, Hash: "go"},
+			"go.mod":         {Type: "file", Size: 9, Hash: "mod"},
+			"untouched.json": {Type: "file", Size: 9, Hash: "json"},
+		},
+		Build: map[string]string{"GOVERSION": "go1.27.5", "flags": "-trimpath", "k8s": "v1.37.0"},
+		Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
+	}
+}
+
+// recording is two runs of one test, TestA, against a server that was started in the set-up.
+func recording() []*record.Record {
+	var out []*record.Record
+	for _, id := range []string{"r1", "r2"} {
+		progs := map[string]record.Program{"s": {Path: "/bin/server", Main: server, TextID: "build 1", NoTrap: []string{"shop.tiny"}}}
+		setup := &record.Record{Version: 1, Setup: true, Seq: 0, Run: id, Status: record.Pass, Programs: progs,
+			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.start", "shop.loop"}}}}
+		first := &record.Record{Version: 1, Name: "TestA", Seq: 1, Run: id, Status: record.Pass, Millis: 100, Programs: progs,
+			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.handle"}, Live: []string{"shop.loop"}}}}
+		out = append(out, setup, first)
+	}
+	return out
+}
+
+type world struct {
+	old, new *snap.Snapshot
+	recs     []*record.Record
+	cfg      *Config
+	in       Input
+}
+
+func newWorld() *world {
+	w := &world{old: version(), new: version(), recs: recording(), cfg: &Config{Harmless: []Claim{{"docs/**", "text for people"}}, BuildInputs: []string{"Makefile"}, MinRecordings: 2}}
+	w.new.Commit = "new"
+	return w
+}
+
+// proc is the server as TestA saw it in both runs.
+func (w *world) procs() []*record.Proc {
+	return []*record.Proc{&w.recs[1].Procs[0], &w.recs[3].Procs[0]}
+}
+
+func (w *world) reads(f record.File) {
+	for _, p := range w.procs() {
+		p.Files = append(p.Files, f)
+	}
+}
+
+func (w *world) decide(t *testing.T) *Plan {
+	t.Helper()
+	w.in.Old, w.in.New, w.in.Records, w.in.Config = w.old, w.new, w.recs, w.cfg
+	if w.in.Outside == nil {
+		w.in.Outside = func(string) (string, bool) { return "", false }
+	}
+	p, err := Decide(&w.in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func file(rel string) string { return root + "/" + rel }
+
+func open(rel, sha string) record.File {
+	return record.File{Op: record.Open, Path: file(rel), Real: file(rel), SHA256: sha}
+}
+
+func (w *world) replace(s objects.Symbol) {
+	w.new.Programs[server].Symbols[s.Key] = []objects.Symbol{s}
+}
+
+func (w *world) entry(p string, e snap.Entry) { w.new.Tree[p] = e }
+
+// TestRow has one case per way a change can reach TestA (want is the row that must catch it), and
+// one per change that cannot (want is empty).
+func TestRow(t *testing.T) {
+	cases := []struct {
+		name string
+		want Row
+		edit func(w *world)
+	}{
+		{"nothing changed", "", func(w *world) {}},
+		{"function it entered", RowFunc, func(w *world) { w.replace(fn("shop.handle", "2", "shop.prices")) }},
+		{"function that was running before", RowFunc, func(w *world) { w.replace(fn("shop.loop", "2")) }},
+		{"function of the server start", RowFunc, func(w *world) { w.replace(fn("shop.start", "2")) }},
+		{"function it never entered", "", func(w *world) { w.replace(fn("shop.other", "2", "shop.unused")) }},
+		{"entered function is gone", RowFunc, func(w *world) { delete(w.new.Programs[server].Symbols, "shop.handle") }},
+		{"frame data of an entered function", RowFunc, func(w *world) {
+			s := fn("shop.handle", "1", "shop.prices")
+			s.Frame = hash("other")
+			w.replace(s)
+		}},
+		{"line of an entered function, not looked up", "", func(w *world) {
+			s := fn("shop.handle", "1", "shop.prices")
+			s.Line, s.LineNV = hash("other"), hash("other")
+			w.replace(s)
+		}},
+		{"line that was looked up", RowLine, func(w *world) {
+			for _, p := range w.procs() {
+				p.Lines = []string{"shop.handle"}
+			}
+			s := fn("shop.handle", "1", "shop.prices")
+			s.Line, s.LineNV = hash("other"), hash("other")
+			w.replace(s)
+		}},
+		{"data two steps away", RowData, func(w *world) { w.replace(data("shop.names", "coffee")) }},
+		{"data nobody here reaches", "", func(w *world) { w.replace(data("shop.unused", "1")) }},
+		{"start-up list", RowInit, func(w *world) {
+			s := data("shop..inittask", "init.0 init.1")
+			s.Kind = objects.InitTask
+			w.replace(s)
+		}},
+		{"start-up order", RowInit, func(w *world) { w.new.Programs[server].InitOrder = []string{"shop", "runtime"} }},
+		{"list of tests", "", func(w *world) {
+			s := data("main.tests", "TestA TestB")
+			s.Kind = objects.TestList
+			w.replace(s)
+		}},
+		{"unknown bytes", RowUnknown, func(w *world) { w.new.Programs[server].Unexplained["shop/c"] = hash("d") }},
+		{"modules, not looked at", "", func(w *world) { w.new.Programs[server].Modules = []string{"lib v2"} }},
+		{"modules, looked at", RowBuildInfo, func(w *world) {
+			for _, p := range w.procs() {
+				p.Hit = append(p.Hit, "shop.about")
+			}
+			w.new.Programs[server].Modules = []string{"lib v2"}
+		}},
+		{"-X value, looked at", RowData, func(w *world) {
+			for _, p := range w.procs() {
+				p.Hit = append(p.Hit, "shop.about")
+			}
+			w.new.Programs[server].LinkVars = map[string]string{"shop.version": "2"}
+		}},
+		{"recording of another build", RowUnknown, func(w *world) { w.old.Programs[server].TextID = "build 0" }},
+		{"function that cannot be watched", RowFunc, func(w *world) { w.replace(fn("shop.tiny", "2")) }},
+		{"recorded function that no snapshot knows", RowUnknown, func(w *world) { w.procs()[0].Hit = append(w.procs()[0].Hit, "shop.ghost") }},
+		{"file it opened", RowFile, func(w *world) {
+			w.reads(open("data/a.txt", "a"))
+			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
+		}},
+		{"file it only asked the size of, same size", "", func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: file("data/a.txt"), Real: file("data/a.txt")})
+			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
+		}},
+		{"executable bit of a file it asked about", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: file("data/a.txt"), Real: file("data/a.txt")})
+			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "a", Exec: true})
+		}},
+		{"new file in a folder it listed", RowFolder, func(w *world) {
+			w.reads(record.File{Op: record.List, Path: file("data"), Real: file("data")})
+			w.entry("data", snap.Entry{Type: "dir", Names: []string{"a.txt", "b.txt", "c.txt"}})
+			w.entry("data/c.txt", snap.Entry{Type: "file", Hash: "c"})
+		}},
+		{"new file that nobody asked for", RowUnread, func(w *world) {
+			w.reads(open("data/a.txt", "a"))
+			w.entry("data", snap.Entry{Type: "dir", Names: []string{"a.txt", "b.txt", "c.txt"}})
+			w.entry("data/c.txt", snap.Entry{Type: "file", Hash: "c"})
+		}},
+		{"a missing file appears", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/c.txt"), Real: file("data/c.txt"), Missing: true})
+			w.entry("data/c.txt", snap.Entry{Type: "file", Hash: "c"})
+		}},
+		{"file behind a link the test made", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/tmp/t1/x", Real: file("data/b.txt"), SHA256: "b", Links: []record.Link{{Path: "/tmp/t1/x", Target: file("data/b.txt")}}, Made: true})
+			w.entry("data/b.txt", snap.Entry{Type: "file", Size: 1, Hash: "B"})
+		}},
+		{"link in the tree points elsewhere", RowLink, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("link"), Real: file("data/a.txt"), SHA256: "a", Links: []record.Link{{Path: file("link"), Target: "data/a.txt"}}})
+			w.entry("link", snap.Entry{Type: "link", Target: "data/b.txt"})
+		}},
+		{"file made during the run", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/tmp/t1/out", Real: "/tmp/t1/out", SHA256: "z", Made: true})
+		}},
+		{"tracked file the run wrote over", RowFile, func(w *world) {
+			f := open("data/a.txt", "zz")
+			f.Made = true
+			w.reads(f)
+			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
+		}},
+		{"file in the tree that git does not know", RowUnknown, func(w *world) { w.reads(open("dist/tool", "t")) }},
+		{"file outside the tree that is different now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/shop.conf", Real: "/etc/shop.conf", SHA256: "one"})
+			w.in.Outside = func(string) (string, bool) { return "two", true }
+		}},
+		{"file outside the tree, the same now", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/shop.conf", Real: "/etc/shop.conf", SHA256: "one"})
+			w.in.Outside = func(string) (string, bool) { return "one", true }
+		}},
+		{"its own program read as a file", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/bin/server", Real: "/bin/server"})
+			w.replace(fn("shop.never", "2"))
+		}},
+		{"variable it asked for", RowEnv, func(w *world) {
+			for _, p := range w.procs() {
+				p.Env = []record.EnvRead{{Name: "SHOP_MODE", Value: "x"}}
+			}
+			w.new.Env["SHOP_MODE"] = "z"
+		}},
+		{"variable it asked for, with a value a script had changed", RowEnv, func(w *world) {
+			for _, p := range w.procs() {
+				p.Env = []record.EnvRead{{Name: "SHOP_MODE", Value: "x-from-script"}}
+			}
+			w.new.Env["SHOP_MODE"] = "z"
+		}},
+		{"variable that was empty and is now gone", RowEnv, func(w *world) {
+			for _, p := range w.procs() {
+				p.Env = []record.EnvRead{{Name: "EMPTY"}}
+			}
+			w.old.Env["EMPTY"] = ""
+		}},
+		{"variable it asked for stays, another one changes", "", func(w *world) {
+			for _, p := range w.procs() {
+				p.Env = []record.EnvRead{{Name: "SHOP_MODE", Value: "x"}, {Name: "NOT_SET"}}
+			}
+			w.new.Env["OTHER"] = "z"
+		}},
+		{"variable it did not ask for", "", func(w *world) { w.new.Env["SHOP_MODE"] = "z" }},
+		{"new variable for someone who reads them all", RowEnv, func(w *world) {
+			for _, p := range w.procs() {
+				p.Env = []record.EnvRead{{Name: "*"}}
+			}
+			w.new.Env["NEW"] = "1"
+		}},
+		{"build flags", RowBuild, func(w *world) { w.new.Build["flags"] = "-trimpath -race" }},
+		{"another version of reach", RowBuild, func(w *world) { w.new.Tool = "tool2" }},
+		{"input of the build", RowBuild, func(w *world) { w.entry("Makefile", snap.Entry{Type: "file", Hash: "m"}) }},
+		{"file nobody read", RowUnread, func(w *world) { w.entry("notes.txt", snap.Entry{Type: "file", Size: 9, Hash: "n2"}) }},
+		{"harmless file", "", func(w *world) { w.entry("docs/new.md", snap.Entry{Type: "file", Size: 9, Hash: "n2"}) }},
+		{"test file that is not compiled", "", func(w *world) { w.entry("pkg/x_test.go", snap.Entry{Type: "file", Size: 9, Hash: "n2"}) }},
+		{"type looked up by name comes", RowData, func(w *world) {
+			for _, p := range w.procs() {
+				p.Types = []string{"struct { A int }"}
+			}
+			s := data("type:struct { A int }", "t")
+			s.Kind = objects.Type
+			w.replace(s)
+		}},
+		{"type nobody looked up comes", "", func(w *world) {
+			s := data("type:struct { A int }", "t")
+			s.Kind = objects.Type
+			w.replace(s)
+		}},
+		{"server nobody recorded, another one is declared", RowServer, func(w *world) {
+			w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}}
+			w.cfg.Servers = []Server{{Addr: "10.0.0.1:6443", Key: "k8s", Why: "pinned", Files: []string{}}}
+		}},
+		{"server that is declared without its version in the snapshot", RowServer, func(w *world) {
+			w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}}
+			w.cfg.Servers = []Server{{Addr: "10.0.0.9:443", Key: "not there", Why: "pinned", Files: []string{}}}
+		}},
+		{"server nobody recorded", RowServer, func(w *world) { w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}} }},
+		{"declared server", "", func(w *world) {
+			w.procs()[1].Conns = []record.Conn{{Addr: "10.0.0.9:443"}}
+			w.cfg.Servers = []Server{{"10.0.0.9:443", "k8s", "the test cluster, version in the build description", []string{"cluster.yaml"}}}
+		}},
+		{"file that only an outside server reads", RowBuild, func(w *world) {
+			w.cfg.Servers = []Server{{"10.0.0.9:443", "k8s", "the test cluster", []string{"cluster.yaml"}}}
+			w.entry("cluster.yaml", snap.Entry{Type: "file", Hash: "c"})
+		}},
+		{"warning in one recording", RowWarning, func(w *world) { w.recs[3].Warnings = []string{"lost a process"} }},
+		{"warning in the set-up", RowWarning, func(w *world) { w.recs[2].Warnings = []string{"lost a process"} }},
+		{"failed when recorded", RowLastResult, func(w *world) { w.recs[1].Status = record.Fail }},
+		{"recorded once", RowNew, func(w *world) { w.recs = w.recs[:2] }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			w := newWorld()
+			c.edit(w)
+			got := w.decide(t).Tests[0]
+			if c.want == "" {
+				if got.Run {
+					t.Fatalf("runs because of %v, want a skip", got.Reasons)
+				}
+				return
+			}
+			if !got.Run {
+				t.Fatalf("skipped, want it to run because of %q", c.want)
+			}
+			for _, r := range got.Reasons {
+				if r.Row == c.want {
+					return
+				}
+			}
+			t.Fatalf("runs because of %v, want row %q", got.Reasons, c.want)
+		})
+	}
+}
+
+func TestNewTestRuns(t *testing.T) {
+	w := newWorld()
+	w.in.Tests = []string{"TestA", "TestB"}
+	p := w.decide(t)
+	if len(p.Tests) != 2 || p.Tests[0].Test != "TestA" || p.Tests[0].Run || p.Tests[1].Test != "TestB" || !p.Tests[1].Run {
+		t.Fatalf("got %+v, want TestA skipped and TestB run", p.Tests)
+	}
+}
+
+// The plan must be readable by a person: sorted, without repeats, with a word on every difference.
+func TestPlanIsCompleteAndSorted(t *testing.T) {
+	w := newWorld()
+	w.in.Tests = []string{"TestZ", "TestA", "TestB"}
+	w.new.Build["flags"], w.new.Tool = "-race", "tool2"
+	w.replace(fn("shop.start", "2"))
+	w.replace(fn("shop.handle", "2", "shop.prices"))
+	w.entry("docs/new.md", snap.Entry{Type: "file"})
+	w.entry("pkg/x_test.go", snap.Entry{Type: "file"})
+	w.entry("server.go", snap.Entry{Type: "file", Size: 9, Hash: "go2"})
+	p := w.decide(t)
+	names := ""
+	for _, d := range p.Tests {
+		names += d.Test + " "
+	}
+	if names != "TestA TestB TestZ " {
+		t.Errorf("tests are in the order %s", names)
+	}
+	want := []Reason{{RowBuild, "flags: \"-trimpath\" became \"-race\""}, {RowBuild, "the snapshots were made by different versions of reach or with different settings"}, {RowFunc, "shop.handle"}, {RowFunc, "shop.start"}}
+	if !slices.Equal(p.Tests[0].Reasons, want) {
+		t.Errorf("reasons are %q\nwant %q", p.Tests[0].Reasons, want)
+	}
+	if len(p.Everything) != 2 {
+		t.Errorf("everything runs because of %q, want two reasons", p.Everything)
+	}
+	accounted := map[string]int{}
+	for _, d := range p.Accounted {
+		accounted[string(d.Row)+" "+d.What] = d.Tests
+		if d.Tests == 0 && d.Why == "" {
+			t.Errorf("no word on why %s %s reaches no test", d.Row, d.What)
+		}
+	}
+	if accounted["function shop.start"] != 1 {
+		t.Errorf("accounted for: %v, want shop.start to reach one test", accounted)
+	}
+	for _, want := range []string{"unread-file docs/new.md", "unread-file pkg/x_test.go", "function server.go"} {
+		if _, ok := accounted[want]; !ok {
+			t.Errorf("accounted for: %v, %s is missing", accounted, want)
+		}
+	}
+	if !slices.IsSortedFunc(p.Accounted, func(a, b Difference) int { return strings.Compare(string(a.Row)+a.What, string(b.Row)+b.What) }) {
+		t.Errorf("accounted for, not in order: %+v", p.Accounted)
+	}
+}
+
+// A server started in the middle of the run counts its start for later tests too.
+func TestStartOfALaterServerCounts(t *testing.T) {
+	w := newWorld()
+	for _, i := range []int{1, 3} {
+		progs := w.recs[i].Programs
+		w.recs[i].Procs = append(w.recs[i].Procs, record.Proc{ID: 7, Program: "s", Exe: "/bin/server", Born: 1, Hit: []string{"shop.never"}})
+		later := &record.Record{Version: 1, Name: "TestB", Seq: 2, Run: w.recs[i].Run, Status: record.Pass, Programs: progs,
+			Procs: []record.Proc{{ID: 7, Program: "s", Exe: "/bin/server", Born: 1, Hit: []string{"shop.other"}}}}
+		w.recs = append(w.recs, later)
+	}
+	w.replace(fn("shop.never", "2"))
+	p := w.decide(t)
+	if !p.Tests[1].Run {
+		t.Fatal("TestB used a server whose start code changed, and was skipped")
+	}
+}
+
+func TestCarryCountsEarlierWork(t *testing.T) {
+	for _, carry := range []bool{false, true} {
+		w := newWorld()
+		w.in.Carry = carry
+		for _, i := range []int{1, 3} {
+			later := *w.recs[i]
+			later.Name, later.Seq = "TestB", 2
+			later.Procs = []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.other"}}}
+			w.recs = append(w.recs, &later)
+		}
+		w.replace(fn("shop.handle", "2", "shop.prices")) // only TestA enters it
+		if got := w.decide(t).Tests[1].Run; got != carry {
+			t.Errorf("carry %v: TestB runs = %v", carry, got)
+		}
+	}
+}
+
+func TestExceptionsAndSwitchedOffRows(t *testing.T) {
+	w := newWorld()
+	w.cfg.Ignore = []Exception{{Row: RowFunc, What: "shop.handle", Why: "test"}}
+	w.replace(fn("shop.handle", "2", "shop.prices"))
+	if w.decide(t).Tests[0].Run {
+		t.Error("the exception was not used")
+	}
+	w.cfg.Ignore = nil
+	w.in.Without = RowFunc
+	if w.decide(t).Tests[0].Run {
+		t.Error("the row was not switched off")
+	}
+	w.in.Without = RowBuild
+	w.new.Tool = "tool2"
+	p := w.decide(t)
+	if len(p.Everything) != 0 || !slices.Equal(p.Tests[0].Reasons, []Reason{{RowFunc, "shop.handle"}}) {
+		t.Errorf("without the build row: everything %q, TestA %q", p.Everything, p.Tests[0].Reasons)
+	}
+}
+
+// An exception is for one row and one name. Anything wider would hide a real reason.
+func TestExceptionHidesNothingElse(t *testing.T) {
+	for _, e := range []Exception{{Row: RowLine, What: "shop.handle", Why: "other row"}, {Row: RowFunc, What: "shop.start", Why: "other name"}} {
+		w := newWorld()
+		w.cfg.Ignore = []Exception{e}
+		w.replace(fn("shop.handle", "2", "shop.prices"))
+		if !w.decide(t).Tests[0].Run {
+			t.Errorf("the exception for %s %s (%s) also hid the changed function shop.handle", e.Row, e.What, e.Why)
+		}
+	}
+}
+
+// A new test is still new when another row is switched off, and only then.
+func TestNewTestWithoutARow(t *testing.T) {
+	for without, want := range map[Row]bool{RowFunc: true, RowNew: false} {
+		w := newWorld()
+		w.in.Tests, w.in.Without = []string{"TestA", "TestB"}, without
+		if got := w.decide(t).Tests[1].Run; got != want {
+			t.Errorf("without %q: the new test runs = %v, want %v", without, got, want)
+		}
+	}
+}
+
+func TestSettingsMustBeComplete(t *testing.T) {
+	for _, s := range []string{`{}`, `{"BuildInputs":[],"MinRecordings":0}`, `{"BuildInputs":["["],"MinRecordings":1}`, `{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path":"docs/**"}]}`, `{"BuildInputs":[],"MinRecordings":1,"Typo":true}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "", "Key": "k", "Why": "w", "Files": []}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "", "Why": "w", "Files": []}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "k", "Why": "", "Files": []}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "k", "Why": "w"}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "k", "Why": "w", "Files": ["["]}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Ignore":[{"Row": "", "What": "x", "Why": "w"}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Ignore":[{"Row": "line", "What": "", "Why": "w"}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Ignore":[{"Row": "line", "What": "x", "Why": ""}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path": "", "Why": "w"}]}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path": "x", "Why": ""}]}`} {
+		if _, err := ReadConfig(strings.NewReader(s)); err == nil {
+			t.Errorf("settings %s were accepted", s)
+		}
+	}
+	for _, s := range []string{`{"BuildInputs":[],"MinRecordings":1}`,
+		`{"BuildInputs":[],"MinRecordings":1,"Servers":[{"Addr": "a", "Key": "k", "Why": "w", "Files": ["a/**"]}]}`, `{"BuildInputs":[],"MinRecordings":1,"Ignore":[{"Row": "line", "What": "x", "Why": "w"}]}`, `{"BuildInputs":[],"MinRecordings":1,"Harmless":[{"Path": "x", "Why": "w"}]}`} {
+		if _, err := ReadConfig(strings.NewReader(s)); err != nil {
+			t.Errorf("settings %s: %v", s, err)
+		}
+	}
+}
+
+func TestSameAnswerEveryTime(t *testing.T) {
+	want := ""
+	for i := range 20 {
+		w := newWorld()
+		w.replace(data("shop.names", "coffee"))
+		w.replace(fn("shop.start", "2"))
+		w.new.Env["A"], w.new.Env["B"] = "1", "2"
+		var b strings.Builder
+		for _, r := range w.decide(t).Tests[0].Reasons {
+			b.WriteString(string(r.Row) + " " + r.What + "\n")
+		}
+		if i > 0 && b.String() != want {
+			t.Fatalf("answer changed from run to run:\n%s\n%s", want, b.String())
+		}
+		want = b.String()
+	}
+}
