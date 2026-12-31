@@ -11,16 +11,24 @@ import (
 // are, with each fitted one alone, and by the two caches.
 type answers struct {
 	both       *rule.Plan
-	asIs, a, b map[string]bool // whether a test runs
-	gos, whole bool            // whether everything is skipped
+	asIs, a, b map[string]rule.Decision // by test
+	gos, whole bool                     // whether everything is skipped
 }
 
-func index(p *rule.Plan) map[string]bool {
-	runs := map[string]bool{}
+func index(p *rule.Plan) map[string]rule.Decision {
+	out := map[string]rule.Decision{}
 	for _, d := range p.Tests {
-		runs[d.Test] = d.Run
+		out[d.Test] = d
 	}
-	return runs
+	return out
+}
+
+// because is the leading reason of a decision, as two columns.
+func because(d rule.Decision) string {
+	if len(d.Reasons) == 0 {
+		return "\t"
+	}
+	return string(d.Reasons[0].Row) + "\t" + oneLine(d.Reasons[0].What)
 }
 
 // tally counts what one commit skips.
@@ -44,26 +52,28 @@ func (s *study) write(c commit, q answers) {
 		if !d.Run {
 			t.skipped, t.saved = t.skipped+1, t.saved+seconds
 		}
-		if !q.asIs[d.Test] {
+		if !q.asIs[d.Test].Run {
 			t.asIs, t.asIsSaved = t.asIs+1, t.asIsSaved+seconds
 		}
-		if !q.a[d.Test] {
+		a, b := q.a[d.Test], q.b[d.Test]
+		refusal := rule.Decision{} // what one recording knew and the other did not
+		if !a.Run {
 			t.a++
-			if q.b[d.Test] {
-				t.refusedByB++
+			if b.Run {
+				t.refusedByB, refusal = t.refusedByB+1, b
 			}
 		}
-		if !q.b[d.Test] {
+		if !b.Run {
 			t.b++
-			if q.a[d.Test] {
-				t.refusedByA++
+			if a.Run {
+				t.refusedByA, refusal = t.refusedByA+1, a
 			}
 		}
-		row, what := "", ""
-		if len(d.Reasons) > 0 {
-			row, what = string(d.Reasons[0].Row), d.Reasons[0].What
-		}
-		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(q.asIs[d.Test]), word(q.a[d.Test]), word(q.b[d.Test]), len(d.Reasons), row, oneLine(what))
+		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(q.asIs[d.Test].Run), word(a.Run), word(b.Run),
+			len(d.Reasons), because(d), because(refusal))
+	}
+	for _, d := range q.both.Accounted {
+		fmt.Fprintf(s.why, "%s\t%d\t%s\t%s\t%s\n", c.sha[:10], d.Tests, d.Row, oneLine(d.What), oneLine(d.Why))
 	}
 	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
 		t.asIs, t.asIsSaved, word(!q.gos), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")))

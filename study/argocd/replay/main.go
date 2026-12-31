@@ -31,9 +31,10 @@ type study struct {
 	a, b     []*record.Record // the two recordings
 	tests    []string
 	config   *rule.Config
-	seconds  map[string]float64 // without the recorder
-	sums     *bufio.Writer
-	answers  *bufio.Writer
+	seconds  map[string]float64        // without the recorder
+	sums     *bufio.Writer             // one line for each commit
+	answers  *bufio.Writer             // one line for each commit and test
+	why      *bufio.Writer             // one line for each commit and difference
 	snapshot map[string]*snap.Snapshot // the last two that were read
 	recorded *snap.Snapshot            // the version that was recorded
 	dir      string
@@ -41,14 +42,14 @@ type study struct {
 
 func main() {
 	commits := flag.String("commits", "study/argocd/commits.tsv", "the commits, newest first")
-	snaps := flag.String("snaps", "", "folder with SHA.snap files")
+	snaps := flag.String("snaps", "", "folder with SHA.snap files; without it, only the two recordings are compared")
 	recA := flag.String("a", "", "folder with the recordings of the first run, one folder per test")
 	recB := flag.String("b", "", "folder with the recordings of the second run")
 	config := flag.String("config", "study/argocd/settings.json", "settings of the rule")
 	times := flag.String("times", "", "file with test and seconds without the recorder")
 	recorded := flag.String("recorded", "6a942ce03a2852b6a7e6e5bee19d1523464dcc43", "the version that was recorded")
 	part := flag.String("part", "1/1", "which part of the commits")
-	out := flag.String("o", "", "folder for sums.tsv and answers.tsv")
+	out := flag.String("o", "", "folder for the results")
 	flag.Parse()
 	if err := run(*commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "replay:", err)
@@ -65,40 +66,43 @@ func run(commits, snaps, recA, recB, config, times, recorded, part, out string) 
 	if err := s.load(recA, recB, config, times); err != nil {
 		return err
 	}
-	if s.recorded, err = snap.Load(filepath.Join(snaps, recorded+".snap")); err != nil {
-		return err
-	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	sums, err := os.Create(filepath.Join(out, "sums.tsv"))
-	if err != nil {
+	files := map[string]*os.File{}
+	for _, name := range []string{"sums.tsv", "answers.tsv", "why.tsv", "agree.tsv", "alone.tsv"} {
+		if files[name], err = os.Create(filepath.Join(out, name)); err != nil {
+			return err
+		}
+	}
+	if err := agree(s.a, s.b, files["agree.tsv"], files["alone.tsv"]); err != nil || snaps == "" {
 		return err
 	}
-	answers, err := os.Create(filepath.Join(out, "answers.tsv"))
-	if err != nil {
+	if s.recorded, err = snap.Load(filepath.Join(snaps, recorded+".snap")); err != nil {
 		return err
 	}
-	s.sums, s.answers = bufio.NewWriter(sums), bufio.NewWriter(answers)
+	s.sums, s.answers, s.why = bufio.NewWriter(files["sums.tsv"]), bufio.NewWriter(files["answers.tsv"]), bufio.NewWriter(files["why.tsv"])
 	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything")
-	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat")
+	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat\trefusal_row\trefusal")
+	fmt.Fprintln(s.why, "sha\ttests\trow\twhat\twhy_not")
 	for _, c := range list {
 		start := time.Now()
 		if err := s.commit(c); err != nil {
 			return fmt.Errorf("commit %s: %w", c.sha, err)
 		}
 		fmt.Printf("%s %s %.0f s\n", c.sha[:10], c.kind, time.Since(start).Seconds())
-		if err := s.sums.Flush(); err != nil {
+		for _, w := range []*bufio.Writer{s.sums, s.answers, s.why} {
+			if err := w.Flush(); err != nil {
+				return err
+			}
+		}
+	}
+	for _, f := range files {
+		if err := f.Close(); err != nil {
 			return err
 		}
 	}
-	if err := s.answers.Flush(); err != nil {
-		return err
-	}
-	if err := sums.Close(); err != nil {
-		return err
-	}
-	return answers.Close()
+	return nil
 }
 
 func (s *study) load(recA, recB, config, times string) (err error) {

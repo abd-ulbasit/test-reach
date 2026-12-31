@@ -10,26 +10,39 @@ import (
 )
 
 func TestSums(t *testing.T) {
-	var sums, each bytes.Buffer
-	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&each), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}}
-	both := &rule.Plan{Tests: []rule.Decision{
+	var sums, each, why bytes.Buffer
+	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&each), why: bufio.NewWriter(&why), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}}
+	runs := func(tests ...string) map[string]rule.Decision {
+		out := map[string]rule.Decision{}
+		for _, name := range tests {
+			out[name] = rule.Decision{Test: name, Run: true, Reasons: []rule.Reason{{Row: rule.RowEnv, What: "of " + name}}}
+		}
+		return out
+	}
+	both := &rule.Plan{Accounted: []rule.Difference{{Row: rule.RowFunc, What: "d", Tests: 7}}, Tests: []rule.Decision{
 		{Test: "T1"},
 		{Test: "T2", Run: true, Reasons: []rule.Reason{{Row: rule.RowFunc, What: "a\tb"}, {Row: rule.RowData, What: "c"}}},
 		{Test: "T3", Run: true, Reasons: []rule.Reason{{Row: rule.RowFunc, What: "d"}}},
 		{Test: "T4"},
 		{Test: "Broken"}, // no time: it does not pass normally, so it counts nowhere
 	}}
-	a := map[string]bool{"T2": true}                            // the first recording alone skips T1, T3, T4
-	b := map[string]bool{"T2": true, "T3": true}                // the second one refuses T3
-	asIs := map[string]bool{"T1": true, "T2": true, "T3": true} // unfitted, only T4 is skipped
+	a := runs("T2")                // the first recording alone skips T1, T3, T4
+	b := runs("T2", "T3")          // the second one refuses T3
+	asIs := runs("T1", "T2", "T3") // unfitted, only T4 is skipped
 	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, gos: true})
 	s.sums.Flush()
 	s.answers.Flush()
+	s.why.Flush()
 	if got, want := sums.String(), "0123456789\tcode\t4\t2\t100.0\t50.0\t1\t40.0\tskip\trun\t3\t1\t2\t0\t\n"; got != want {
 		t.Errorf("sums\n%q, want\n%q", got, want)
 	}
-	if want := "0123456789\tT2\trun\trun\trun\trun\t2\tfunction\ta b\n"; !bytes.Contains(each.Bytes(), []byte(want)) || bytes.Contains(each.Bytes(), []byte("Broken")) {
-		t.Errorf("answers:\n%s", each.String())
+	for _, want := range []string{"0123456789\tT2\trun\trun\trun\trun\t2\tfunction\ta b\t\t\n", "0123456789\tT3\trun\trun\tskip\trun\t1\tfunction\td\tenvironment\tof T3\n"} {
+		if !bytes.Contains(each.Bytes(), []byte(want)) || bytes.Contains(each.Bytes(), []byte("Broken")) {
+			t.Errorf("want %q in\n%s", want, each.String())
+		}
+	}
+	if want := "0123456789\t7\tfunction\td\t\n"; why.String() != want {
+		t.Errorf("why %q, want %q", why.String(), want)
 	}
 }
 
