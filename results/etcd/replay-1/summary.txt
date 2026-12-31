@@ -1,0 +1,47 @@
+commits: 60, tests in each: 283
+
+share of the test time that could be skipped, all commits of a kind together
+kind           commits   fitted  as it is  at best  shared servers  Go, test program  Go, all programs  nothing skipped  all skipped
+code                28    40.7%     10.9%    40.7%            0.0%             41.9%             35.7%                9            0
+library              8     0.0%      0.0%     0.0%            0.0%              0.0%              0.0%                8            0
+code+library         3     0.0%      0.0%     0.0%            0.0%             33.3%             33.3%                3            0
+other               21    95.9%     24.9%    95.9%            0.0%            100.0%            100.0%                0            0
+all                 60    52.5%     13.8%    52.5%            0.0%             56.2%             53.3%               20            0
+
+stop rule 2, on the 40 commits where some tests run and some do not:
+  18459 skips from one recording alone, 33 of them refused by the other (0.2%, limit 5%)
+
+reason that comes up for the most tests, by commit
+    21 commits  other        unknown
+    10 commits  code         unknown
+     6 commits  code         function
+     4 commits  code         data
+     3 commits  code         build
+     2 commits  library      unread-file
+     2 commits  library      data
+     2 commits  code         start-up
+     2 commits  code+library data
+     2 commits  library      function
+     2 commits  code         line
+     1 commits  library      start-up
+     1 commits  library      line
+     1 commits  code+library build
+     1 commits  code         unread-file
+
+leading reason of each test that runs (commit and test pairs)
+    3495  data
+    1570  function
+    1128  build
+     728  line
+     549  unread-file
+     112  unknown
+      95  new-test
+      72  outside-server
+      18  start-up
+
+A first number. The recordings (run 53036475232) were made before the latest repairs of the recorder.
+"fitted", "as it is" and "at best" are not limits: older code may have called a function that both versions have.
+"shared servers" does not apply to etcd: each test starts its own servers (see "Isolated" in study/etcd/settings.json).
+"Go, test program" and "Go, all programs" are upper ends: they leave out files that a test reads.
+Replay: run 53048327801. Snapshots: runs 53038185239 (part 1) and 53041008703 (parts 2 to 6).
+With the declared exceptions. The five lines about programs that read themselves were written after Argo CD's result was seen.
