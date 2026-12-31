@@ -26,13 +26,16 @@ func TestFit(t *testing.T) {
 	recorded := version(map[string]*objects.Program{"m": program("2", "m.kept", "m.idle", "m.later")})
 	rec := &record.Record{Name: "T", Programs: map[string]record.Program{"p": {Main: "m", NoTrap: []string{"m.idle", "m.later"}}},
 		Procs: []record.Proc{{Program: "p", Hit: []string{"m.kept", "m.later"}, Live: []string{"m.later"}, Lines: []string{"m.kept", "m.later"}}, {Exe: "/bin/git", Hit: nil}}}
-	got := fit([]*record.Record{rec}, old, recorded)[0]
+	got := fit([]*record.Record{rec}, old, recorded, true)[0]
 	q := got.Procs[0]
 	if !slices.Equal(q.Hit, []string{"m.kept"}) || len(q.Live) != 0 || !slices.Equal(q.Lines, []string{"m.kept"}) {
 		t.Errorf("fitted %+v", q)
 	}
 	if want := []string{"m.idle", "m.gone"}; !slices.Equal(got.Programs["p"].NoTrap, want) {
 		t.Errorf("unwatched %v, want %v", got.Programs["p"].NoTrap, want)
+	}
+	if got := fit([]*record.Record{rec}, old, recorded, false)[0].Programs["p"].NoTrap; !slices.Equal(got, []string{"m.idle"}) {
+		t.Errorf("unwatched %v, want only the one that the recorder could not watch either", got)
 	}
 	if len(rec.Procs[0].Hit) != 2 || len(rec.Programs["p"].NoTrap) != 2 {
 		t.Errorf("the recording itself was changed: %+v", rec)

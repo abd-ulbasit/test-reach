@@ -154,6 +154,31 @@ func TestSilentPipeFromOutside(t *testing.T) {
 	}
 }
 
+// TestOtherDescriptors: what else the caller of reach has open does not reach the command.
+func TestOtherDescriptors(t *testing.T) {
+	r := newRun(t)
+	from, to, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer from.Close()
+	if _, err := to.WriteString(content + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	to.Close()
+	out := r.dir + "/out"
+	c := exec.Command(env(t, "REACH_BIN"), "record", "-o", out, "-name", "n", "--", "/bin/sh", "-c", "ls /proc/self/fd; read x <&9; echo result $x")
+	c.ExtraFiles = slices.Repeat([]*os.File{from}, 7) // 3 to 9; the start helper uses 3 itself
+	b, _ := c.CombinedOutput()
+	if strings.Contains(string(b), content) {
+		t.Errorf("the command read from a pipe that nobody recorded:\n%s", b)
+	}
+	if r.recs, err = record.ReadDir(out); err != nil {
+		t.Fatal(err)
+	}
+	r.noWarnings()
+}
+
 // TestEscape: a child that asks not to be traced can not read anything.
 func TestEscape(t *testing.T) {
 	r := newRun(t)
@@ -230,26 +255,21 @@ func TestSilentCode(t *testing.T) {
 	silent(t, "C code asked for CHILD_VAR: %+v", r.used("one").env)
 }
 
-func TestSilentLinesWithProfile(t *testing.T) {
+// TestBuiltWithProfile: seen in one of twelve runs is that the compiler copied runtime.funcline1 into its
+// callers, and that the recorder then missed who asked for a line number.
+func TestBuiltWithProfile(t *testing.T) {
 	r := newRun(t)
 	plain, prof, fast := r.dir+"/plain", r.dir+"/prof", r.dir+"/fast"
 	buildWith(t, "0", plain, "pgo")
+	r.recordBuilt(plain)
+	r.noWarnings()
+	want(t, "lines", r.one(r.recs[0], "plain-armed").Lines, "main.whereAmI")
 	if b, err := exec.Command(plain, prof).CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, b)
 	}
 	buildWith(t, "0", fast, "pgo", "-pgo="+prof)
-	lines := func(prog string) (out []string) {
-		r := newRun(t)
-		r.recordBuilt(prog)
-		for _, p := range r.recs[0].Procs {
-			out = append(out, p.Lines...)
-		}
-		t.Logf("%s: lines %q warnings %q", filepath.Base(prog), out, r.recs[0].Warnings)
-		if len(r.recs[0].Warnings) > 0 {
-			out = append(out, "main.whereAmI")
-		}
-		return out
+	b, err := exec.Command(env(t, "REACH_BIN"), "arm", fast, "-o", fast+"-armed").CombinedOutput()
+	if err == nil || !strings.Contains(string(b), "-pgo=off") {
+		t.Errorf("armed a program that was built with a profile: %v\n%s", err, b)
 	}
-	want(t, "without a profile", lines(plain), "main.whereAmI")
-	want(t, "with a profile", lines(fast), "main.whereAmI")
 }

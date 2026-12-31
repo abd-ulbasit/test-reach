@@ -4,6 +4,7 @@ package trace
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"runtime"
@@ -13,6 +14,12 @@ import (
 // launchArg makes this program its own helper: between fork and exec of the recorded
 // command there must be a place to install the system call filter, and Go has none.
 const launchArg = "__reach_launch"
+
+// The number is the same on both processors; the flag needs Linux 5.11.
+const (
+	sysCloseRange     = 436
+	closeRangeCloexec = 4
+)
 
 // bellArg makes this program the bell: it stops itself once for every byte it reads.
 const bellArg = "__reach_bell"
@@ -37,6 +44,10 @@ func init() {
 			return fmt.Errorf("wait for the recorder: %w", err)
 		}
 		goPipe.Close()
+		// What the caller of reach has open besides the three standard files is not for the command.
+		if _, _, e := syscall.RawSyscall(sysCloseRange, 3, math.MaxUint32, closeRangeCloexec); e != 0 {
+			return fmt.Errorf("keep other open files from the command: %w", e)
+		}
 		if err := installFilter(); err != nil {
 			return err
 		}
