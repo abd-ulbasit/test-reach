@@ -224,9 +224,27 @@ func (t *tracer) rename(sp *space, tid int, k kind, from, to string, flags uint6
 		t.write1(sp, tid, from, false)
 		t.made.move(src.f.Real, dst.Real)
 		t.written.move(src.f.Real, dst.Real)
+	} else {
+		t.made[dst.Real], t.written[dst.Real] = src.f.Made, t.written[src.f.Real]
+	}
+	if src.f.Made {
 		return nil
 	}
-	t.made[dst.Real], t.written[dst.Real] = src.f.Made, t.written[src.f.Real]
+	return t.leaves(sp, tid, from)
+}
+
+// leaves counts a file as read when it gets another name. Whoever reads it by that name leaves an
+// entry that does not say where the content came from. It runs before the call, so the file is
+// still there.
+func (t *tracer) leaves(sp *space, tid int, from string) error {
+	res, f, err := t.look(tid, record.Open, from, false)
+	if err != nil {
+		return err
+	}
+	if !f.Missing && res.Info.IsDir() {
+		return fmt.Errorf("a folder that was there before the run got another name, and the files in it are not followed: %s", from)
+	}
+	t.file(sp, tid, record.Open, from, false)
 	return nil
 }
 

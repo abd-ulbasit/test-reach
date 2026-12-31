@@ -25,7 +25,7 @@ func (rep *Report) Text(w io.Writer) {
 		fmt.Fprintf(w, "\nINCOMPLETE: %d changes ended in an error\n%s\n", len(rep.Errors), strings.Join(rep.Errors, "\n"))
 	}
 	if len(rep.NoAnswers) > 0 {
-		fmt.Fprintf(w, "\nThe tool gave no answer for some changes (all tests selected, so these cannot be missed):\n  %s\n",
+		fmt.Fprintf(w, "\nThe tool gave no answer for some changes (all tests selected, so nothing can be missed, and they do not count in the rate):\n  %s\n",
 			strings.Join(rep.NoAnswers[:min(len(rep.NoAnswers), 5)], "\n  "))
 	}
 	rep.random(w)
@@ -33,7 +33,7 @@ func (rep *Report) Text(w io.Writer) {
 	rep.traps(w)
 	rep.teethText(w)
 	fmt.Fprintln(w, "\nNot covered by any of this: the clock, random numbers, thread timing, and what an earlier test\n"+
-		"left behind in a shared server, in another service or in a cluster.")
+		"left behind in another service or in a cluster.")
 	missList(w, "Wrong skips", rep.WrongSkips)
 	missList(w, "Wrong skips through a known gap of the design", rep.Gaps)
 	missList(w, "Failure hidden by a skip (selected, failed in the full run, passed in the reduced run)", rep.Hidden)
@@ -62,6 +62,12 @@ func (rep *Report) random(w io.Writer) {
 	}
 	for _, r := range rep.Random {
 		fmt.Fprintf(w, "%s: %s\n", r.Kind, Limit(r.WrongSkips, r.Broke, r.Upper))
+	}
+	for _, r := range rep.Random {
+		if s := r.Shared; s.Tests > 0 && strings.HasSuffix(r.Kind, ": TOTAL") {
+			fmt.Fprintf(w, "%s, when all tests share the servers, so that all run or none: %.1f%% selected. %s\n",
+				r.Kind, 100*float64(s.Selected)/float64(s.Tests), Limit(s.WrongSkips, s.Broke, s.Upper))
+		}
 	}
 }
 

@@ -79,12 +79,14 @@ func (s *slot) base() error {
 	if s.baseSign, err = os.ReadFile(s.signFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	truth, err := s.execute(s.path("base-run"), s.path("bin", "plain"), s.baseTests, change.Change{})
-	if err != nil {
-		return err
-	}
-	if bad := failures(truth); len(bad) > 0 {
-		return fmt.Errorf("tests fail without any change: %v: %s", bad, outputs(truth)[bad[0]])
+	for _, fresh := range []bool{true, false} {
+		truth, err := s.execute(s.path("base-run"), s.path("bin", "plain"), s.baseTests, change.Change{}, fresh)
+		if err != nil {
+			return err
+		}
+		if bad := failures(truth); len(bad) > 0 {
+			return fmt.Errorf("tests fail without any change, fresh servers %v: %v: %s", fresh, bad, outputs(truth)[bad[0]])
+		}
 	}
 	for _, strict := range s.cfg.settingsKinds() {
 		if err := s.snap(s.oldSnap(strict), change.Change{Strict: strict}); err != nil {
@@ -167,7 +169,8 @@ func (s *slot) startOutside(c change.Change) (stop func(), err error) {
 }
 
 // execute runs every test for real, with the programs of one build and without the recorder.
-func (s *slot) execute(work, bin string, tests []drive.Test, c change.Change) ([]drive.Result, error) {
+// fresh: each test gets servers of its own, as while recording.
+func (s *slot) execute(work, bin string, tests []drive.Test, c change.Change, fresh bool) ([]drive.Result, error) {
 	if err := os.RemoveAll(work); err != nil {
 		return nil, err
 	}
@@ -179,7 +182,9 @@ func (s *slot) execute(work, bin string, tests []drive.Test, c change.Change) ([
 	if err != nil {
 		return nil, err
 	}
-	return drive.Run(s.spec(work, tests, c))
+	spec := s.spec(work, tests, c)
+	spec.Fresh = fresh && len(spec.Servers) > 0
+	return drive.Run(spec)
 }
 
 // record runs every test under the recorder, which gets exactly the fixed environment, with
@@ -204,9 +209,10 @@ func (s *slot) record(dir string, n int) error {
 	if err := writeJSON(specFile, spec); err != nil {
 		return err
 	}
-	ignore := []string{s.path("bin"), s.cfg.Self, "/proc", "/sys", s.cfg.GoEnv["GOCACHE"]}
+	// Nothing is left out. What the recorder does not see, the rule has to run or the settings have
+	// to speak for, and then the change that a trap is about is not what gets judged.
 	command := []string{s.cfg.Self, "drive", specFile}
-	if err := s.cfg.Tool.Record(dir, s.tree, ignore, command, s.env(change.Change{})); err != nil {
+	if err := s.cfg.Tool.Record(dir, s.tree, command, s.env(change.Change{})); err != nil {
 		return err
 	}
 	return recordedPassed(spec.Out)

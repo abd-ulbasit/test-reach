@@ -24,7 +24,9 @@ type Result struct {
 	Selected          []string            `json:",omitempty"`
 	Missed            []string            `json:",omitempty"` // failed and not selected: wrong skips
 	MissedUnconfirmed []string            `json:",omitempty"`
+	NoList            string              `json:",omitempty"` // why the new test program could not list its tests; those of the base were run
 	NoAnswer          string              `json:",omitempty"` // "reach plan" gave an error, so all tests are selected
+	Shared            *Shared             `json:",omitempty"` // the same with servers that all tests share
 	Hidden            []string            `json:",omitempty"` // selected, fail in the full run, pass in the reduced one
 	Reduced           bool                `json:",omitempty"` // the reduced run was made
 	Everything        []string            `json:",omitempty"`

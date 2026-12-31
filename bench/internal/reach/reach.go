@@ -41,7 +41,8 @@ type Difference struct {
 
 // Rows are the lines of the rule that "-without" can switch off.
 var Rows = []string{"function", "data", "start-up", "line", "build-info", "file", "folder", "link",
-	"environment", "build", "unread-file", "unknown", "new-test", "last-result", "outside-server", "warning"}
+	"environment", "build", "unread-file", "unknown", "new-test", "last-result", "outside-server", "warning",
+	"shared-server"}
 
 // Tool is one reach program.
 type Tool struct {
@@ -82,11 +83,8 @@ func (t Tool) Arm(program, out string) error {
 
 // Record runs command under the recorder and writes one record per mark into dir. source is the
 // tree that the tests see. env is the whole environment of the recorder, and so of what it starts.
-func (t Tool) Record(dir, source string, ignore []string, command, env []string) error {
+func (t Tool) Record(dir, source string, command, env []string) error {
 	args := []string{"record", "-o", dir, "-C", source}
-	for _, prefix := range ignore {
-		args = append(args, "-ignore", prefix)
-	}
 	cmd := exec.Command(t.Path, append(append(args, "--"), command...)...)
 	cmd.Env = append(slices.Clone(env), t.Env...)
 	var output bytes.Buffer

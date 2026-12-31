@@ -47,7 +47,7 @@ func main() {
 	recB := flag.String("b", "", "folder with the recordings of the second run")
 	config := flag.String("config", "study/argocd/settings.json", "settings of the rule")
 	times := flag.String("times", "", "file with test and seconds without the recorder")
-	recorded := flag.String("recorded", "6a942ce03a2852b6a7e6e5bee19d1523464dcc43", "the version that was recorded")
+	recorded := flag.String("recorded", "", "the version that was recorded; default the newest of the commits")
 	part := flag.String("part", "1/1", "which part of the commits")
 	out := flag.String("o", "", "folder for the results")
 	flag.Parse()
@@ -61,6 +61,13 @@ func run(commits, snaps, recA, recB, config, times, recorded, part, out string) 
 	list, err := readCommits(commits, part)
 	if err != nil {
 		return err
+	}
+	if recorded == "" {
+		all, err := readCommits(commits, "1/1")
+		if err != nil {
+			return err
+		}
+		recorded = all[0].sha
 	}
 	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}}
 	if err := s.load(recA, recB, config, times); err != nil {
@@ -160,13 +167,14 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	a, b := fit(s.a, old, s.recorded, true), fit(s.b, old, s.recorded, true)
-	best := slices.Concat(fit(s.a, old, s.recorded, false), fit(s.b, old, s.recorded, false))
+	asIs := unwatched(slices.Concat(s.a, s.b), old, s.recorded)
+	a, b := fit(unwatched(s.a, old, s.recorded), old), fit(unwatched(s.b, old, s.recorded), old)
+	best := fit(slices.Concat(s.a, s.b), old)
 	var plans [5]*rule.Plan
 	for i, q := range []struct {
 		recordings int
 		recs       []*record.Record
-	}{{2, slices.Concat(a, b)}, {2, slices.Concat(s.a, s.b)}, {1, a}, {1, b}, {2, best}} {
+	}{{2, slices.Concat(a, b)}, {2, asIs}, {1, a}, {1, b}, {2, best}} {
 		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
 			return err
 		}

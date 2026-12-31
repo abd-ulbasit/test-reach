@@ -61,6 +61,10 @@ func (s *slot) judgeIn(raw string, c change.Change, r *Result) (err error) {
 	return s.compare(raw, bin, c, r)
 }
 
+// asker asks one tool for its plan, with one line of the rule switched off or "" for none. It
+// gives the chosen tests, the plan as it came, and why everything runs.
+type asker func(tool reach.Tool, row string) (map[string]bool, []byte, []string, error)
+
 // compare asks for the plan, then finds out what really breaks.
 func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	tool := s.cfg.toolFor(c)
@@ -68,9 +72,12 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	if s.cfg.Fake {
 		tool.Env = append(slices.Clone(tool.Env), "REACH_FAKE_CHANGE="+filepath.Join(raw, "change.json"))
 	}
-	tests, err := s.tests(bin)
-	if err != nil {
-		return err
+	tests, broken := s.tests(bin)
+	if broken != nil {
+		r.NoList = broken.Error()
+	}
+	if len(tests) == 0 {
+		return errors.New("there are no tests, so nothing can break and nothing is judged")
 	}
 	list := filepath.Join(raw, "tests.txt")
 	if err := writeNames(list, tests); err != nil {
@@ -88,7 +95,7 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 			return err
 		}
 	}
-	ask := func(row string) (map[string]bool, []byte, []string, error) {
+	ask := func(tool reach.Tool, row string) (map[string]bool, []byte, []string, error) {
 		p, out, err := tool.Plan(old, snapshot, list, s.recordings(), row)
 		if errors.As(err, &reach.NoAnswer{}) {
 			// Without an answer every test runs. It is counted and shown in the report.
@@ -103,7 +110,7 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 		}
 		return selected, out, p.Everything, nil
 	}
-	selected, planJSON, everything, err := ask("")
+	selected, planJSON, everything, err := ask(tool, "")
 	if errors.As(err, &reach.NoAnswer{}) {
 		r.NoAnswer, planJSON = err.Error(), []byte(err.Error())
 	} else if err != nil {
@@ -127,13 +134,17 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	if err := s.reduced(raw, bin, c, selected, r); err != nil {
 		return err
 	}
-	return s.teeth(raw, r, func(row string) (map[string]bool, []byte, error) {
-		selected, out, _, err := ask(row)
+	err = s.teeth(raw, r, func(row string) (map[string]bool, []byte, error) {
+		selected, out, _, err := ask(tool, row)
 		if errors.As(err, &reach.NoAnswer{}) {
 			err = nil
 		}
 		return selected, out, err
 	})
+	if err != nil {
+		return err
+	}
+	return s.shared(raw, bin, tests, c, r, ask)
 }
 
 func all(tests []drive.Test) map[string]bool {
@@ -152,9 +163,9 @@ func writeNames(path string, tests []drive.Test) error {
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
-// reduced runs only the selected tests, on shared servers and in the same order, as a user of
-// the plan would. A selected test that fails in the full run can pass there, because a skipped
-// test no longer leaves behind what made it fail: then the skip hid the failure.
+// reduced runs only the selected tests, in the same order, as a user of the plan would. A selected
+// test that fails in the full run can pass there, because a skipped test no longer leaves behind
+// what made it fail, in a file or in a service: then the skip hid the failure.
 func (s *slot) reduced(raw, bin string, c change.Change, selected map[string]bool, r *Result) error {
 	var suspects []string
 	for _, f := range r.Failed {
@@ -162,17 +173,14 @@ func (s *slot) reduced(raw, bin string, c change.Change, selected map[string]boo
 			suspects = append(suspects, f)
 		}
 	}
-	if len(s.cfg.Project.Servers(s.tree, bin, s.addr(0))) == 0 || len(suspects) == 0 || len(r.Selected) >= r.Tests {
+	if !s.hasServers(bin) || len(suspects) == 0 || len(r.Selected) >= r.Tests {
 		return nil
 	}
-	all, err := s.tests(bin)
-	if err != nil {
-		return err
-	}
+	all, _ := s.tests(bin) // the error is in the result already
 	tests := slices.DeleteFunc(all, func(t drive.Test) bool { return !selected[t.Name] })
 	r.Reduced = true
 	for _, name := range []string{"reduced1", "reduced2"} {
-		results, err := s.run(raw, name, bin, tests, c)
+		results, err := s.run(raw, name, bin, tests, c, true)
 		if err != nil {
 			return err
 		}
@@ -216,45 +224,43 @@ func missing(failed []string, selected map[string]bool) []string {
 }
 
 // tests lists the tests of the built version. A test program that dies before it can list, as
-// after a panic at start-up, gets the tests of the base, which then fail.
-func (s *slot) tests(bin string) ([]drive.Test, error) {
-	tests, err := s.cfg.Project.List(s.tree, bin)
-	if err == nil {
+// after a panic at start-up, gets the tests of the base, which then fail. broken says why.
+func (s *slot) tests(bin string) (tests []drive.Test, broken error) {
+	tests, broken = s.cfg.Project.List(s.tree, bin)
+	if broken == nil {
 		return tests, nil
 	}
+	tests = nil
 	for _, t := range s.baseTests {
 		t.Bin = filepath.Join(bin, filepath.Base(t.Bin))
 		tests = append(tests, t)
 	}
-	return tests, nil
+	return tests, broken
 }
 
-// truth runs every test, and once more if any failed. A failure counts when it happens twice.
-func (s *slot) truth(raw, bin string, tests []drive.Test, c change.Change, r *Result) error {
-	first, err := s.run(raw, "run1", bin, tests, c)
-	if err != nil {
-		return err
-	}
+// truth runs every test, each with servers of its own as while recording.
+func (s *slot) truth(raw, bin string, tests []drive.Test, c change.Change, r *Result) (err error) {
 	r.Tests = len(tests)
-	r.Failed = failures(first)
-	if len(r.Failed) == 0 {
-		return nil
-	}
-	second, err := s.run(raw, "run2", bin, tests, c)
-	if err != nil {
-		return err
-	}
-	again := failures(second)
-	r.Failed, r.Unconfirmed = both(failures(first), again)
-	r.Outputs = map[string]string{}
-	for name, out := range outputs(second) {
-		r.Outputs[name] = out
-	}
-	return nil
+	r.Failed, r.Unconfirmed, r.Outputs, err = s.twice(raw, "run", bin, tests, c, true)
+	return err
 }
 
-func (s *slot) run(raw, name, bin string, tests []drive.Test, c change.Change) ([]drive.Result, error) {
-	results, err := s.execute(s.path(name), bin, tests, c)
+// twice runs every test, and once more if any failed. A failure counts when it happens twice.
+func (s *slot) twice(raw, name, bin string, tests []drive.Test, c change.Change, fresh bool) (failed, once []string, output map[string]string, err error) {
+	first, err := s.run(raw, name+"1", bin, tests, c, fresh)
+	if err != nil || len(failures(first)) == 0 {
+		return nil, nil, nil, err
+	}
+	second, err := s.run(raw, name+"2", bin, tests, c, fresh)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	failed, once = both(failures(first), failures(second))
+	return failed, once, outputs(second), nil
+}
+
+func (s *slot) run(raw, name, bin string, tests []drive.Test, c change.Change, fresh bool) ([]drive.Result, error) {
+	results, err := s.execute(s.path(name), bin, tests, c, fresh)
 	if err != nil {
 		return nil, err
 	}

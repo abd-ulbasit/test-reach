@@ -126,16 +126,25 @@ func sameEntry(a, b *snap.Snapshot, p string, v view) bool {
 		return false
 	}
 	switch v {
-	case content:
-		return x.Hash == y.Hash && x.Target == y.Target
+	case content: // who opens a file can ask the open file for its mode, which leaves no entry
+		return x.Exec == y.Exec && x.Hash == y.Hash && x.Target == y.Target
 	case attributes:
 		return x.Exec == y.Exec && x.Size == y.Size && x.Target == y.Target
 	case names:
-		return slices.Equal(x.Names, y.Names)
+		return slices.Equal(x.Names, y.Names) && sameTypes(a, b, p, x.Names)
 	case target:
 		return x.Target == y.Target
 	}
 	return x.Exec == y.Exec && x.Size == y.Size && x.Hash == y.Hash && x.Target == y.Target && slices.Equal(x.Names, y.Names)
+}
+
+// sameTypes compares what a listing tells about each name besides the name: whether it is a file, a
+// folder or a link.
+func sameTypes(a, b *snap.Snapshot, folder string, names []string) bool {
+	return !slices.ContainsFunc(names, func(n string) bool {
+		p := path.Join(folder, n)
+		return a.Tree[p].Type != b.Tree[p].Type
+	})
 }
 
 // inside gives the paths of a use that lie in the source tree, relative to it: the path as it was
