@@ -36,13 +36,17 @@ For stop rule 3 (tests that pass plain and fail recorded, of all that pass plain
 - `TestEtcdHealthyWithTinySnapshotCatchupEntries`, both recordings: **too slow.** The test gives
   1000 puts, each by a new etcdctl process, 30 seconds. Plain, the whole test takes 7 to 9
   seconds. Recorded, it ends with "context deadline exceeded" and no other error.
-- `TestCtlV3WatchInteractivePeerTLS`, recording 2 only: **perhaps a fault of the recorder, not
-  settled.** Every check of the test body passed. Then the server took 7.0 seconds to stop (0.007
-  plain), and the leak check found the test still reading the terminal of a process it had sent
-  SIGTERM. So something held that terminal, and probably a connection to the server, for more than
-  8 seconds. Slowness does not explain that as far as the log shows. It could be a signal that was
-  lost or a child that was left stopped; the log does not say. The same test passed recorded in
-  recording 1.
+- `TestCtlV3WatchInteractivePeerTLS`, recording 2 only: **a fault of the recorder, repaired on 1
+  January.** The test makes etcdctl start one `echo` after the other and kills it while it does so.
+  If etcdctl died in the moment between starting a program and reporting it to the recorder, the
+  new program stayed stopped for ever. It held etcdctl's terminal and its connection. So the server
+  waited its full 7 seconds for a client that was gone (0.007 plain), and the leak check found the
+  test still reading that terminal. A small program that is killed the same way showed the fault in
+  2 of 200 tries, and none after the repair. That this happened in the run above fits all that its
+  log says, but the recording of a failed test is not kept, so it is not proven.
+- The fault was silent. In a test that passes all the same, the program that never ran would be
+  missing from the record without a warning. How often that happened in the recordings used here is
+  not known. The next ones are made with the repaired recorder.
 
 ## A limit of the tool: Go workspaces
 

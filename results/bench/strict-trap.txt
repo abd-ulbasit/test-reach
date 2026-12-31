@@ -1,0 +1,51 @@
+Run 53050512429, commit 1a3295b, seed and tool in the report. The trap outside-only-file, whose row is unread-file:
+
+arch: arm64
+benchmark: 7075b8118c6d
+ledger: bench/ledger.jsonl
+mode: quick
+only: outside-only-file
+part: 1/1
+projects: shop
+seed: 2967964485131066613 (from 155 Go files of the tool, the benchmark and the settings, round 1)
+seed number: 2967964485131066613
+started: 2026-12-31T22:45:25Z
+tool: 445952028fa8
+
+Random changes (wrong = changes with a wrong skip)
+kind                                       changes nocompile  broke wrong  selected
+
+Every run ever made (ledger): 1 versions of tool and benchmark, 40 random changes, 32 broke a test.
+All runs together: 0 of 32 missed, so the true rate can still be up to 8.9% for this mix of changes
+
+Traps (written by hand, so no rate is computed): 1 run, 1 broke a test, 0 with a wrong skip, 0 not as written
+
+Teeth: each line of the rule switched off
+  function        not tested by this benchmark
+  data            not tested by this benchmark
+  start-up        not tested by this benchmark
+  line            not tested by this benchmark
+  build-info      not tested by this benchmark
+  file            not tested by this benchmark
+  folder          not tested by this benchmark
+  link            not tested by this benchmark
+  environment     not tested by this benchmark
+  build           not tested by this benchmark
+  unread-file     noticed by 1 changes, for example trap-outside-only-file
+  unknown         not tested by this benchmark
+  new-test        not tested by this benchmark
+  last-result     not tested by this benchmark
+  outside-server  not tested by this benchmark
+  warning         not tested by this benchmark
+  shared-server   not tested by this benchmark
+
+Not covered by any of this: the clock, random numbers, thread timing, and what an earlier test
+left behind in another service or in a cluster.
+
+Wrong skips: 0 changes
+
+Wrong skips through a known gap of the design: 0 changes
+
+Failure hidden by a skip (selected, failed in the full run, passed in the reduced run): 0 changes
+
+Failed once of two runs and not selected (not counted above): 0 changes
