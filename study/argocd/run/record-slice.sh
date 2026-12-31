@@ -10,6 +10,10 @@ list=$1 part=${2%/*} parts=${2#*/} order=$3 out=$4
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 cut -f2 "$list" > "$out/list.txt"
+if gone=$("$SRC/dist/e2e.test" -test.list . | sort | comm -13 - <(sort "$out/list.txt")) && [ -n "$gone" ]; then
+  echo "this version of Argo CD does not have these tests: $gone" >&2
+  exit 1
+fi
 if [ "$order" != same ]; then
   shuf --random-source=<(yes "$order") "$out/list.txt" > "$out/shuffled.txt"
   mv "$out/shuffled.txt" "$out/list.txt"

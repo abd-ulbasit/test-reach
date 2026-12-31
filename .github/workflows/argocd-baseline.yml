@@ -4,6 +4,9 @@ name: argocd-baseline
 on:
   workflow_dispatch:
     inputs:
+      commits:
+        description: runs the newest of these commits, commits.tsv or commits-2.tsv
+        default: commits.tsv
       runner:
         description: ubuntu-24.04-arm or ubuntu-24.04
         default: ubuntu-24.04-arm
@@ -38,6 +41,9 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: echo "ARGOCD_COMMIT=$(awk 'NR == 2 {print $1}' "study/argocd/$COMMITS")" | tee -a "$GITHUB_ENV"
+        env:
+          COMMITS: ${{ inputs.commits }}
       - run: study/argocd/run/fetch.sh
       - run: study/argocd/run/build.sh
       - run: study/argocd/run/setup.sh

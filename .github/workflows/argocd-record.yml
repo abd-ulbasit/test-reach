@@ -4,6 +4,9 @@ name: argocd-record
 on:
   workflow_dispatch:
     inputs:
+      commits:
+        description: records the newest of these commits, commits.tsv or commits-2.tsv
+        default: commits.tsv
       list:
         description: slice-list.tsv (55 tests) or all-tests.tsv (597 tests)
         default: slice-list.tsv
@@ -48,6 +51,9 @@ jobs:
           cache: false
       - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
       - run: go build -o "$REACH" ./cmd/reach
+      - run: echo "ARGOCD_COMMIT=$(awk 'NR == 2 {print $1}' "study/argocd/$COMMITS")" | tee -a "$GITHUB_ENV"
+        env:
+          COMMITS: ${{ inputs.commits }}
       - run: study/argocd/run/fetch.sh
       - run: study/argocd/run/build.sh
       - run: study/argocd/run/arm.sh
