@@ -86,7 +86,7 @@ What the recorder does not see. An independent review (31 December) found 29 way
 - `/proc`, `/sys` and `/dev` are not recorded, apart from `/dev/shm`, the environment in `/proc`, and files reached through them.
 - A program built with a profile (`-pgo`, or a `default.pgo`): `reach arm` refuses it. The recorder reads the arguments of a few functions, such as `syscall.Getenv`, and with a profile the compiler can copy those into their callers. Build with `-pgo=off` for the tests.
 - C code in a Go program: it is asked for nothing, so such a program counts as having read every variable. The studies build without C.
-- A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded.
+- A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded. The C library opens UDP sockets towards addresses only to sort them, and the recorder can not tell that from real use, because what is written to an open socket is not followed. A project declares such an address with its reason.
 
 ## Stop rules (fixed before any result)
 
