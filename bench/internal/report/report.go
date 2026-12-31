@@ -22,6 +22,7 @@ type Row struct {
 	WrongSkips int // changes with a wrong skip
 	Failed     int // broken tests
 	Missed     int // broken tests that would have been skipped
+	NoAnswer   int // changes for which the tool gave no answer, so every test was selected
 	Selected   int
 	Tests      int
 	Upper      float64 // upper limit of the miss rate, over changes that broke something
@@ -62,6 +63,8 @@ type Report struct {
 	WrongSkips  []Miss
 	Unconfirmed []Miss   // failed once of twice, and not selected
 	Errors      []string // the run is not complete while there are any
+	NoAnswers   []string // what the tool said when it had no answer, each once
+	Answered    int      // changes it did answer
 }
 
 // Build makes the report from result lines.
@@ -74,6 +77,7 @@ func Build(header map[string]string, results []run.Result) Report {
 			rep.Errors = append(rep.Errors, r.Change.ID+": "+r.Error)
 		}
 		rep.misses(r)
+		rep.answer(r)
 		if r.Change.Trap {
 			rep.trap(r)
 			continue
@@ -106,6 +110,9 @@ func (row *Row) count(r run.Result) {
 		return
 	}
 	row.Changes++
+	if r.NoAnswer != "" {
+		row.NoAnswer++
+	}
 	row.Tests += r.Tests
 	row.Selected += len(r.Selected)
 	row.Failed += len(r.Failed)
@@ -166,9 +173,21 @@ func (rep *Report) gapless(list []Miss) bool {
 	})
 }
 
+func (rep *Report) answer(r run.Result) {
+	switch {
+	case r.Status != "ok":
+	case r.NoAnswer == "":
+		rep.Answered++
+	case !slices.Contains(rep.NoAnswers, r.NoAnswer):
+		rep.NoAnswers = append(rep.NoAnswers, r.NoAnswer)
+	}
+}
+
 // Bad says why the run must not be taken as passed, "" if nothing was found against it.
 func (rep *Report) Bad() string {
 	switch {
+	case rep.Answered == 0 && len(rep.NoAnswers) > 0:
+		return "the tool gave no answer for any change, so nothing was judged"
 	case len(rep.Errors) > 0:
 		return "some changes ended in an error"
 	case len(rep.WrongSkips) > 0:

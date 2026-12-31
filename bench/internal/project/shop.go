@@ -22,14 +22,14 @@ func Shop(source string) *Project {
 		X:        "1.4.0",
 		LinkDirs: []string{"fixtures"},
 		Patterns: []string{"./cmd/...", "./e2e"},
-		Parallel: 1,
 		Binaries: []string{"shopd", "shopworker", "shopctl", "payd", "e2e"},
 		Recorded: []string{"shopd", "shopworker", "shopctl", "e2e"},
 		Pkgs:     []string{"./cmd/shopd", "./cmd/shopworker", "./cmd/shopctl"},
 		Tests:    []string{"./e2e"},
 		Outside:  "payd",
 		build: func(p *Project, tree, bin string, c change.Change) error {
-			flags := []string{"-ldflags", p.Ldflags(c), "-tags", c.Tags}
+			// As "reach snap" builds it: the recorded program must be that very file.
+			flags := []string{"-trimpath", "-buildvcs=false", "-ldflags", p.Ldflags(c), "-tags", c.Tags}
 			for _, name := range append(commands, "payd") {
 				args := append([]string{"build", "-o", filepath.Join(bin, name)}, flags...)
 				if err := goCommand(tree, append(args, "./cmd/"+name)...); err != nil {
@@ -41,12 +41,13 @@ func Shop(source string) *Project {
 		},
 		list:    shopTests,
 		servers: shopServers,
+		Extra:   shopEnv,
 	}
 }
 
-func shopServers(tree, bin string) []drive.Server {
+func shopServers(tree, bin, addr string) []drive.Server {
 	return []drive.Server{
-		{Path: filepath.Join(bin, "shopd"), Dir: tree, ReadyFile: "SHOP_ADDRFILE", AddrEnv: "SHOP_ADDR"},
+		{Path: filepath.Join(bin, "shopd"), Dir: tree, Addr: addr},
 		{Path: filepath.Join(bin, "shopworker"), Dir: tree},
 	}
 }
@@ -62,11 +63,11 @@ func shopTests(tree, bin string) ([]drive.Test, error) {
 	return tests, err
 }
 
-// ShopEnv is what shopctl and the tests need besides the stable variables. One test builds a
-// program, so it gets the Go toolchain and its caches.
-func ShopEnv(bin string, goEnv map[string]string) []string {
-	return []string{"SHOP_CTL=" + filepath.Join(bin, "shopctl"),
-		"PATH=" + filepath.Join(goEnv["GOROOT"], "bin") + ":/usr/local/bin:/usr/bin:/bin",
+// shopEnv is what the shop's programs and tests need besides the stable variables. One test
+// builds a program, so it gets the Go toolchain's caches.
+func shopEnv(bin, work, addr, outsideAddr, signFile string, goEnv map[string]string) []string {
+	return []string{"SHOP_CTL=" + filepath.Join(bin, "shopctl"), "SHOP_WORK=" + work, "SHOP_ADDR=" + addr,
+		"PAY_ADDR=" + outsideAddr, "PAY_SIGN=" + signFile,
 		"GOCACHE=" + goEnv["GOCACHE"], "GOMODCACHE=" + goEnv["GOMODCACHE"], "GOPATH=" + goEnv["GOPATH"],
 		"GOTOOLCHAIN=local", "GOFLAGS=-buildvcs=false", "CGO_ENABLED=0"}
 }

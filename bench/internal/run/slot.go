@@ -2,7 +2,9 @@ package run
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"math/rand/v2"
 	"os"
 	"os/exec"
@@ -12,7 +14,6 @@ import (
 
 	"testreach/bench/internal/change"
 	"testreach/bench/internal/drive"
-	"testreach/bench/internal/project"
 	"testreach/bench/internal/reach"
 )
 
@@ -20,13 +21,15 @@ import (
 // happen at the same paths, as they would in one CI checkout.
 type slot struct {
 	cfg       Config
+	index     int
 	dir, tree string
 	baseTests []drive.Test // used when a change breaks the test program so that it cannot list
+	baseSign  []byte       // the file the outside service prepared while recording
 }
 
 func newSlot(cfg Config, i int) *slot {
 	dir := filepath.Join(cfg.Work, cfg.Project.Name, fmt.Sprintf("slot%d", i))
-	return &slot{cfg: cfg, dir: dir, tree: filepath.Join(dir, "tree")}
+	return &slot{cfg: cfg, index: i, dir: dir, tree: filepath.Join(dir, "tree")}
 }
 
 func (s *slot) path(parts ...string) string {
@@ -35,53 +38,84 @@ func (s *slot) path(parts ...string) string {
 
 func (s *slot) recordings() []string { return []string{s.path("rec1"), s.path("rec2")} }
 
-// base copies, builds, arms, records twice and snapshots the unchanged project.
-func (s *slot) base() error {
+// prepare copies the sources and builds the unchanged version.
+func (s *slot) prepare() error {
 	p := s.cfg.Project
 	if err := os.RemoveAll(s.dir); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(s.dir, 0o755); err != nil {
+	if err := os.MkdirAll(s.path("env"), 0o755); err != nil {
 		return err
 	}
 	if err := change.CopyTree(p.Source, s.tree); err != nil {
 		return fmt.Errorf("copy the sources: %w", err)
 	}
-	none := change.Change{}
-	plain, armed := s.path("bin", "plain"), s.path("bin", "armed")
-	if err := p.Build(s.tree, plain, none); err != nil {
+	if err := newRepository(s.tree); err != nil {
 		return err
 	}
-	tests, err := p.List(s.tree, plain)
-	if err != nil {
+	if err := p.Build(s.tree, s.path("bin", "plain"), change.Change{}); err != nil {
 		return err
 	}
-	s.baseTests = tests
-	if err := s.arm(plain, armed); err != nil {
+	var err error
+	s.baseTests, err = p.List(s.tree, s.path("bin", "plain"))
+	return err
+}
+
+// base arms and records the unchanged version twice, checks that all its tests pass without
+// the recorder, and snapshots it.
+func (s *slot) base() error {
+	if err := s.prepare(); err != nil {
+		return err
+	}
+	if err := s.arm(s.path("bin", "plain")); err != nil {
 		return err
 	}
 	for i, dir := range s.recordings() {
-		if err := s.record(dir, armed, i); err != nil {
+		if err := s.record(dir, i); err != nil {
 			return fmt.Errorf("recording %d: %w", i+1, err)
 		}
 	}
-	truth, err := s.execute(s.path("base-run"), plain, tests, none)
+	var err error
+	if s.baseSign, err = os.ReadFile(s.signFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	truth, err := s.execute(s.path("base-run"), s.path("bin", "plain"), s.baseTests, change.Change{})
 	if err != nil {
 		return err
 	}
 	if bad := failures(truth); len(bad) > 0 {
 		return fmt.Errorf("tests fail without any change: %v: %s", bad, outputs(truth)[bad[0]])
 	}
-	return s.snap(s.path("old.snap"), none)
+	for _, strict := range s.cfg.settingsKinds() {
+		if err := s.snap(s.oldSnap(strict), change.Change{Strict: strict}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
-func (s *slot) arm(plain, armed string) error {
-	p := s.cfg.Project
-	if err := os.CopyFS(armed, os.DirFS(plain)); err != nil {
+func (s *slot) oldSnap(strict bool) string {
+	if strict {
+		return s.path("old.strict.snap")
+	}
+	return s.path("old.snap")
+}
+
+// install puts the programs of one build where they run from.
+func (s *slot) install(bin string) error {
+	if err := os.RemoveAll(s.runDir()); err != nil {
 		return err
 	}
-	for _, name := range p.Recorded {
-		out := filepath.Join(armed, name)
+	return os.CopyFS(s.runDir(), os.DirFS(bin))
+}
+
+// arm puts the programs where they run from and arms the recorded ones there.
+func (s *slot) arm(plain string) error {
+	if err := s.install(plain); err != nil {
+		return err
+	}
+	for _, name := range s.cfg.Project.Recorded {
+		out := filepath.Join(s.runDir(), name)
 		if err := os.Remove(out); err != nil {
 			return err
 		}
@@ -94,89 +128,92 @@ func (s *slot) arm(plain, armed string) error {
 
 func (s *slot) snap(out string, c change.Change) error {
 	p := s.cfg.Project
-	return s.cfg.Tool.Snap(reach.SnapSpec{Out: out, Dir: s.tree, Pkgs: p.Pkgs, Tests: p.Tests,
-		Ldflags: p.Ldflags(c), Tags: c.Tags, Env: p.Vars(c)})
+	envFile := out + ".env"
+	if err := s.writeEnv(envFile, c); err != nil {
+		return err
+	}
+	tool := s.cfg.toolFor(c)
+	return tool.Snap(reach.SnapSpec{Out: out, Dir: s.tree, Pkgs: p.Pkgs, Tests: p.Tests,
+		Ldflags: p.Ldflags(c), Tags: c.Tags, EnvFile: envFile})
 }
 
-// spec is one run of every test with the programs in bin.
-func (s *slot) spec(work, bin string, tests []drive.Test, c change.Change, outside string) drive.Spec {
+// spec is one run of every test with the programs installed.
+func (s *slot) spec(work string, tests []drive.Test, c change.Change) drive.Spec {
 	p := s.cfg.Project
-	env := []string{"PATH=/usr/local/bin:/usr/bin:/bin"}
-	env = append(env, p.Vars(c)...)
-	if p.Name == "shop" {
-		env = append(env, project.ShopEnv(bin, s.cfg.GoEnv)...)
+	moved := make([]drive.Test, len(tests))
+	for i, t := range tests {
+		t.Bin = filepath.Join(s.runDir(), filepath.Base(t.Bin))
+		moved[i] = t
 	}
-	if outside != "" {
-		env = append(env, "PAY_ADDR="+outside, "PAY_SIGN="+s.path("outside.sign"))
-	}
-	return drive.Spec{Servers: p.Servers(s.tree, bin), Tests: tests, Env: env, Work: work,
-		Parallel: min(p.Parallel, s.cfg.Jobs), Out: work + ".json"}
+	return drive.Spec{Servers: p.Servers(s.tree, s.runDir(), s.addr(0)), Tests: moved, Env: s.env(c),
+		Empty: s.folders(), Work: work, Out: work + ".json"}
 }
 
-// startOutside starts the program that the recorder never sees.
-func (s *slot) startOutside(bin string) (addr string, stop func(), err error) {
+// startOutside starts the program that the recorder never sees, with the same environment.
+func (s *slot) startOutside(c change.Change) (stop func(), err error) {
 	name := s.cfg.Project.Outside
 	if name == "" {
-		return "", func() {}, nil
+		return func() {}, nil
 	}
-	file := s.path("outside.addr")
-	os.Remove(file)
-	cmd := exec.Command(filepath.Join(bin, name), file, s.path("outside.sign"))
-	cmd.Dir = s.tree // it reads its settings from the source tree
+	cmd := exec.Command(filepath.Join(s.runDir(), name))
+	cmd.Dir, cmd.Env = s.tree, s.env(c) // it reads its settings from the source tree
 	if err := cmd.Start(); err != nil {
-		return "", func() {}, fmt.Errorf("start %s: %w", name, err)
+		return func() {}, fmt.Errorf("start %s: %w", name, err)
 	}
-	stop = func() { cmd.Process.Kill(); cmd.Wait() }
-	for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if b, err := os.ReadFile(file); err == nil && len(b) > 0 {
-			return string(b), stop, nil
-		}
-	}
-	return "127.0.0.1:1", stop, nil
+	done := make(chan struct{})
+	go func() { cmd.Wait(); close(done) }()
+	drive.Await(s.addr(1), done, 3*time.Second)
+	return func() { cmd.Process.Kill(); <-done }, nil
 }
 
-// execute runs every test for real, without the recorder.
+// execute runs every test for real, with the programs of one build and without the recorder.
 func (s *slot) execute(work, bin string, tests []drive.Test, c change.Change) ([]drive.Result, error) {
 	if err := os.RemoveAll(work); err != nil {
 		return nil, err
 	}
-	outside, stop, err := s.startOutside(bin)
+	if err := s.install(bin); err != nil {
+		return nil, err
+	}
+	stop, err := s.startOutside(c)
 	defer stop()
 	if err != nil {
 		return nil, err
 	}
-	return drive.Run(s.spec(work, bin, tests, c, outside))
+	return drive.Run(s.spec(work, tests, c))
 }
 
-// record runs every test under the recorder, with armed programs and fresh servers for each.
-// The second recording takes the tests in another order.
-func (s *slot) record(dir, armed string, n int) error {
-	outside, stop, err := s.startOutside(armed)
+// record runs every test under the recorder, which gets exactly the fixed environment, with
+// armed programs and fresh servers for each. The second recording takes another order.
+func (s *slot) record(dir string, n int) error {
+	stop, err := s.startOutside(change.Change{})
 	defer stop()
 	if err != nil {
 		return err
 	}
-	tests := make([]drive.Test, len(s.baseTests))
-	for i, t := range s.baseTests {
-		t.Bin = filepath.Join(armed, filepath.Base(t.Bin))
-		tests[i] = t
+	work := s.path(fmt.Sprintf("record%d", n+1))
+	if err := os.RemoveAll(work); err != nil {
+		return err
 	}
+	spec := s.spec(work, s.baseTests, change.Change{})
 	if n > 0 {
 		r := rand.New(rand.NewPCG(uint64(s.cfg.Seed), uint64(n)))
-		r.Shuffle(len(tests), func(i, j int) { tests[i], tests[j] = tests[j], tests[i] })
+		r.Shuffle(len(spec.Tests), func(i, j int) { spec.Tests[i], spec.Tests[j] = spec.Tests[j], spec.Tests[i] })
 	}
-	work := s.path(fmt.Sprintf("record%d", n+1))
-	spec := s.spec(work, armed, tests, change.Change{}, outside)
 	spec.Reach, spec.Fresh = s.cfg.Tool.Path, len(spec.Servers) > 0
 	specFile := work + ".spec.json"
 	if err := writeJSON(specFile, spec); err != nil {
 		return err
 	}
-	ignore := []string{s.path("bin"), "/proc", "/sys"}
-	if err := s.cfg.Tool.Record(dir, ignore, []string{s.cfg.Self, "drive", specFile}); err != nil {
+	ignore := []string{s.path("bin"), s.cfg.Self, "/proc", "/sys", s.cfg.GoEnv["GOCACHE"]}
+	command := []string{s.cfg.Self, "drive", specFile}
+	if err := s.cfg.Tool.Record(dir, ignore, command, s.env(change.Change{})); err != nil {
 		return err
 	}
-	data, err := os.ReadFile(spec.Out)
+	return recordedPassed(spec.Out)
+}
+
+func recordedPassed(path string) error {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}

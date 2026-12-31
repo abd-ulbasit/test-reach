@@ -1,0 +1,8 @@
+{
+ "BuildInputs": [],
+ "Harmless": [],
+ "Servers": [],
+ "Outside": "both versions run on one machine, one after the other, and nothing outside the tree changes in between",
+ "Ignore": [],
+ "MinRecordings": 2
+}

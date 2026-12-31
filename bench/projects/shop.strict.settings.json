@@ -1,0 +1,7 @@
+{
+ "BuildInputs": [],
+ "Harmless": [{"Path": "docs/**", "Why": "text for people; no program or script reads it"}],
+ "Servers": [],
+ "Ignore": [],
+ "MinRecordings": 2
+}

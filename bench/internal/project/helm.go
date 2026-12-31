@@ -31,7 +31,6 @@ func Helm(source string) *Project {
 		Env:      map[string]string{"HELM_DEBUG": "false", "HELM_NAMESPACE": "default"},
 		OtherEnv: map[string]string{"HELM_DEBUG": "true", "HELM_NAMESPACE": "zz"},
 		TestEnv:  []string{"HELM_DEBUG", "HELM_NAMESPACE"},
-		Parallel: 3,
 		build:    buildHelm,
 		list:     helmTests,
 	}
@@ -46,7 +45,7 @@ func Helm(source string) *Project {
 
 func buildHelm(p *Project, tree, bin string, c change.Change) error {
 	for _, pkg := range helmPackages {
-		err := goCommand(tree, "test", "-c", "-mod=vendor", "-vet=off", "-p", "3",
+		err := goCommand(tree, "test", "-c", "-trimpath", "-buildvcs=false", "-mod=vendor", "-vet=off",
 			"-tags", c.Tags, "-ldflags", p.Ldflags(c), "-o", filepath.Join(bin, testBinary(pkg)), "./"+pkg)
 		if err != nil {
 			return err

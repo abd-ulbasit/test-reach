@@ -3,7 +3,6 @@ package main
 
 import (
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -65,18 +64,7 @@ func motto(text string) web.Handler {
 	return func(*http.Request) (any, error) { return text, nil }
 }
 
-// serve listens on a free port and writes the address where the test runner looks.
+// serve listens where the client and the worker look.
 func serve(mux *http.ServeMux) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
-	}
-	file := os.Getenv("SHOP_ADDRFILE")
-	if err := os.WriteFile(file+".tmp", []byte(l.Addr().String()), 0o644); err != nil {
-		log.Fatal(err)
-	}
-	if err := os.Rename(file+".tmp", file); err != nil {
-		log.Fatal(err)
-	}
-	log.Fatal(http.Serve(l, mux))
+	log.Fatal(http.ListenAndServe(os.Getenv("SHOP_ADDR"), mux))
 }

@@ -1,6 +1,7 @@
 package report
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -79,17 +80,25 @@ func TestTrapsTeethGapsAndErrors(t *testing.T) {
 
 func TestLedgerAddsUpEveryRunOnce(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "ledger.jsonl")
-	add := func(tool, id string, missed []string) {
-		if err := Append(path, Entry{Seed: "1", Tool: tool, Bench: "b"}, result(id, []string{"A"}, missed)); err != nil {
+	add := func(tool string, r run.Result) {
+		if err := Add(path, Key{Seed: "1", Tool: tool, Bench: "b"}, "d", r); err != nil {
 			t.Fatal(err)
 		}
 	}
-	add("old", "1", []string{"A"})
-	add("new", "1", nil)
-	add("new", "1", nil) // the same run again must not count twice
-	add("new", "2", nil)
+	add("old", result("p-1-0000", []string{"A"}, []string{"A"}))
+	add("new", result("p-1-0000", []string{"A"}, nil))
+	add("new", result("p-1-0000", nil, nil)) // the same change again counts once, and stays broken
+	add("new", result("p-1-0001", []string{"A"}, nil))
+	add("new", result("p-1-0002", nil, nil))
+	trap := result("trap-x", []string{"A"}, []string{"A"})
+	trap.Change.Trap = true
+	add("new", trap)
 	sum, err := ReadLedger(path)
-	if err != nil || sum.Versions != 2 || sum.Changes != 3 || sum.Broke != 3 || sum.Missed != 1 {
+	if err != nil || sum.Versions != 2 || sum.Changes != 4 || sum.Broke != 3 || sum.Missed != 1 {
 		t.Fatal(sum, err)
+	}
+	os.WriteFile(path, []byte("not a line\n"), 0o644)
+	if _, err := ReadLedger(path); err == nil {
+		t.Fatal("a line that cannot be read could hold a miss")
 	}
 }

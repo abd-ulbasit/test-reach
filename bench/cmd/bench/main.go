@@ -1,6 +1,7 @@
 // Command bench plants changes, runs every test for real and counts wrong skips.
 //
 //	bench run     judge traps and random changes, then write the report
+//	bench merge   join the results of the parts of one round
 //	bench report  write the report again from a results folder
 //	bench flaky   run the unchanged shop many times
 //	bench drive   one test run (used under the recorder)
@@ -16,10 +17,10 @@ import (
 
 func main() {
 	commands := map[string]func([]string) error{
-		"run": runCommand, "report": reportCommand, "flaky": flakyCommand, "drive": driveCommand,
+		"run": runCommand, "report": reportCommand, "flaky": flakyCommand, "drive": driveCommand, "merge": mergeCommand,
 	}
 	if len(os.Args) < 2 || commands[os.Args[1]] == nil {
-		fmt.Fprintln(os.Stderr, "usage: bench run|report|flaky|drive ...")
+		fmt.Fprintln(os.Stderr, "usage: bench run|merge|report|flaky|drive ...")
 		os.Exit(2)
 	}
 	if err := commands[os.Args[1]](os.Args[2:]); err != nil {

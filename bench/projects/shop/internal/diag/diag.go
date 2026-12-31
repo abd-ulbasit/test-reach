@@ -2,7 +2,10 @@
 package diag
 
 import (
+	"debug/elf"
+	"fmt"
 	"net/http"
+	"os"
 	"runtime/debug"
 
 	"example.com/shop/internal/web"
@@ -18,6 +21,7 @@ func Register(mux *http.ServeMux, v string) {
 	web.Serve(mux, "/version", showVersion)
 	web.Serve(mux, "/version/module", module)
 	web.Serve(mux, "/version/flags", flags)
+	web.Serve(mux, "/version/symbols", symbols)
 }
 
 func showVersion(*http.Request) (any, error) { return "version=" + version, nil }
@@ -32,11 +36,26 @@ func module(*http.Request) (any, error) {
 	return "shoplib=?", nil
 }
 
+// symbols says whether this program can still name its own functions from its file.
+func symbols(*http.Request) (any, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	f, err := elf.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	all, err := f.Symbols()
+	return fmt.Sprintf("symbols=%t", err == nil && len(all) > 0), nil
+}
+
 func flags(*http.Request) (any, error) {
 	info, _ := debug.ReadBuildInfo()
 	out := "flags:"
 	for _, s := range info.Settings {
-		if s.Key == "-ldflags" || s.Key == "-tags" {
+		if s.Key == "-tags" {
 			out += " " + s.Key + "=" + s.Value
 		}
 	}

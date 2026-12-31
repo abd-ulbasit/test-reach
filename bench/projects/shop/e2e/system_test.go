@@ -1,6 +1,9 @@
 package e2e
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 func TestActions(t *testing.T) { want(t, "/actions", "Close Open") }
 
@@ -12,8 +15,14 @@ func TestVersion(t *testing.T) { want(t, "/version", "version=1.4.0") }
 
 func TestModuleVersion(t *testing.T) { want(t, "/version/module", "shoplib=v1.2.0") }
 
-func TestBuildFlags(t *testing.T) {
-	want(t, "/version/flags", "flags: -ldflags=-X main.version=1.4.0")
+func TestBuildFlags(t *testing.T) { want(t, "/version/flags", "flags:") }
+
+// The server reads its own file as ELF, so this only means something on Linux.
+func TestSymbols(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("ELF only")
+	}
+	want(t, "/version/symbols", "symbols=true")
 }
 
 func TestPipeline(t *testing.T) { want(t, "/pipeline", "alpha beta") }

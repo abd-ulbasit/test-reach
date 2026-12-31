@@ -39,6 +39,9 @@ func Sync(pristine, tree string) (repaired []string, err error) {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() && d.Name() == ".git" {
+			return fs.SkipDir // the runner keeps the versions in it
+		}
 		rel, _ := filepath.Rel(tree, path)
 		if _, err := os.Lstat(filepath.Join(pristine, rel)); !errors.Is(err, fs.ErrNotExist) {
 			return err

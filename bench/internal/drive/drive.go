@@ -1,14 +1,15 @@
 // Package drive runs one whole test run: start the servers, run every test alone in its own
 // process, one after another, and, while recording, mark where each test ends.
 //
-// The recorded run and the run that establishes the truth use this same code, so that they
-// differ only in the programs and the recorder. If they differed in more, a test could break
-// for a reason the recording never saw, or pass where the recorded one would not.
+// The recorded run and the run that establishes the truth use this same code and the same
+// environment, so that they differ only in the programs and the recorder. If they differed in
+// more, a test could break for a reason the recording never saw.
 package drive
 
 import (
 	"encoding/json"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,10 +19,9 @@ import (
 
 // Server is a process that keeps running over all tests.
 type Server struct {
-	Path      string
-	Dir       string
-	ReadyFile string // env variable naming a file the server writes its address into, "" for none
-	AddrEnv   string // that address is given to later processes in this variable
+	Path string
+	Dir  string
+	Addr string // the address it listens on, "" for a server that does not listen
 }
 
 // Test is one test and how to run it alone.
@@ -34,14 +34,14 @@ type Test struct {
 
 // Spec is one run.
 type Spec struct {
-	Servers  []Server
-	Tests    []Test
-	Env      []string // the whole environment of servers and tests, except the per-test folders
-	Work     string   // a fresh folder for homes, temp files and addresses
-	Parallel int      // tests at once; only without servers
-	Fresh    bool     // start the servers anew for every test, as recording needs
-	Reach    string   // reach program to call "mark" on, "" when not recording
-	Out      string   // result file
+	Servers []Server
+	Tests   []Test
+	Env     []string // the whole environment of every server and test
+	Empty   []string // folders that are emptied before each test: its home, temp and work
+	Work    string   // a fresh folder for server logs
+	Fresh   bool     // start the servers anew for every test, as recording needs
+	Reach   string   // reach program to call "mark" on, "" when not recording
+	Out     string   // result file
 }
 
 // Result is how one test ended.
@@ -58,59 +58,24 @@ func Run(s Spec) ([]Result, error) {
 	if err := os.MkdirAll(s.Work, 0o755); err != nil {
 		return nil, err
 	}
-	if s.Fresh {
-		return fresh(s)
-	}
-	env, stop, err := start(s, s.Work)
-	defer stop()
-	if err != nil {
-		return nil, err
-	}
-	if err := s.mark("setup", "-setup"); err != nil {
-		return nil, err
-	}
-	if s.Parallel > 1 && len(s.Servers) == 0 && s.Reach == "" {
-		return together(s, env), nil
-	}
-	var results []Result
-	for i, t := range s.Tests {
-		r := one(s, env, i, t)
-		status := "pass"
-		if !r.OK {
-			status = "fail"
+	stop := func() {}
+	defer func() { stop() }()
+	if !s.Fresh {
+		var err error
+		if err = empty(s.Empty); err == nil {
+			stop, err = start(s)
 		}
-		if err := s.mark(t.Name, "-status", status); err != nil {
-			return nil, err
-		}
-		results = append(results, r)
-	}
-	return results, nil
-}
-
-// fresh gives every test its own servers: what an earlier test made a server load must not be
-// missing from the record of a test that only reads it.
-func fresh(s Spec) ([]Result, error) {
-	if err := s.mark("setup", "-setup"); err != nil {
-		return nil, err
-	}
-	var results []Result
-	for i, t := range s.Tests {
-		dir := filepath.Join(s.Work, fmt.Sprintf("servers%d", i))
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return nil, err
-		}
-		env, stop, err := start(s, dir)
 		if err != nil {
-			stop()
 			return nil, err
 		}
-		r := one(s, env, i, t)
-		stop()
-		status := "pass"
-		if !r.OK {
-			status = "fail"
-		}
-		if err := s.mark(t.Name, "-status", status); err != nil {
+	}
+	if err := s.mark("setup", "-setup"); err != nil {
+		return nil, err
+	}
+	var results []Result
+	for _, t := range s.Tests {
+		r, err := s.test(t)
+		if err != nil {
 			return nil, err
 		}
 		results = append(results, r)
@@ -118,26 +83,26 @@ func fresh(s Spec) ([]Result, error) {
 	return results, nil
 }
 
-func together(s Spec, env []string) []Result {
-	results := make([]Result, len(s.Tests))
-	next := make(chan int)
-	done := make(chan bool)
-	for range s.Parallel {
-		go func() {
-			for i := range next {
-				results[i] = one(s, env, i, s.Tests[i])
-			}
-			done <- true
-		}()
+// test runs one test. With fresh servers, what an earlier test made a server load cannot be
+// missing from the record of a test that only reads it.
+func (s Spec) test(t Test) (Result, error) {
+	if err := empty(s.Empty); err != nil {
+		return Result{}, err
 	}
-	for i := range s.Tests {
-		next <- i
+	stop := func() {}
+	if s.Fresh {
+		var err error
+		if stop, err = start(s); err != nil {
+			return Result{}, err
+		}
 	}
-	close(next)
-	for range s.Parallel {
-		<-done
+	r := one(s.Env, t)
+	stop()
+	status := "pass"
+	if !r.OK {
+		status = "fail"
 	}
-	return results
+	return r, s.mark(t.Name, "-status", status)
 }
 
 func (s Spec) mark(name string, args ...string) error {
@@ -151,64 +116,84 @@ func (s Spec) mark(name string, args ...string) error {
 	return nil
 }
 
-// start brings the servers up in order. stop kills them.
-func start(s Spec, work string) (env []string, stop func(), err error) {
-	env = append([]string{}, s.Env...)
+func empty(dirs []string) error {
+	for _, d := range dirs {
+		removeAll(d)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// start brings the servers up in order. stop kills them. The stop is never nil.
+func start(s Spec) (stop func(), err error) {
 	var running []*exec.Cmd
+	var exited []chan struct{}
 	stop = func() {
-		for _, c := range running {
+		for i, c := range running {
 			c.Process.Kill()
-			c.Wait()
+			<-exited[i]
 		}
 	}
 	for i, server := range s.Servers {
-		log, err := os.Create(filepath.Join(work, fmt.Sprintf("server%d.log", i)))
+		if err := free(server.Addr); err != nil {
+			return stop, err
+		}
+		log, err := os.Create(filepath.Join(s.Work, fmt.Sprintf("server%d.log", i)))
 		if err != nil {
-			return env, stop, err
+			return stop, err
 		}
 		cmd := exec.Command(server.Path)
-		cmd.Dir, cmd.Stdout, cmd.Stderr = server.Dir, log, log
-		addr := filepath.Join(work, fmt.Sprintf("server%d.addr", i))
-		cmd.Env = append(env, "HOME="+work, "TMPDIR="+work)
-		if server.ReadyFile != "" {
-			cmd.Env = append(cmd.Env, server.ReadyFile+"="+addr)
-		}
+		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = server.Dir, s.Env, log, log
 		err = cmd.Start()
 		log.Close()
 		if err != nil {
-			return env, stop, fmt.Errorf("start %s: %w", server.Path, err)
+			return stop, fmt.Errorf("start %s: %w", server.Path, err)
 		}
-		running = append(running, cmd)
-		if server.ReadyFile != "" {
-			env = append(env, server.AddrEnv+"="+awaitFile(addr, 5*time.Second))
+		done := make(chan struct{})
+		go func() { cmd.Wait(); close(done) }()
+		running, exited = append(running, cmd), append(exited, done)
+		if server.Addr != "" {
+			Await(server.Addr, done, 5*time.Second)
 		} else {
-			time.Sleep(150 * time.Millisecond) // lets its loop begin before the first test
+			time.Sleep(150 * time.Millisecond) // lets its loop begin before the test
 		}
 	}
-	return env, stop, nil
+	return stop, nil
 }
 
-func awaitFile(path string, limit time.Duration) string {
-	for end := time.Now().Add(limit); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if b, err := os.ReadFile(path); err == nil && len(b) > 0 {
-			return string(b)
+// free refuses a port that something still listens on: a test would talk to the wrong server.
+func free(addr string) error {
+	if addr == "" {
+		return nil
+	}
+	l, err := net.Listen("tcp", addr)
+	if err != nil {
+		return fmt.Errorf("the port of a server is taken, perhaps by one left from a stopped run: %w", err)
+	}
+	return l.Close()
+}
+
+// Await returns when something listens at addr, the process has ended or the time is over.
+func Await(addr string, exited <-chan struct{}, limit time.Duration) {
+	for end := time.Now().Add(limit); time.Now().Before(end); {
+		if c, err := net.DialTimeout("tcp", addr, 100*time.Millisecond); err == nil {
+			c.Close()
+			return
+		}
+		select {
+		case <-exited:
+			return
+		case <-time.After(5 * time.Millisecond):
 		}
 	}
-	return "127.0.0.1:1" // nothing listens here
 }
 
-// one runs a single test with its own empty home, temp and work folder.
-func one(s Spec, env []string, i int, t Test) Result {
+func one(env []string, t Test) Result {
 	r := Result{Name: t.Name}
-	dir := filepath.Join(s.Work, fmt.Sprintf("t%d", i))
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		r.Output = err.Error()
-		return r
-	}
-	defer removeAll(dir)
 	cmd := exec.Command(t.Bin, t.Args...)
-	cmd.Dir = t.Dir
-	cmd.Env = append(append([]string{}, env...), "HOME="+dir, "TMPDIR="+dir, "SHOP_WORK="+dir)
+	cmd.Dir, cmd.Env = t.Dir, env
 	var out strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &out
 	cmd.WaitDelay = 2 * time.Second
@@ -231,6 +216,7 @@ func runLimited(cmd *exec.Cmd, limit time.Duration) error {
 	return cmd.Wait()
 }
 
+// removeAll also removes what a test made read-only.
 func removeAll(dir string) {
 	filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
 		if err == nil && d.IsDir() {

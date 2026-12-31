@@ -91,7 +91,7 @@ func mark(args []string) error {
 	if err != nil {
 		return err
 	}
-	rec := map[string]any{"Version": 1, "Name": args[0], "Seq": len(old),
+	rec := map[string]any{"Version": 2, "Name": args[0], "Seq": len(old),
 		"Status": value(args, "-status"), "Setup": slices.Contains(args, "-setup")}
 	data, err := json.Marshal(rec)
 	if err != nil {
@@ -173,7 +173,7 @@ func chooser(mode, without string) (func(string) bool, error) {
 			return nil, fmt.Errorf("truth needs the change: %w", err)
 		}
 		return func(test string) bool {
-			return without != c.Row && slices.Contains(c.Expect, test)
+			return (without == "" || without != c.Row) && slices.Contains(c.Expect, test)
 		}, nil
 	}
 	return nil, fmt.Errorf("REACH_FAKE is %q, want skip, run or truth", mode)

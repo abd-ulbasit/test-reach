@@ -2,7 +2,6 @@ package run
 
 import (
 	"fmt"
-	"path/filepath"
 
 	"testreach/bench/internal/change"
 	"testreach/bench/internal/project"
@@ -14,21 +13,13 @@ func Flaky(p *project.Project, work string, rounds int, log func(string, ...any)
 	if err != nil {
 		return nil, 0, err
 	}
-	s := newSlot(Config{Project: p, Work: work, Jobs: 1, GoEnv: goEnv}, 0)
-	if err := change.CopyTree(p.Source, s.tree); err != nil {
+	s := newSlot(Config{Project: p, Work: work, GoEnv: goEnv}, 0)
+	if err := s.prepare(); err != nil {
 		return nil, 0, err
 	}
-	bin := s.path("bin")
-	none := change.Change{}
-	if err := p.Build(s.tree, bin, none); err != nil {
-		return nil, 0, err
-	}
-	list, err := p.List(s.tree, bin)
-	if err != nil {
-		return nil, 0, err
-	}
+	bin, list, none := s.path("bin", "plain"), s.baseTests, change.Change{}
 	for i := range rounds {
-		results, err := s.execute(filepath.Join(s.dir, "round"), bin, list, none)
+		results, err := s.execute(s.path("round"), bin, list, none)
 		if err != nil {
 			return nil, 0, err
 		}

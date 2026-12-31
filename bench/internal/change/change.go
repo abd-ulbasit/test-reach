@@ -24,6 +24,7 @@ type Change struct {
 	Trap   bool
 	Expect []string // traps: exactly the tests that must break
 	Gap    string   // a known gap of the design: its wrong skips are listed apart
+	Strict bool     // its effect goes through a file outside the tree: other settings
 }
 
 // Op says what an edit does.

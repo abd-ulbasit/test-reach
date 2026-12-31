@@ -112,6 +112,9 @@ func within(tree, dir string) (string, bool) {
 
 func (s *source) walk() error {
 	err := filepath.WalkDir(s.cfg.Tree, func(path string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() && d.Name() == ".git" {
+			return fs.SkipDir
+		}
 		if err != nil || d.IsDir() {
 			return err
 		}

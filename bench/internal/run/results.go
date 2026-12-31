@@ -2,6 +2,7 @@ package run
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +24,7 @@ type Result struct {
 	Selected          []string            `json:",omitempty"`
 	Missed            []string            `json:",omitempty"` // failed and not selected: wrong skips
 	MissedUnconfirmed []string            `json:",omitempty"`
+	NoAnswer          string              `json:",omitempty"` // "reach plan" gave an error, so all tests are selected
 	Hidden            []string            `json:",omitempty"` // selected, fail in the full run, pass in the reduced one
 	Reduced           bool                `json:",omitempty"` // the reduced run was made
 	Everything        []string            `json:",omitempty"`
@@ -108,8 +110,17 @@ func (r *resultFile) add(res Result) error {
 	if err != nil {
 		return err
 	}
-	_, err = r.f.Write(append(data, '\n'))
+	_, err = r.f.Write(append(scrub(data), '\n'))
 	return err
+}
+
+// scrub takes the home folder out of texts that are kept: no result file names a user.
+func scrub(data []byte) []byte {
+	home, err := os.UserHomeDir()
+	if err != nil || len(home) < 2 {
+		return data
+	}
+	return bytes.ReplaceAll(data, []byte(home), []byte("~"))
 }
 
 func (r *resultFile) close() { r.f.Close() }

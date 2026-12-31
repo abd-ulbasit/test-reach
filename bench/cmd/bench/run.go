@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -19,10 +21,12 @@ import (
 
 type options struct {
 	mode, repo, work, out, tool, only, projects string
-	par, jobs, round, random, helm              int
+	par, round, random, helm                    int
 	seed                                        int64
 	teeth                                       bool
-	config, ledger                              string
+	config, ledger, part, changesFrom           string
+	partN, parts                                int
+	listOnly                                    bool
 	versions                                    gen.Versions
 	goEnv                                       map[string]string
 }
@@ -32,23 +36,28 @@ func parse(args []string) (options, error) {
 	f := flag.NewFlagSet("run", flag.ContinueOnError)
 	f.StringVar(&o.mode, "mode", "quick", "quick or full")
 	f.StringVar(&o.repo, "repo", ".", "the repository root")
-	f.StringVar(&o.work, "work", "bench/out/work", "trees, programs and recordings")
-	f.StringVar(&o.out, "out", "bench/out", "results")
+	f.StringVar(&o.work, "work", "/tmp/reach-bench", "trees, programs and recordings")
+	f.StringVar(&o.out, "out", "out/bench", "results")
 	f.StringVar(&o.tool, "reach", "", "the reach program")
-	f.StringVar(&o.only, "only", "", "judge only changes whose id holds this text")
+	f.StringVar(&o.only, "only", "", "judge only changes whose id holds one of these texts, separated by commas")
 	f.StringVar(&o.projects, "projects", "", "shop, helm or both; default by mode")
 	f.IntVar(&o.par, "par", 1, "changes judged at once")
-	f.IntVar(&o.jobs, "jobs", 3, "tests at once, where tests share no server")
 	f.IntVar(&o.round, "round", 1, "round number, part of the seed")
 	f.IntVar(&o.random, "random", -1, "random changes for shop; default by mode")
 	f.IntVar(&o.helm, "helm", -1, "random changes for Helm; default by mode")
 	f.Int64Var(&o.seed, "seed", 0, "repeat an earlier seed")
-	f.StringVar(&o.config, "config", "", "settings file of the rule; default bench/projects/NAME.settings if there is one")
+	f.StringVar(&o.config, "config", "", "settings file of the rule; default bench/projects/NAME.settings.json")
+	f.StringVar(&o.part, "part", "1/1", "judge one share of the changes, as 2/6")
+	f.BoolVar(&o.listOnly, "list-only", false, "write the list of changes and stop, for the parts to share")
+	f.StringVar(&o.changesFrom, "changes", "", "folder of a -list-only run: judge its list")
 	f.BoolVar(&o.teeth, "teeth", true, "also ask with each line of the rule switched off")
 	if err := f.Parse(args); err != nil {
 		return o, err
 	}
 	o.defaults()
+	if _, err := fmt.Sscanf(o.part, "%d/%d", &o.partN, &o.parts); err != nil || o.partN < 1 || o.partN > o.parts {
+		return o, fmt.Errorf("-part %q is not like 2/6", o.part)
+	}
 	if o.tool == "" {
 		return o, fmt.Errorf("-reach is needed")
 	}
@@ -83,6 +92,7 @@ func runCommand(args []string) error {
 	if o.goEnv, err = project.GoEnv(); err != nil {
 		return err
 	}
+	os.Setenv("CGO_ENABLED", "0") // the tool must build what the benchmark builds
 	for _, p := range []*string{&o.repo, &o.work, &o.out, &o.tool} {
 		if *p, err = filepath.Abs(*p); err != nil {
 			return err
@@ -100,6 +110,12 @@ func runCommand(args []string) error {
 	if mode := os.Getenv("REACH_FAKE"); mode != "" {
 		out += "-fake-" + mode
 	}
+	switch {
+	case o.listOnly:
+		out += "-list"
+	case o.parts > 1:
+		out += fmt.Sprintf("-part%dof%d", o.partN, o.parts)
+	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
@@ -109,20 +125,56 @@ func runCommand(args []string) error {
 	if err := writeHeader(out, header); err != nil {
 		return err
 	}
+	if err := o.takeChanges(out, header); err != nil {
+		return err
+	}
 	for _, name := range strings.Split(o.projects, ",") {
 		if err := o.project(name, out); err != nil {
 			return err
 		}
 	}
+	if o.listOnly {
+		fmt.Println("list of changes written to", out)
+		return nil
+	}
 	return writeReport(out)
+}
+
+// takeChanges copies the list of a -list-only run, after checking that it was made by the same
+// versions from the same seed.
+func (o options) takeChanges(out string, header map[string]string) error {
+	if o.changesFrom == "" {
+		return nil
+	}
+	other, err := readHeader(o.changesFrom)
+	if err != nil {
+		return err
+	}
+	for _, key := range []string{"seed number", "tool", "benchmark", "mode", "arch", "projects"} {
+		if other[key] != header[key] {
+			return fmt.Errorf("-changes %s: its %s is %q, this run's is %q", o.changesFrom, key, other[key], header[key])
+		}
+	}
+	for _, name := range strings.Split(o.projects, ",") {
+		data, err := os.ReadFile(filepath.Join(o.changesFrom, name+"-changes.json"))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(out, name+"-changes.json"), data, 0o644); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // settings are the rule's settings files that exist, for the projects of this run.
 func (o options) settings() []string {
 	var out []string
 	for _, name := range strings.Split(o.projects, ",") {
-		if path := o.settingsOf(name); path != "" {
-			out = append(out, path)
+		for _, path := range []string{o.settingsOf(name), o.existing(name + ".strict.settings.json")} {
+			if path != "" {
+				out = append(out, path)
+			}
 		}
 	}
 	return out
@@ -132,7 +184,12 @@ func (o options) settingsOf(name string) string {
 	if o.config != "" {
 		return o.config
 	}
-	path := filepath.Join(o.repo, "bench", "projects", name+".settings")
+	return o.existing(name + ".settings.json")
+}
+
+// existing is the path of a file under bench/projects, "" if it is not there.
+func (o options) existing(file string) string {
+	path := filepath.Join(o.repo, "bench", "projects", file)
 	if _, err := os.Stat(path); err != nil {
 		return ""
 	}
@@ -152,8 +209,13 @@ func (o *options) header() (map[string]string, error) {
 		how = "given with -seed"
 	}
 	o.versions = v
+	ledger, err := filepath.Rel(o.repo, o.ledger)
+	if err != nil {
+		return nil, err
+	}
 	header := map[string]string{"seed": fmt.Sprintf("%d (%s)", o.seed, how), "tool": v.Tool,
-		"benchmark": v.Bench, "mode": o.mode, "ledger": o.ledger,
+		"seed number": fmt.Sprint(o.seed), "arch": runtime.GOARCH, "projects": o.projects, "part": o.part,
+		"only": o.only, "benchmark": v.Bench, "mode": o.mode, "ledger": ledger,
 		"started": time.Now().UTC().Format(time.RFC3339)}
 	if mode := os.Getenv("REACH_FAKE"); mode != "" {
 		header["FAKE TOOL"] = "these numbers judge a stand-in (" + mode + "), not reach"
@@ -176,17 +238,16 @@ func (o options) project(name, out string) error {
 	default:
 		return fmt.Errorf("unknown project %q", name)
 	}
-	entry := report.Entry{Date: time.Now().UTC().Format(time.DateOnly), Seed: fmt.Sprint(o.seed),
-		Tool: o.versions.Tool, Bench: o.versions.Bench}
+	key := report.Key{Seed: fmt.Sprint(o.seed), Tool: o.versions.Tool, Bench: o.versions.Bench}
 	cfg := run.Config{Project: p, Tool: reach.Tool{Path: o.tool, Config: o.settingsOf(name)}, Work: o.work,
-		Out: out, Par: o.par, Seed: o.seed, GoEnv: o.goEnv,
+		Out: out, Par: o.par, Seed: o.seed, GoEnv: o.goEnv, Part: o.partN, Parts: o.parts, ListOnly: o.listOnly,
 		Judged: func(r run.Result) {
-			if err := report.Append(o.ledger, entry, r); err != nil {
+			if err := report.Add(o.ledger, key, time.Now().UTC().Format(time.DateOnly), r); err != nil {
 				fmt.Fprintln(os.Stderr, "LEDGER NOT WRITTEN:", err)
 				os.Exit(1)
 			}
 		},
-		Jobs: o.jobs, Fake: os.Getenv("REACH_FAKE") != "",
+		Strict: o.existing(name + ".strict.settings.json"), Fake: os.Getenv("REACH_FAKE") != "",
 		Log: func(format string, args ...any) { fmt.Printf(format+"\n", args...) }}
 	if o.teeth {
 		cfg.Rows = reach.Rows
@@ -198,6 +259,10 @@ func (o options) project(name, out string) error {
 	return run.Run(cfg, func(tree string, usage reach.Usage) ([]change.Change, error) {
 		return o.changes(p, tree, usage, randomCount)
 	})
+}
+
+func (o options) wanted(id string) bool {
+	return slices.ContainsFunc(strings.Split(o.only, ","), func(text string) bool { return strings.Contains(id, text) })
 }
 
 // changes are the traps, then the random ones.
@@ -218,7 +283,7 @@ func (o options) changes(p *project.Project, tree string, usage reach.Usage, n i
 		p.Name, len(list), len(random), len(usage.Funcs), len(usage.Files))
 	var chosen []change.Change
 	for _, c := range append(list, random...) {
-		if strings.Contains(c.ID, o.only) {
+		if o.wanted(c.ID) {
 			chosen = append(chosen, c)
 		}
 	}

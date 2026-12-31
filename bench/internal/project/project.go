@@ -27,7 +27,6 @@ type Project struct {
 	LinkDirs []string          // folders that tests reach through links they make themselves
 	Patterns []string          // "go list" patterns that cover everything the tests build
 
-	Parallel int      // tests at once
 	Binaries []string // what Build writes into the program folder
 	Recorded []string // the ones the recorder watches
 	Pkgs     []string // for "snap -pkg"
@@ -35,7 +34,9 @@ type Project struct {
 
 	build   func(p *Project, tree, bin string, c change.Change) error
 	list    func(tree, bin string) ([]drive.Test, error)
-	servers func(tree, bin string) []drive.Server
+	servers func(tree, bin, addr string) []drive.Server
+	// Extra are further variables of the fixed environment, nil for none.
+	Extra   func(bin, work, addr, outsideAddr, signFile string, goEnv map[string]string) []string
 	Outside string // a program started outside the recorder, "" for none
 }
 
@@ -87,17 +88,17 @@ func (p *Project) Build(tree, bin string, c change.Change) error {
 func (p *Project) List(tree, bin string) ([]drive.Test, error) { return p.list(tree, bin) }
 
 // Servers are the processes that run over all tests.
-func (p *Project) Servers(tree, bin string) []drive.Server {
+func (p *Project) Servers(tree, bin, addr string) []drive.Server {
 	if p.servers == nil {
 		return nil
 	}
-	return p.servers(tree, bin)
+	return p.servers(tree, bin, addr)
 }
 
 func goCommand(dir string, args ...string) error {
 	cmd := exec.Command("go", args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=-buildvcs=false")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("go %s: %w: %s", strings.Join(args, " "), err, lastBytes(out, 1500))
 	}

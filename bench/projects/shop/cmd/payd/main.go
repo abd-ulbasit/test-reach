@@ -5,7 +5,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"strconv"
@@ -18,21 +17,14 @@ func main() {
 		log.Fatal(err)
 	}
 	// The sign is prepared for the shop as a file, before the shop starts.
-	if err := os.WriteFile(os.Args[2], []byte(read("deploy/sign.txt")), 0o644); err != nil {
-		log.Fatal(err)
-	}
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := os.WriteFile(os.Args[1], []byte(l.Addr().String()), 0o644); err != nil {
+	if err := os.WriteFile(os.Getenv("PAY_SIGN"), []byte(read("deploy/sign.txt")), 0o644); err != nil {
 		log.Fatal(err)
 	}
 	http.HandleFunc("/charge", func(w http.ResponseWriter, r *http.Request) {
 		cents, _ := strconv.Atoi(r.URL.Query().Get("cents"))
 		fmt.Fprintf(w, "approved=%t", cents <= limit+extra)
 	})
-	log.Fatal(http.Serve(l, nil))
+	log.Fatal(http.ListenAndServe(os.Getenv("PAY_ADDR"), nil))
 }
 
 // extra is what the service allows above its limit.

@@ -6,11 +6,11 @@ import "testreach/bench/internal/change"
 func build() []change.Change {
 	with := func(c change.Change, set func(*change.Change)) change.Change { set(&c); return c }
 	return []change.Change{
-		with(trap("x-value", "build-info", "the -X value", "TestVersion TestBuildFlags"),
+		with(trap("x-value", "build-info", "the -X value", "TestVersion"),
 			func(c *change.Change) { c.X = "1.5.0" }),
 		trap("module-version", "build-info", "library version in the module list", "TestModuleVersion",
 			replace("go.mod", "require example.com/shoplib v1.2.0", "require example.com/shoplib v1.3.0")),
-		with(trap("build-flag", "build", "linker flag that the server reports", "TestBuildFlags"),
+		with(trap("build-flag", "build", "linker flag that strips the symbol table the server reads", "TestSymbols"),
 			func(c *change.Change) { c.Ldflags = "-s" }),
 		with(trap("build-tag", "build", "build tag switched on", "TestNoPromotion TestBuildFlags"),
 			func(c *change.Change) { c.Tags = "promo" }),
@@ -30,8 +30,9 @@ func build() []change.Change {
 			replace("cmd/payd/main.go", "const extra = 0", "const extra = -9900")),
 		trap("outside-config", "outside-server", "settings of a service that is not recorded", "TestPayment",
 			replace("deploy/pay.conf", "limit=10000", "limit=100")),
-		trap("outside-only-file", "unread-file", "a file that only an unrecorded program reads", "TestDoorSign",
+		with(trap("outside-only-file", "unread-file", "a file that only an unrecorded program reads", "TestDoorSign",
 			replace("deploy/sign.txt", "Push", "Pull")),
+			func(c *change.Change) { c.Strict = true }),
 		with(trap("leftover-state", "", "a test leaves something in the server that breaks a later test", "TestGuestBGreeted",
 			replace("internal/guest/guest.go", `names = append(names, r.URL.Query().Get("name"))`,
 				`names = append(names, r.URL.Query().Get("name"))`+"\n\tword = \"go away\"")),

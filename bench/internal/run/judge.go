@@ -1,14 +1,17 @@
 package run
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"testreach/bench/internal/change"
 	"testreach/bench/internal/drive"
+	"testreach/bench/internal/reach"
 )
 
 // judge handles one change from apply to undo. Whatever goes wrong becomes a result with the
@@ -38,14 +41,18 @@ func (s *slot) judgeIn(raw string, c change.Change, r *Result) (err error) {
 	}
 	defer func() {
 		undoErr := undo()
+		resetErr := backToBase(s.tree)
 		repaired, syncErr := change.Sync(s.cfg.Project.Source, s.tree)
 		r.Repaired = repaired
-		for _, e := range []error{undoErr, syncErr} {
+		for _, e := range []error{undoErr, resetErr, syncErr} {
 			if err == nil && e != nil {
 				err = fmt.Errorf("undo the change: %w", e)
 			}
 		}
 	}()
+	if err := commit(s.tree, c.ID); err != nil {
+		return err
+	}
 	bin := s.path("bin", "new")
 	if buildErr := s.cfg.Project.Build(s.tree, bin, c); buildErr != nil {
 		r.Status, r.Error = "nocompile", buildErr.Error()
@@ -56,32 +63,63 @@ func (s *slot) judgeIn(raw string, c change.Change, r *Result) (err error) {
 
 // compare asks for the plan, then finds out what really breaks.
 func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
-	tool := s.cfg.Tool
+	tool := s.cfg.toolFor(c)
+	old := s.oldSnap(c.Strict)
 	if s.cfg.Fake {
 		tool.Env = append(slices.Clone(tool.Env), "REACH_FAKE_CHANGE="+filepath.Join(raw, "change.json"))
+	}
+	tests, err := s.tests(bin)
+	if err != nil {
+		return err
+	}
+	list := filepath.Join(raw, "tests.txt")
+	if err := writeNames(list, tests); err != nil {
+		return err
 	}
 	snapshot := filepath.Join(raw, "new.snap")
 	defer os.Remove(snapshot) // snapshots are large; the plans are kept
 	if err := s.snap(snapshot, c); err != nil {
 		return err
 	}
-	plan, planJSON, err := tool.Plan(s.path("old.snap"), snapshot, s.recordings(), "")
-	if err != nil {
+	// The tool reads recorded files outside the tree as they are now. They must be as they were
+	// while recording, not as an earlier change left them.
+	if s.baseSign != nil {
+		if err := os.WriteFile(s.signFile(), s.baseSign, 0o644); err != nil {
+			return err
+		}
+	}
+	ask := func(row string) (map[string]bool, []byte, []string, error) {
+		p, out, err := tool.Plan(old, snapshot, list, s.recordings(), row)
+		if errors.As(err, &reach.NoAnswer{}) {
+			// Without an answer every test runs. It is counted and shown in the report.
+			return all(tests), nil, nil, err
+		}
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		selected := p.Selected()
+		if len(p.Everything) > 0 && len(selected) != len(p.Tests) {
+			return nil, nil, nil, fmt.Errorf("the plan says everything runs (%v) but skips tests", p.Everything)
+		}
+		return selected, out, p.Everything, nil
+	}
+	selected, planJSON, everything, err := ask("")
+	if errors.As(err, &reach.NoAnswer{}) {
+		r.NoAnswer, planJSON = err.Error(), []byte(err.Error())
+	} else if err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(raw, "plan.json"), planJSON, 0o644); err != nil {
 		return err
 	}
-	if err := s.truth(raw, bin, c, r); err != nil {
+	if err := s.truth(raw, bin, tests, c, r); err != nil {
 		return err
 	}
-	selected := plan.Selected()
-	if len(plan.Everything) > 0 && len(selected) != len(plan.Tests) {
-		return fmt.Errorf("the plan says everything runs (%v) but skips tests", plan.Everything)
-	}
-	r.Everything = plan.Everything
-	for name := range selected {
-		r.Selected = append(r.Selected, name)
+	r.Everything = everything
+	for _, t := range tests {
+		if selected[t.Name] {
+			r.Selected = append(r.Selected, t.Name)
+		}
 	}
 	slices.Sort(r.Selected)
 	r.Missed = missing(r.Failed, selected)
@@ -89,13 +127,29 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	if err := s.reduced(raw, bin, c, selected, r); err != nil {
 		return err
 	}
-	return s.teeth(raw, snapshot, r, func(row string) (map[string]bool, []byte, error) {
-		p, out, err := tool.Plan(s.path("old.snap"), snapshot, s.recordings(), row)
-		if err != nil {
-			return nil, nil, err
+	return s.teeth(raw, r, func(row string) (map[string]bool, []byte, error) {
+		selected, out, _, err := ask(row)
+		if errors.As(err, &reach.NoAnswer{}) {
+			err = nil
 		}
-		return p.Selected(), out, nil
+		return selected, out, err
 	})
+}
+
+func all(tests []drive.Test) map[string]bool {
+	out := map[string]bool{}
+	for _, t := range tests {
+		out[t.Name] = true
+	}
+	return out
+}
+
+func writeNames(path string, tests []drive.Test) error {
+	var b strings.Builder
+	for _, t := range tests {
+		b.WriteString(t.Name + "\n")
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
 // reduced runs only the selected tests, on shared servers and in the same order, as a user of
@@ -108,7 +162,7 @@ func (s *slot) reduced(raw, bin string, c change.Change, selected map[string]boo
 			suspects = append(suspects, f)
 		}
 	}
-	if len(s.cfg.Project.Servers(s.tree, bin)) == 0 || len(suspects) == 0 || len(r.Selected) >= r.Tests {
+	if len(s.cfg.Project.Servers(s.tree, bin, s.addr(0))) == 0 || len(suspects) == 0 || len(r.Selected) >= r.Tests {
 		return nil
 	}
 	all, err := s.tests(bin)
@@ -131,7 +185,7 @@ func (s *slot) reduced(raw, bin string, c change.Change, selected map[string]boo
 
 // teeth asks again with each line of the rule switched off. Only a change that broke a test
 // can show that a line matters.
-func (s *slot) teeth(raw, snapshot string, r *Result, plan func(row string) (map[string]bool, []byte, error)) error {
+func (s *slot) teeth(raw string, r *Result, plan func(row string) (map[string]bool, []byte, error)) error {
 	if len(r.Failed) == 0 {
 		return nil
 	}
@@ -176,11 +230,7 @@ func (s *slot) tests(bin string) ([]drive.Test, error) {
 }
 
 // truth runs every test, and once more if any failed. A failure counts when it happens twice.
-func (s *slot) truth(raw, bin string, c change.Change, r *Result) error {
-	tests, err := s.tests(bin)
-	if err != nil {
-		return err
-	}
+func (s *slot) truth(raw, bin string, tests []drive.Test, c change.Change, r *Result) error {
 	first, err := s.run(raw, "run1", bin, tests, c)
 	if err != nil {
 		return err

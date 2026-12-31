@@ -25,13 +25,17 @@ type Config struct {
 	Work    string // trees, programs and recordings
 	Out     string // results
 	Par     int    // changes at once
-	Jobs    int    // tests at once, for projects without servers
 	Rows    []string
-	Fake    bool              // the tool is the fake: tell it the change, for its "truth" answers
-	Seed    int64             // orders the second recording
-	GoEnv   map[string]string // where the go command is, for tests that build
-	Judged  func(Result)      // called once for every judged change, before it is stored
-	Log     func(format string, args ...any)
+	Strict  string // settings for changes marked Strict, "" for none
+	Fake    bool   // the tool is the fake: tell it the change, for its "truth" answers
+	Seed    int64  // orders the second recording
+	Part    int    // judge only the changes of this part, 1 to Parts
+	Parts   int
+	// ListOnly stops after the list of changes is written, for parts that are to share it.
+	ListOnly bool
+	GoEnv    map[string]string // where the go command is, for tests that build
+	Judged   func(Result)      // called once for every judged change, before it is stored
+	Log      func(format string, args ...any)
 }
 
 // Run judges every change that has no result yet. changes is called once, with what the
@@ -45,6 +49,9 @@ func Run(cfg Config, changes func(tree string, usage reach.Usage) ([]change.Chan
 		return err
 	}
 	defer results.close()
+	if cfg.ListOnly {
+		cfg.Par = 1
+	}
 	slots, err := bases(cfg)
 	if err != nil {
 		return err
@@ -53,6 +60,10 @@ func Run(cfg Config, changes func(tree string, usage reach.Usage) ([]change.Chan
 	if err != nil {
 		return err
 	}
+	if cfg.ListOnly {
+		return nil
+	}
+	list = Share(list, cfg.Part, cfg.Parts)
 	queue := make(chan change.Change)
 	var wait sync.WaitGroup
 	var mu sync.Mutex
@@ -87,6 +98,20 @@ func Run(cfg Config, changes func(tree string, usage reach.Usage) ([]change.Chan
 	close(queue)
 	wait.Wait()
 	return failed
+}
+
+// Share is every Parts-th change, so that each part gets its share of every kind and trap.
+func Share(list []change.Change, part, parts int) []change.Change {
+	if parts < 2 {
+		return list
+	}
+	var out []change.Change
+	for i, c := range list {
+		if i%parts == part-1 {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // stored keeps the list of changes beside the results, so that a resumed run judges the same

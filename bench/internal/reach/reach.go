@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 )
 
 // Plan mirrors the JSON of "reach plan -json".
@@ -79,14 +80,21 @@ func (t Tool) Arm(program, out string) error {
 	return err
 }
 
-// Record runs command under the recorder and writes one record per mark into dir.
-func (t Tool) Record(dir string, ignore []string, command []string) error {
+// Record runs command under the recorder and writes one record per mark into dir. env is the
+// whole environment of the recorder, and so of what it starts.
+func (t Tool) Record(dir string, ignore []string, command, env []string) error {
 	args := []string{"record", "-o", dir}
 	for _, prefix := range ignore {
 		args = append(args, "-ignore", prefix)
 	}
-	_, err := t.output(append(append(args, "--"), command...)...)
-	return err
+	cmd := exec.Command(t.Path, append(append(args, "--"), command...)...)
+	cmd.Env = append(slices.Clone(env), t.Env...)
+	var output bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &output, &output
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("reach %v: %w: %s", args, err, tail(output.String()))
+	}
+	return nil
 }
 
 // SnapSpec says which version to describe.
@@ -95,8 +103,13 @@ type SnapSpec struct {
 	Pkgs, Tests []string
 	Ldflags     string
 	Tags        string
-	Env         []string // NAME=VALUE
+	EnvFile     string // the whole environment of servers and tests, one NAME=value per line
 }
+
+// NoAnswer is "reach plan" ending with an error: it has no answer, so every test must run.
+type NoAnswer struct{ Err error }
+
+func (e NoAnswer) Error() string { return e.Err.Error() }
 
 // Snap describes one version.
 func (t Tool) Snap(s SnapSpec) error {
@@ -113,17 +126,21 @@ func (t Tool) Snap(s SnapSpec) error {
 	if s.Tags != "" {
 		args = append(args, "-tags", s.Tags)
 	}
-	for _, e := range s.Env {
-		args = append(args, "-env", e)
+	if s.EnvFile != "" {
+		args = append(args, "-envfile", s.EnvFile)
+	}
+	if t.Config != "" {
+		args = append(args, "-settings", t.Config)
 	}
 	_, err := t.output(args...)
 	return err
 }
 
-// Plan asks which tests the difference between two snapshots can reach. without names a line
-// of the rule to switch off, "" for the whole rule.
-func (t Tool) Plan(oldSnap, newSnap string, recordings []string, without string) (*Plan, []byte, error) {
-	args := []string{"plan", "-old", oldSnap, "-new", newSnap}
+// Plan asks which tests the difference between two snapshots can reach. tests is a file with
+// the names of the tests that exist now. without names a line of the rule to switch off, "" for
+// the whole rule.
+func (t Tool) Plan(oldSnap, newSnap, tests string, recordings []string, without string) (*Plan, []byte, error) {
+	args := []string{"plan", "-old", oldSnap, "-new", newSnap, "-tests", tests}
 	for _, r := range recordings {
 		args = append(args, "-rec", r)
 	}
@@ -135,7 +152,7 @@ func (t Tool) Plan(oldSnap, newSnap string, recordings []string, without string)
 	}
 	raw, err := t.output(append(args, "-json")...)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, NoAnswer{err}
 	}
 	var p Plan
 	d := json.NewDecoder(bytes.NewReader(raw))

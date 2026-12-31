@@ -27,15 +27,23 @@ func reportCommand(args []string) error {
 	return writeReport(args[0])
 }
 
-// writeReport builds report.txt and report.json from the files of a results folder alone.
-func writeReport(dir string) error {
+func readHeader(dir string) (map[string]string, error) {
 	header := map[string]string{}
 	data, err := os.ReadFile(filepath.Join(dir, "header.json"))
 	if err == nil {
 		err = json.Unmarshal(data, &header)
 	}
 	if err != nil {
-		return fmt.Errorf("read the header: %w", err)
+		return nil, fmt.Errorf("read the header of %s: %w", dir, err)
+	}
+	return header, nil
+}
+
+// writeReport builds report.txt and report.json from the files of a results folder alone.
+func writeReport(dir string) error {
+	header, err := readHeader(dir)
+	if err != nil {
+		return err
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
 	if err != nil {
