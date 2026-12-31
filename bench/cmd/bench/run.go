@@ -89,6 +89,9 @@ func runCommand(args []string) error {
 	// The same stamps in every build, also those the tool makes: the commit and the state of
 	// the repository must not differ between the two versions of a change.
 	os.Setenv("GOFLAGS", "-buildvcs=false")
+	// The project is built without workspaces, so the tool must describe it without them too. Otherwise
+	// a change that adds a file named go.work can be built and not be described.
+	os.Setenv("GOWORK", "off")
 	if o.goEnv, err = project.GoEnv(); err != nil {
 		return err
 	}
