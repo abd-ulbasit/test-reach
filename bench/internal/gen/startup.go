@@ -81,7 +81,8 @@ func startCode(s *source, what string) *change.Change {
 func testStart(s *source) *change.Change {
 	var with []*pkg
 	for _, p := range s.main {
-		if len(p.TestGoFiles)+len(p.XTestGoFiles) > 0 {
+		compiled := s.cfg.TestPackages == nil || slices.Contains(s.cfg.TestPackages, p.ImportPath)
+		if compiled && len(p.TestGoFiles)+len(p.XTestGoFiles) > 0 {
 			with = append(with, p)
 		}
 	}

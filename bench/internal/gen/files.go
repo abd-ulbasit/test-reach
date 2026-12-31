@@ -16,6 +16,9 @@ import (
 // isData says whether a file is something a test could read at run time.
 func (s *source) isData(rel string) bool {
 	base := path.Base(rel)
+	if s.cfg.Dir != "" {
+		rel = strings.TrimPrefix(rel, s.cfg.Dir+"/")
+	}
 	switch {
 	case strings.HasSuffix(rel, ".go"), strings.HasSuffix(rel, ".s"), base == "go.mod", base == "go.sum":
 		return false

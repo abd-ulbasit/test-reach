@@ -41,13 +41,14 @@ type source struct {
 	loaded map[string]*checked
 	hit    map[string]bool // functions that a recorded test entered
 	files  []string        // every file of the tree, relative, sorted
+	counts map[string]int  // entered functions per package, counted once
 	links  []string        // every symbolic link of the tree
 	swaps  *[2][]pair      // every possible swap, and those that recorded tests use
 }
 
 func load(cfg Config) (*source, error) {
 	s := &source{cfg: cfg, fset: token.NewFileSet(), byPath: map[string]*pkg{},
-		loaded: map[string]*checked{}, hit: map[string]bool{}}
+		loaded: map[string]*checked{}, hit: map[string]bool{}, counts: map[string]int{}}
 	for _, f := range cfg.Usage.Funcs {
 		s.hit[f] = true
 	}
@@ -68,7 +69,7 @@ func (s *source) list() error {
 	args := append([]string{"list", "-test", "-deps", "-export",
 		"-json=ImportPath,Export,Dir,Name,Standard,Deps,Module,GoFiles,TestGoFiles,XTestGoFiles,EmbedFiles"}, s.cfg.Patterns...)
 	cmd := exec.Command("go", args...)
-	cmd.Dir = s.cfg.Tree
+	cmd.Dir = filepath.Join(s.cfg.Tree, s.cfg.Dir)
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOWORK=off")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -111,7 +112,7 @@ func within(tree, dir string) (string, bool) {
 }
 
 func (s *source) walk() error {
-	err := filepath.WalkDir(s.cfg.Tree, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join(s.cfg.Tree, s.cfg.Dir), func(path string, d fs.DirEntry, err error) error {
 		if err == nil && d.IsDir() && d.Name() == ".git" {
 			return fs.SkipDir
 		}
@@ -200,6 +201,9 @@ func (s *source) anyPackage() *checked {
 	total := 0
 	for _, p := range group {
 		w := 1 + min(s.hits(p), 60)
+		if s.cfg.OnlyUsed && s.hits(p) == 0 {
+			w = 0
+		}
 		weights, total = append(weights, w), total+w
 	}
 	if total == 0 {

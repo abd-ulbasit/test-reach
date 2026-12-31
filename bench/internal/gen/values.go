@@ -107,6 +107,9 @@ type pair struct {
 // pairs lists every possible swap once, and those of which recorded tests use both.
 func (s *source) pairs() (all, used []pair) {
 	for _, p := range slices.Concat(s.main, s.libs) {
+		if s.cfg.OnlyUsed && s.hits(p) == 0 {
+			continue // a swap there would not be picked, and checking it costs time
+		}
 		l := s.load(p)
 		if l == nil {
 			continue
