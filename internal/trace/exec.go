@@ -70,8 +70,8 @@ func (t *tracer) load(sp, old *space, script *pendingFile) {
 		t.warn("process %d (%s): %v %v", sp.tgid, exe, err, err2)
 	}
 	args := strings.Split(strings.TrimSuffix(string(cmdline), "\x00"), "\x00")
-	if id == t.self && len(args) > 1 && args[1] == "mark" {
-		return // the test telling us where it ends is not part of the test
+	if id == t.self && len(args) > 1 && (args[1] == "mark" || args[1] == launchArg) {
+		return // the test telling us where it ends, or our own helper, is not part of the test
 	}
 	f, err := os.Open(dir + "/exe")
 	if err != nil {

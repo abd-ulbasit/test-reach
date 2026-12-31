@@ -5,7 +5,6 @@ package trace_test
 import (
 	"debug/elf"
 	"debug/gosym"
-	"fmt"
 	"os"
 	"os/exec"
 	"path"
@@ -27,26 +26,26 @@ func TestAgainstCoverage(t *testing.T) {
 	r.record([]string{"-name", "n"}, r.armed("big"))
 	r.noWarnings()
 	p := r.one(r.named("n"), "big")
-	// The two name functions differently (linknames, receivers), so compare where each
-	// function is written: the file and line of its "func".
-	hit, starts := map[string]bool{}, map[string]bool{}
+	// The two name functions differently (linknames, receivers), so compare by place.
+	entered := map[uint64]bool{}
 	entry, table := symbols(t, env(t, "REACH_TD")+"/big")
+	for _, n := range append(p.Hit, p.Live...) {
+		entered[entry[n]] = true
+	}
+	code := map[string][]start{}
 	for _, f := range table.Funcs {
 		file, line, _ := table.PCToLine(f.Entry)
-		starts[place(file, line)] = true
+		code[short(file)] = append(code[short(file)], start{line, entered[f.Entry], strings.Contains(f.Name, ".func")})
 	}
-	for _, n := range append(p.Hit, p.Live...) {
-		if a, ok := entry[n]; ok {
-			file, line, _ := table.PCToLine(a)
-			hit[place(file, line)] = true
-		}
+	for _, fns := range code {
+		slices.SortFunc(fns, func(a, b start) int { return a.line - b.line })
 	}
 	list := exec.Command(env(t, "REACH_TD")+"/covdata", "func", "-i="+cov)
 	out, err := list.Output()
 	if err != nil {
 		t.Fatalf("covdata: %v", err)
 	}
-	ran, missed := map[string][]covered{}, []string{}
+	total, missed := 0, []string{}
 	line := regexp.MustCompile(`^(.*\.go):(\d+):\s+(\S+)\s+([\d.]+)%`)
 	for _, l := range strings.Split(string(out), "\n") {
 		m := line.FindStringSubmatch(l)
@@ -56,17 +55,9 @@ func TestAgainstCoverage(t *testing.T) {
 		if pct, _ := strconv.ParseFloat(m[4], 64); pct == 0 {
 			continue
 		}
-		n, _ := strconv.Atoi(m[2])
-		ran[m[1]] = append(ran[m[1]], covered{n, m[3]})
-	}
-	total := 0
-	for file, fns := range ran {
-		total += len(fns)
-		by := shift(file, fns, starts)
-		for _, f := range fns {
-			if !hit[place(file, f.line-by)] {
-				missed = append(missed, fmt.Sprintf("%s:%d %s", file, f.line-by, f.name))
-			}
+		total++
+		if n, _ := strconv.Atoi(m[2]); !enteredAt(code[short(m[1])], n) {
+			missed = append(missed, m[1]+":"+m[2]+" "+m[3])
 		}
 	}
 	slices.Sort(missed)
@@ -79,34 +70,42 @@ func TestAgainstCoverage(t *testing.T) {
 	}
 }
 
-type covered struct {
-	line int
-	name string
+// start is the line of a "func" in one file, and whether the recorder saw that function entered.
+type start struct {
+	line             int
+	entered, closure bool
 }
 
-// shift is how many lines the coverage tool is off in one file. Go 1.27 adds a line at the top
-// of the files it rewrites, and only of those. The right shift is the one by which every
-// function lands on the start of a function; with a wrong one, neighbours could be mixed up.
-func shift(file string, fns []covered, starts map[string]bool) int {
-	best, most := 0, -1
-	for by := range 2 {
-		n := 0
-		for _, f := range fns {
-			if starts[place(file, f.line-by)] {
-				n++
-			}
-		}
-		if n > most {
-			best, most = by, n
+// enteredAt tells whether the function that holds a line was entered. The coverage tool gives
+// the line of a function's first statement. A closure that starts on that very line may be
+// part of the statement, so then the function around it is asked too.
+func enteredAt(fns []start, line int) bool {
+	at := 0 // where the function that holds the line starts
+	for _, f := range slices.Backward(fns) {
+		switch {
+		case f.line > line:
+		case f.line < at:
+			return false
+		case f.entered:
+			return true
+		case f.line < line || !f.closure:
+			at = f.line
 		}
 	}
-	return best
+	return false
 }
 
-// place is the last folder, file and line.
-func place(file string, line int) string {
-	return path.Join(path.Base(path.Dir(file)), path.Base(file)) + ":" + strconv.Itoa(line)
+func TestEnteredAt(t *testing.T) {
+	fns := []start{{line: 3}, {line: 5, entered: true}, {line: 5}, {line: 9}, {line: 10}, {line: 11, closure: true}, {line: 20, entered: true}, {line: 21, closure: true}}
+	for line, want := range map[int]bool{3: false, 4: false, 5: true, 8: true, 9: false, 10: false, 11: false, 12: false, 20: true, 21: true, 99: false} {
+		if got := enteredAt(fns, line); got != want {
+			t.Errorf("line %d: %v", line, got)
+		}
+	}
 }
+
+// short is the last folder and the file.
+func short(file string) string { return path.Join(path.Base(path.Dir(file)), path.Base(file)) }
 
 func symbols(t *testing.T, bin string) (map[string]uint64, *gosym.Table) {
 	f, err := elf.Open(bin)
