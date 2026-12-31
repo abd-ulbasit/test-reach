@@ -177,7 +177,7 @@ func TestStripped(t *testing.T) {
 func TestSplitLinkFlagsValues(t *testing.T) {
 	for _, flag := range strings.Fields("B E H I L R T buildid buildmode extar extld extldflags importcfg installsuffix k libgcc linkmode o pluginpath r tmpdir") {
 		words := []string{"-" + flag, "-X", "a.b=1"}
-		if vars, rest := SplitLinkFlags(words[:2]); len(vars) != 0 || !slices.Equal(rest, words[:2]) {
+		if vars, rest := SplitLinkFlags(words); len(vars) != 0 || !slices.Equal(rest, words) {
 			t.Errorf("-%s takes the next word: %v %v", flag, vars, rest)
 		}
 	}
