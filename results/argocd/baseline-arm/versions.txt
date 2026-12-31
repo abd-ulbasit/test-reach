@@ -1,0 +1,9 @@
+Redis server v=7.0.15 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=9d5b9ad0902a17d6
+v4.3.3+gcd79a89
+v5.8.3
+git-lfs/3.8.1 (GitHub; linux arm64; go 1.27.3; git a662a6db)
+git version 2.56.1
+Client Version: v1.37.4
+Kustomize Version: v5.8.1
+Server Version: v1.37.3+k3s1
+/tmp/argocd-work/bin/registry github.com/distribution/distribution/v3 3.1.1

@@ -30,16 +30,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go build -o /tmp/reach ./cmd/reach
-      - run: git clone -q --filter=blob:none https://github.com/argoproj/argo-cd /tmp/argo-cd
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o /opt/reach-study/reach ./cmd/reach
+      - run: git clone -q --filter=blob:none https://github.com/argoproj/argo-cd /opt/reach-study/argo-cd
       - run: study/argocd/snapshots.sh "$PART/$OF" "$RUNNER_TEMP/snaps" 2>&1 | tee "$RUNNER_TEMP/snapshots.log"
         shell: bash
         env:
           PART: ${{ matrix.part }}
           OF: ${{ inputs.of }}
-          REACH: /tmp/reach
-          SRC: /tmp/argo-cd
-          CACHE: /tmp/reach-cache
+          REACH: /opt/reach-study/reach
+          SRC: /opt/reach-study/argo-cd
+          CACHE: /opt/reach-study/cache
       - run: df -h /; ls -la "$RUNNER_TEMP/snaps" | head -40
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

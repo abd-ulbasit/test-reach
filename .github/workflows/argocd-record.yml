@@ -1,0 +1,72 @@
+# Records Argo CD's end-to-end tests, each with fresh servers, in parts side by side and in two
+# orders. This measures ARM machines. Argo CD's own CI runs on x86.
+name: argocd-record
+on:
+  workflow_dispatch:
+    inputs:
+      list:
+        description: slice-list.tsv (55 tests) or all-tests.tsv (597 tests)
+        default: slice-list.tsv
+      parts:
+        description: which parts to run, as a JSON list
+        default: '[1,2]'
+      of:
+        description: into how many parts the list is split
+        default: '2'
+      orders:
+        description: "the orders to record in, as a JSON list: same, or a number to shuffle by"
+        default: '["same","7"]'
+      runner:
+        description: ubuntu-24.04-arm or ubuntu-24.04
+        default: ubuntu-24.04-arm
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  record:
+    name: part ${{ matrix.part }}, order ${{ matrix.order }}
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ${{ fromJSON(inputs.orders) }}
+        part: ${{ fromJSON(inputs.parts) }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 340
+    env:
+      WORK: /opt/reach-study/work
+      SRC: /opt/reach-study/argo-cd
+      REACH: /opt/reach-study/reach
+      OUT: /opt/reach-study/recorded
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o "$REACH" ./cmd/reach
+      - run: study/argocd/run/fetch.sh
+      - run: study/argocd/run/build.sh
+      - run: study/argocd/run/arm.sh
+      - run: study/argocd/run/setup.sh
+      - run: study/argocd/run/record-slice.sh "study/argocd/run/$LIST" "$PART/$OF" "$ORDER" "$OUT"
+        env:
+          LIST: ${{ inputs.list }}
+          PART: ${{ matrix.part }}
+          OF: ${{ inputs.of }}
+          ORDER: ${{ matrix.order }}
+      - run: |
+          df -h /; sudo du -sh "$OUT"
+          sudo tar -C "$OUT" --use-compress-program 'zstd -9 -T0' -cf /opt/reach-study/recorded.tar.zst .
+          ls -l /opt/reach-study/recorded.tar.zst
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: recorded-${{ matrix.order }}-${{ matrix.part }}
+          path: /opt/reach-study/recorded.tar.zst
+          compression-level: 0
+          retention-days: 30
