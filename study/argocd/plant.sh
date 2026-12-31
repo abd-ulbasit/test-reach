@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# The shell part of the planted-bug study (bench/cmd/plant).
+#
+#   plant.sh snap REACH ENV_FILE OUT    in the Argo CD checkout: the snapshot, with the flags
+#                                       of snapshots.sh
+#   plant.sh recordings RUN DIR         the recordings of an argocd-record run, one folder per
+#                                       order: DIR/same and DIR/7  (GH_TOKEN, GITHUB_REPOSITORY)
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+case ${1:-} in
+snap)
+	reach=$2 envfile=$3 out=$4
+	export GOOS=linux GOFLAGS="-buildvcs=false -modcacherw"
+	. "$here/build-flags.sh"
+	"$reach" snap -C "$PWD" -pkg ./cmd -test ./test/e2e \
+		-buildflag "$GCFLAGS" -ldflags "$LDFLAGS" -envfile "$envfile" \
+		-settings "$here/settings.json" -cache "${CACHE:-${out%/*}/cache}" -o "$out"
+	;;
+recordings)
+	run=$2 dir=$3
+	for order in same 7; do
+		mkdir -p "$dir/$order"
+		gh run download -R "$GITHUB_REPOSITORY" "$run" -p "recorded-$order-*" -D "$dir/down-$order"
+		for f in "$dir/down-$order"/*/recorded.tar.zst; do tar -C "$dir/$order" -xf "$f"; done
+		rm -rf "$dir/down-$order"
+		echo "order $order: $(find "$dir/$order" -mindepth 1 -maxdepth 1 -type d | wc -l) tests recorded"
+	done
+	;;
+*)
+	echo "usage: plant.sh snap REACH ENV_FILE OUT | recordings RUN DIR" >&2
+	exit 2
+	;;
+esac
