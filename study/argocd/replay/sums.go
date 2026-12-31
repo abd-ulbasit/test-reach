@@ -8,11 +8,13 @@ import (
 )
 
 // answers is what was said about one commit: with both recordings fitted to it, with both as they
-// are, with each fitted one alone, and by the two caches.
+// are, with each fitted one alone, with both fitted so that no unwatched function ran, and by the
+// two caches.
 type answers struct {
 	both       *rule.Plan
 	asIs, a, b map[string]rule.Decision // by test
-	gos, whole bool                     // whether everything is skipped
+	best       map[string]rule.Decision
+	gos, whole bool // whether everything is skipped
 }
 
 func index(p *rule.Plan) map[string]rule.Decision {
@@ -37,6 +39,8 @@ type tally struct {
 	seconds, saved float64
 	asIs           int
 	asIsSaved      float64
+	best           int
+	bestSaved      float64
 	a, refusedByB  int
 	b, refusedByA  int
 }
@@ -55,6 +59,9 @@ func (s *study) write(c commit, q answers) {
 		if !q.asIs[d.Test].Run {
 			t.asIs, t.asIsSaved = t.asIs+1, t.asIsSaved+seconds
 		}
+		if !q.best[d.Test].Run {
+			t.best, t.bestSaved = t.best+1, t.bestSaved+seconds
+		}
 		a, b := q.a[d.Test], q.b[d.Test]
 		refusal := rule.Decision{} // what one recording knew and the other did not
 		if !a.Run {
@@ -69,14 +76,14 @@ func (s *study) write(c commit, q answers) {
 				t.refusedByA, refusal = t.refusedByA+1, a
 			}
 		}
-		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(q.asIs[d.Test].Run), word(a.Run), word(b.Run),
-			len(d.Reasons), because(d), because(refusal))
+		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(q.asIs[d.Test].Run), word(a.Run), word(b.Run),
+			len(d.Reasons), because(d), because(refusal), word(q.best[d.Test].Run))
 	}
 	for _, d := range q.both.Accounted {
 		fmt.Fprintf(s.why, "%s\t%d\t%s\t%s\t%s\n", c.sha[:10], d.Tests, d.Row, oneLine(d.What), oneLine(d.Why))
 	}
-	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
-		t.asIs, t.asIsSaved, word(!q.gos), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")))
+	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.1f\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
+		t.asIs, t.asIsSaved, word(!q.gos), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")), t.best, t.bestSaved)
 }
 
 func word(run bool) string {

@@ -82,8 +82,8 @@ func run(commits, snaps, recA, recB, config, times, recorded, part, out string) 
 		return err
 	}
 	s.sums, s.answers, s.why = bufio.NewWriter(files["sums.tsv"]), bufio.NewWriter(files["answers.tsv"]), bufio.NewWriter(files["why.tsv"])
-	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything")
-	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat\trefusal_row\trefusal")
+	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything\tbest\tbest_s")
+	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat\trefusal_row\trefusal\tbest")
 	fmt.Fprintln(s.why, "sha\ttests\trow\twhat\twhy_not")
 	for _, c := range list {
 		start := time.Now()
@@ -160,12 +160,13 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	a, b := fit(s.a, old, s.recorded), fit(s.b, old, s.recorded)
-	var plans [4]*rule.Plan
+	a, b := fit(s.a, old, s.recorded, true), fit(s.b, old, s.recorded, true)
+	best := slices.Concat(fit(s.a, old, s.recorded, false), fit(s.b, old, s.recorded, false))
+	var plans [5]*rule.Plan
 	for i, q := range []struct {
 		recordings int
 		recs       []*record.Record
-	}{{2, slices.Concat(a, b)}, {2, slices.Concat(s.a, s.b)}, {1, a}, {1, b}} {
+	}{{2, slices.Concat(a, b)}, {2, slices.Concat(s.a, s.b)}, {1, a}, {1, b}, {2, best}} {
 		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
 			return err
 		}
@@ -174,7 +175,7 @@ func (s *study) commit(c commit) error {
 		return fmt.Errorf("the snapshots do not have the program %s", testProgram)
 	}
 	gos, whole := caches(old, now, testProgram)
-	s.write(c, answers{both: plans[0], asIs: index(plans[1]), a: index(plans[2]), b: index(plans[3]), gos: gos, whole: whole})
+	s.write(c, answers{both: plans[0], asIs: index(plans[1]), a: index(plans[2]), b: index(plans[3]), best: index(plans[4]), gos: gos, whole: whole})
 	return nil
 }
 

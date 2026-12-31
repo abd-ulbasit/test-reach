@@ -29,14 +29,14 @@ func TestSums(t *testing.T) {
 	a := runs("T2")                // the first recording alone skips T1, T3, T4
 	b := runs("T2", "T3")          // the second one refuses T3
 	asIs := runs("T1", "T2", "T3") // unfitted, only T4 is skipped
-	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, gos: true})
+	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, best: runs("T1"), gos: true})
 	s.sums.Flush()
 	s.answers.Flush()
 	s.why.Flush()
-	if got, want := sums.String(), "0123456789\tcode\t4\t2\t100.0\t50.0\t1\t40.0\tskip\trun\t3\t1\t2\t0\t\n"; got != want {
+	if got, want := sums.String(), "0123456789\tcode\t4\t2\t100.0\t50.0\t1\t40.0\tskip\trun\t3\t1\t2\t0\t\t3\t90.0\n"; got != want {
 		t.Errorf("sums\n%q, want\n%q", got, want)
 	}
-	for _, want := range []string{"0123456789\tT2\trun\trun\trun\trun\t2\tfunction\ta b\t\t\n", "0123456789\tT3\trun\trun\tskip\trun\t1\tfunction\td\tenvironment\tof T3\n"} {
+	for _, want := range []string{"0123456789\tT2\trun\trun\trun\trun\t2\tfunction\ta b\t\t\tskip\n", "0123456789\tT3\trun\trun\tskip\trun\t1\tfunction\td\tenvironment\tof T3\tskip\n"} {
 		if !bytes.Contains(each.Bytes(), []byte(want)) || bytes.Contains(each.Bytes(), []byte("Broken")) {
 			t.Errorf("want %q in\n%s", want, each.String())
 		}
