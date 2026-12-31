@@ -1,0 +1,12 @@
+$ timeout 300 /bin2/smates select --explain
+smates: selected 4 of 7 test unit(s) across 1 suite(s) (43% skipped)
+  go (go): 4/7
+    + app/e2e#TestServer  [changed: app/greet/greet.go]
+    + app/e2e#TestCases  [changed: app/greet/greet.go]
+    + app/e2e#TestEnv  [changed: app/greet/greet.go]
+    + app/e2e#(build)  [changed: app/greet/greet.go]
+app/e2e#TestServer
+app/e2e#TestCases
+app/e2e#TestEnv
+app/e2e#(build)
+exit: 0

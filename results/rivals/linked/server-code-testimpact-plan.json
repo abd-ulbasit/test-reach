@@ -1,0 +1,28 @@
+{
+ "module": "app",
+ "mapCommit": "2e6f8d636fc396b41a7c3924edca5bc4b368c499",
+ "mapRecordedAt": "2026-12-31T18:13:32Z",
+ "mapCommitsBehind": 1,
+ "mode": "picked",
+ "picks": [
+  {
+   "Package": "app/e2e",
+   "Name": "TestServer",
+   "Reason": "opened app/greet/greet.go, which changed",
+   "More": 0,
+   "Millis": 242
+  }
+ ],
+ "changed": 1,
+ "tests": 5,
+ "millis": 298,
+ "pickedMillis": 242,
+ "runs": [
+  {
+   "Packages": [
+    "./e2e"
+   ],
+   "Pattern": "^(TestServer)$"
+  }
+ ]
+}

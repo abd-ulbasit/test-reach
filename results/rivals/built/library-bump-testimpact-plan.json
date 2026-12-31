@@ -1,0 +1,43 @@
+{
+ "module": "app",
+ "mapCommit": "33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa",
+ "mapRecordedAt": "2026-12-31T18:12:36Z",
+ "mapCommitsBehind": 1,
+ "mode": "picked",
+ "picks": [
+  {
+   "Package": "app/calc",
+   "Name": "TestNoLib",
+   "Reason": "its binary links the module example.com/lib, and its version went from v1.0.0 to v1.1.0",
+   "More": 0,
+   "Millis": 9
+  },
+  {
+   "Package": "app/calc",
+   "Name": "TestUsesLib",
+   "Reason": "its binary links the module example.com/lib, and its version went from v1.0.0 to v1.1.0",
+   "More": 0,
+   "Millis": 8
+  },
+  {
+   "Package": "app/e2e",
+   "Name": "TestServer",
+   "Reason": "opened app/go.mod, which changed",
+   "More": 1,
+   "Millis": 198
+  }
+ ],
+ "changed": 2,
+ "tests": 5,
+ "millis": 231,
+ "pickedMillis": 215,
+ "runs": [
+  {
+   "Packages": [
+    "./calc",
+    "./e2e"
+   ],
+   "Pattern": "^(TestNoLib|TestServer|TestUsesLib)$"
+  }
+ ]
+}

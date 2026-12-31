@@ -1,0 +1,6 @@
+$ timeout 300 /bin2/smates select --explain
+smates: 1 changed source file(s) no test reaches (untested code): no tests to run for them
+smates: 1 changed file(s) not attributed to any test: app/greet/greet.go
+smates: selected 0 of 7 test unit(s) across 1 suite(s) (100% skipped)
+  go (go): 0/7
+exit: 0

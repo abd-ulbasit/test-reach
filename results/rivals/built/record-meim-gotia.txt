@@ -1,0 +1,5 @@
+$ timeout 600 /bin2/mgotia record
+gotia: recording every test: no coverage map
+gotia: recording 5 tests in 2 packages at 33c60d5 with 4 workers
+gotia: recorded 5 tests at 33c60d5 in 1s (5 run, 0 kept)
+exit: 0

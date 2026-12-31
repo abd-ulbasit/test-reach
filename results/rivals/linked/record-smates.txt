@@ -1,0 +1,33 @@
+$ timeout 600 /bin2/smates run --all
+smates: selected 7 of 7 test unit(s) across 1 suite(s) (0% skipped)
+smates: go: running 7 test unit(s) with go
+── smates: compile check of ./calc ./e2e (exit 0, 374ms)
+ok  	toy/app/calc	0.005s
+ok  	toy/app/e2e	0.063s
+── smates: app/calc#TestNoLib (exit 0, 61ms)
+=== RUN   TestNoLib
+--- PASS: TestNoLib (0.00s)
+PASS
+coverage: 50.0% of statements in toy/app/calc
+── smates: app/e2e#TestCases (exit 0, 3ms)
+=== RUN   TestCases
+--- PASS: TestCases (0.00s)
+PASS
+coverage: 0.0% of statements in toy/app/calc, toy/app/e2e
+── smates: app/calc#TestUsesLib (exit 0, 3ms)
+=== RUN   TestUsesLib
+--- PASS: TestUsesLib (0.00s)
+PASS
+coverage: 50.0% of statements in toy/app/calc
+── smates: app/e2e#TestEnv (exit 0, 2ms)
+=== RUN   TestEnv
+--- PASS: TestEnv (0.00s)
+PASS
+coverage: 0.0% of statements in toy/app/calc, toy/app/e2e
+── smates: app/e2e#TestServer (exit 0, 168ms)
+=== RUN   TestServer
+--- PASS: TestServer (0.17s)
+PASS
+coverage: 0.0% of statements in toy/app/calc, toy/app/e2e
+smates: done in 1.742s: ran 7 of 7 test unit(s), exit code 0
+exit: 0

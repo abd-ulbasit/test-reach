@@ -41,7 +41,7 @@ make bench   # the safety test, short version
 
 ## Earlier work
 
-Choosing tests by what they used is an old idea: [Ekstazi](https://doi.org/10.1145/2771783.2771784) does it for Java by files, and commercial tools such as SeaLights and Datadog's Test Impact Analysis do it by coverage. A comparison with today's tools, including the free ones for Go, is being written.
+Choosing tests by what they used is an old idea: [Ekstazi](https://doi.org/10.1145/2771783.2771784) does it for Java by files, and commercial tools such as SeaLights and Datadog's Test Impact Analysis do it by coverage. I did not find a free tool that does the whole job (31 December 2026): the four I ran on a toy project all skipped the server test when the server was built before the tests. What was compared, how, and what could not be checked is in [docs/RIVALS.md](docs/RIVALS.md).
 
 Files that come from other projects are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 

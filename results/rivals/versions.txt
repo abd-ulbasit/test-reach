@@ -1,0 +1,6 @@
+test-impact github.com/forgecart/test-impact 85954306d829e24f32707090499c238352cf60be
+ivan-gotia github.com/ivanvanderbyl/gotia 9e7959e22e648524c92a64b5a26e867125e3a744
+meim-gotia github.com/meimingqi222/gotia 239956b97f0cecc6b047386702ed2ba559c7c2b1
+smates github.com/dotneet/smates 3cfee83e1a2e82751b20c984f222d0693b29b076
+image golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e
+go version go1.27.5 linux/amd64

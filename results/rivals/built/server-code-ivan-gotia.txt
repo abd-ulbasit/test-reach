@@ -1,0 +1,5 @@
+$ timeout 300 /bin2/igotia plan --base 33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa
+gotia: 1 of 2 test packages: 0 in full (0 tests), 1 tests selected in the rest; the suite has 5 tests (283 ms, index 2/4 cached)
+gotia: no test depends on func toy/app/greet.Hello (app/greet/greet.go:3)
+-run=^(TestServer)$ toy/app/e2e
+exit: 0

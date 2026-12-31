@@ -1,0 +1,4 @@
+$ timeout 300 /bin2/igotia plan --base 97ad68835c671d4592229fbddd397ab89e977509
+gotia: no test can observe this change (1 files, 2 test packages, 359 ms)
+gotia: no test depends on func toy/app/greet.Hello (app/greet/greet.go:3)
+exit: 0
