@@ -1,9 +1,7 @@
-Mutation run 53023287521 on commit 6fac8a7, GitHub, 31 December 2026. A change that ran into the time limit counts as noticed.
+Single lines of the deciding code changed on purpose, GitHub, 31 December 2026 (UTC). The rule: run 53036443966 on commit 1b9fcf4. The rest: run 53033895267 on commit 4971b98; that code was the same in both. A change that ran into the time limit counts as noticed.
 
 == rule
-HUNG      files.go: `p = folder`: `p = folder` in column 3 became ``
-allowed   touched.go: `if p := &r.Procs[i]; p.Born < r.Seq {`: `<` in column 31 became `<=` (a process born in this record would be added a second time from the same record, into sets)
-372 changes: 370 caught, 1 ran into the time limit, 1 allowed, 0 survived
+394 changes: 391 caught, 2 ran into the time limit, 1 allowed, 0 survived
 
 == snap
 HUNG      tree.go: `if name == "" {`: `==` in column 11 became `!=`
