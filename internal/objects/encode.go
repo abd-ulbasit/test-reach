@@ -6,8 +6,11 @@ package objects
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -23,10 +26,44 @@ type encoder struct {
 	err         error
 }
 
+// stream gathers each dep and each ref once. A type hands on what all types below it point at, so
+// with repeats the lists of one package of a cloud library grew to gigabytes.
 type stream struct {
 	bytes.Buffer
-	deps []dep
-	refs []rawRef
+	deps  []dep
+	place map[dep]int // where a dep stands in deps
+	refs  map[rawRef]bool
+}
+
+// dep writes which of the deps is meant. Without the number, a pointer that moved from one dep to
+// another one that is in the list too would leave the stream as it was.
+func (s *stream) dep(d dep) {
+	i, ok := s.place[d]
+	if !ok {
+		if s.place == nil {
+			s.place = map[dep]int{}
+		}
+		i = len(s.deps)
+		s.place[d], s.deps = i, append(s.deps, d)
+	}
+	s.num(int64(i))
+}
+
+func (s *stream) ref(r rawRef) {
+	if s.refs == nil {
+		s.refs = map[rawRef]bool{}
+	}
+	s.refs[r] = true
+}
+
+// take adds what another fingerprint, already written into the stream, points at.
+func (s *stream) take(c rec) {
+	for _, d := range c.Deps {
+		s.dep(d)
+	}
+	for _, r := range c.Refs {
+		s.ref(r)
+	}
 }
 
 func (s *stream) str(v string) {
@@ -37,7 +74,20 @@ func (s *stream) str(v string) {
 
 func (s *stream) num(v int64) { s.str(strconv.FormatInt(v, 10)) }
 
-func (s *stream) rec() rec { return rec{Sum: sha256.Sum256(s.Bytes()), Deps: s.deps, Refs: s.refs} }
+func (s *stream) rec() rec {
+	return rec{Sum: sha256.Sum256(s.Bytes()), Deps: s.deps, Refs: slices.SortedFunc(maps.Keys(s.refs), compareRefs)}
+}
+
+func compareRefs(x, y rawRef) int {
+	return cmp.Or(strings.Compare(x.Name, y.Name), cmp.Compare(bit(x.Key), bit(y.Key)), cmp.Compare(bit(x.Mid), bit(y.Mid)))
+}
+
+func bit(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
 
 func (e *encoder) fail(what string) {
 	if e.err == nil {
@@ -58,7 +108,7 @@ func (e *encoder) ref(s *stream, r symRef, mid bool) {
 		}
 		b := e.v.builtins[r.idx]
 		s.str(b.name)
-		s.refs = append(s.refs, rawRef{Name: b.name, Mid: mid})
+		s.ref(rawRef{Name: b.name, Mid: mid})
 	default:
 		if i, ok := o.local(r); ok {
 			e.localRef(s, i, mid)
@@ -66,11 +116,11 @@ func (e *encoder) ref(s *stream, r symRef, mid bool) {
 		}
 		if name := o.refNames[r]; name != "" && !numbered(name) {
 			s.str(name)
-			s.refs = append(s.refs, rawRef{Name: name, Mid: mid})
+			s.ref(rawRef{Name: name, Mid: mid})
 			return
 		}
 		s.str("dep")
-		s.deps = append(s.deps, dep{Pkg: strings.ReplaceAll(o.pkgs[r.pkg], "%2e", "."), Idx: r.idx, Mid: mid})
+		s.dep(dep{Pkg: strings.ReplaceAll(o.pkgs[r.pkg], "%2e", "."), Idx: r.idx, Mid: mid})
 	}
 }
 
@@ -79,13 +129,12 @@ func (e *encoder) localRef(s *stream, i int, mid bool) {
 	if unnamed(y.name) && i < e.o.defs {
 		c := e.content(i)
 		s.str("=" + string(c.Sum[:]) + e.shared[i])
-		s.deps = append(s.deps, c.Deps...)
-		s.refs = append(s.refs, c.Refs...)
+		s.take(c)
 		return
 	}
 	if y.abi == abiStatic {
 		s.str(e.key(y))
-		s.refs = append(s.refs, rawRef{Name: e.key(y), Key: true, Mid: mid})
+		s.ref(rawRef{Name: e.key(y), Key: true, Mid: mid})
 		return
 	}
 	// The linker merges content-addressable symbols with equal content and reports one of
@@ -94,13 +143,12 @@ func (e *encoder) localRef(s *stream, i int, mid bool) {
 	if i >= e.o.nd && i < e.o.nd+e.o.n64+e.o.nh {
 		c := e.content(i)
 		s.str("#" + string(c.Sum[:]))
-		s.deps = append(s.deps, c.Deps...)
-		s.refs = append(s.refs, c.Refs...)
+		s.take(c)
 	}
 	// Only the name is written, for every kind of reference, so that two copies of one
 	// duplicate symbol get one fingerprint. Which ABI is meant shows in the instructions.
 	s.str(y.name)
-	s.refs = append(s.refs, rawRef{Name: y.name, Mid: mid})
+	s.ref(rawRef{Name: y.name, Mid: mid})
 }
 
 // content is the fingerprint of the bytes of a definition and everything they point at.

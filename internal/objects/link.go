@@ -44,6 +44,7 @@ func Load(in Input) (*Program, error) {
 	if err != nil {
 		return nil, fmt.Errorf("linking %s: %w", in.Root, err)
 	}
+	kept.addFunctions()
 	tables, pkgs, version, err := readTables(all, kept.keptNames, in.CacheDir)
 	if err != nil {
 		return nil, fmt.Errorf("reading the packages of %s: %w", in.Root, err)
@@ -176,6 +177,14 @@ func elfFunctions(file string) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// addFunctions keeps every function of the linked program, also those that no kept symbol points
+// at: the linker puts runtime.mapinitnoop in place of start-up code it leaves out.
+func (l *linked) addFunctions() {
+	for _, f := range l.functions {
+		l.keptNames[PlainName(f)] = true
+	}
 }
 
 // addMissing records functions of the linked program that no symbol describes. The recorder

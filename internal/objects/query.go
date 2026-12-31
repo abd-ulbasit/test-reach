@@ -47,6 +47,14 @@ func (p *Program) keys(plain string) []string {
 // Has says whether the program has a function of this name, as its symbol table prints it.
 func (p *Program) Has(functionName string) bool { return len(p.keys(PlainName(functionName))) > 0 }
 
+// LinkerMade says whether the program has this name without any archive that defines it, such as
+// the marks go:textfipsstart and go:textfipsend. Such a name has no content to compare: it is the
+// same for every program that the same linker made.
+func (p *Program) LinkerMade(functionName string) bool {
+	_, found := slices.BinarySearch(p.Unresolved, PlainName(functionName))
+	return found
+}
+
 // KeysNamed gives the keys of all functions behind a name of the symbol table.
 func (p *Program) KeysNamed(functionName string) []string { return p.keys(PlainName(functionName)) }
 

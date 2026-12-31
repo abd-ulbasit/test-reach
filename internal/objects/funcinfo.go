@@ -42,8 +42,7 @@ func (e *encoder) function(i int) (frame, line, noVersion rec, err error) {
 			if k, ok := e.o.local(a.sym); ok && !a.sym.isZero() && k < e.o.defs {
 				c := e.content(k)
 				f.str(string(c.Sum[:]))
-				f.deps = append(f.deps, c.Deps...)
-				f.refs = append(f.refs, c.Refs...)
+				f.take(c)
 			} else {
 				e.ref(&f, a.sym, false)
 			}
