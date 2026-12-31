@@ -3,6 +3,9 @@
 
   sum.py FOLDER...     each FOLDER holds sums.tsv, why.tsv.gz and answers.tsv.gz of one part
 
+A part is some of the commits, and maybe only some of the tests. Lines for the same commit are added
+up: each test is decided by itself, so that is the same as asking for all tests at once.
+
 The recordings are of the newest version, and most commits are older. In "as it is" all that was
 recorded counts. "fitted" leaves out functions that the older version does not have. In both, a
 function that only the older version has counts as entered by every test. In "at best" it counts as
@@ -32,9 +35,28 @@ def gocache(r):
     return float(r["gocache_s"]) if "gocache_s" in r else float(r["seconds"]) * (r["gocache"] == "skip")
 
 
+def together(lines, key, add):
+    """Adds up the columns in add over all lines that have the same key columns."""
+    out = {}
+    for r in lines:
+        k = tuple(r[c] for c in key)
+        if k not in out:
+            out[k] = dict(r)
+            continue
+        for c in add:
+            out[k][c] = str(round(float(out[k][c]) + float(r[c]), 1)) if "." in r[c] else str(int(out[k][c]) + int(r[c]))
+    return list(out.values())
+
+
 sums, why, answers = rows("sums", False), rows("why", True), rows("answers", True)
-shas = [r["sha"] for r in sums]
-assert len(shas) == len(set(shas)), "a commit is there twice"
+pairs = [(r["sha"], r["test"]) for r in answers]
+assert len(pairs) == len(set(pairs)), "a commit and test are there twice"
+parts = collections.Counter(r["sha"] for r in sums)
+assert len(set(parts.values())) == 1, f"some tests are missing for some commits: {parts}"
+ADD = ["tests", "skipped", "seconds", "skipped_s", "asis", "asis_s", "best", "best_s", "skipped_a", "refused_by_b", "skipped_b", "refused_by_a"]
+sums = together(sums, ["sha", "kind", "gocache", "wholecache"], ADD + ["gocache_s"] * ("gocache_s" in sums[0]))
+why = together(why, ["sha", "row", "what"], ["tests"])
+assert len(sums) == len(parts), "the parts do not agree on what a commit is"
 kinds = ["code", "library", *sorted({r["kind"] for r in sums} - {"code", "library"})]
 print(f"commits: {len(sums)}, tests in each: {', '.join(sorted({r['tests'] for r in sums}))}\n")
 print("share of the test time that could be skipped, all commits of a kind together")

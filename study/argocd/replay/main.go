@@ -181,15 +181,21 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	asIs := unwatched(slices.Concat(s.a, s.b), old, s.recorded)
-	a, b := fit(unwatched(s.a, old, s.recorded), old), fit(unwatched(s.b, old, s.recorded), old)
-	best := fit(slices.Concat(s.a, s.b), old)
+	// Each form of the recordings is made when it is asked for, so that not all are in memory at once.
+	both := slices.Concat(s.a, s.b)
+	fitted := func(recs []*record.Record) []*record.Record { return fit(unwatched(recs, old, s.recorded), old) }
 	var plans [5]*rule.Plan
 	for i, q := range []struct {
 		recordings int
-		recs       []*record.Record
-	}{{2, slices.Concat(a, b)}, {2, asIs}, {1, a}, {1, b}, {2, best}} {
-		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
+		recs       func() []*record.Record
+	}{
+		{2, func() []*record.Record { return fitted(both) }},
+		{2, func() []*record.Record { return unwatched(both, old, s.recorded) }},
+		{1, func() []*record.Record { return fitted(s.a) }},
+		{1, func() []*record.Record { return fitted(s.b) }},
+		{2, func() []*record.Record { return fit(both, old) }},
+	} {
+		if plans[i], err = s.decide(old, now, q.recordings, q.recs()); err != nil {
 			return err
 		}
 	}

@@ -64,32 +64,50 @@ func items(r *record.Record, set map[item]bool) {
 	}
 }
 
+// runsOf gives for each test all records of the runs it was recorded in, the start of its servers
+// included.
+func runsOf(recs []*record.Record) map[string][]*record.Record {
+	byRun := map[string][]*record.Record{}
+	for _, r := range recs {
+		byRun[r.Run] = append(byRun[r.Run], r)
+	}
+	out := map[string][]*record.Record{}
+	for _, r := range recs {
+		if !r.Setup && r.Name != "" {
+			out[r.Name] = append(out[r.Name], byRun[r.Run]...)
+		}
+	}
+	return out
+}
+
 // agree writes how far two recordings of the same tests agree: for each test and kind how many
 // things both saw and how many only one of them, and for each thing in how many tests that was so.
+//
+// It gathers one test at a time: all tests of Argo CD together do not fit into a small machine.
 func agree(a, b []*record.Record, perTest, perItem io.Writer) error {
-	x, y := used(a), used(b)
-	tests := slices.Sorted(maps.Keys(x))
+	runsA, runsB := runsOf(a), runsOf(b)
 	alone := map[item]int{}
 	w := bufio.NewWriter(perTest)
 	fmt.Fprintln(w, "test\tkind\tboth\tonly_a\tonly_b")
-	for _, t := range tests {
-		if y[t] == nil {
+	for _, t := range slices.Sorted(maps.Keys(runsA)) {
+		if runsB[t] == nil {
 			continue // recorded once only: the rule runs it, there is nothing to hold against it
 		}
+		x, y := used(runsA[t])[t], used(runsB[t])[t]
 		for _, kind := range []string{"function", "file", "variable", "server"} {
 			var both, onlyA, onlyB int
-			for i := range x[t] {
+			for i := range x {
 				switch {
 				case i.kind != kind:
-				case y[t][i]:
+				case y[i]:
 					both++
 				default:
 					onlyA++
 					alone[i]++
 				}
 			}
-			for i := range y[t] {
-				if i.kind == kind && !x[t][i] {
+			for i := range y {
+				if i.kind == kind && !x[i] {
 					onlyB++
 					alone[i]++
 				}
