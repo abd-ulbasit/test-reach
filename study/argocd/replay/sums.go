@@ -9,12 +9,13 @@ import (
 
 // answers is what was said about one commit: with both recordings fitted to it, with both as they
 // are, with each fitted one alone, with both fitted so that no unwatched function ran, and by the
-// two caches.
+// two caches. same is by the prefix of a test program, see projects.go.
 type answers struct {
 	both       *rule.Plan
 	asIs, a, b map[string]rule.Decision // by test
 	best       map[string]rule.Decision
-	gos, whole bool // whether everything is skipped
+	same       map[string]bool // test programs whose result Go's cache would keep
+	whole      bool            // a cache of all programs would keep every result
 }
 
 func index(p *rule.Plan) map[string]rule.Decision {
@@ -43,6 +44,7 @@ type tally struct {
 	bestSaved      float64
 	a, refusedByB  int
 	b, refusedByA  int
+	gocacheSaved   float64 // by test program, for studies with more than one
 }
 
 func (s *study) write(c commit, q answers) {
@@ -53,6 +55,9 @@ func (s *study) write(c commit, q answers) {
 			continue // it does not pass without the recorder either
 		}
 		t.tests, t.seconds = t.tests+1, t.seconds+seconds
+		if q.same[prefix(d.Test)] {
+			t.gocacheSaved += seconds
+		}
 		if !d.Run {
 			t.skipped, t.saved = t.skipped+1, t.saved+seconds
 		}
@@ -82,8 +87,12 @@ func (s *study) write(c commit, q answers) {
 	for _, d := range q.both.Accounted {
 		fmt.Fprintf(s.why, "%s\t%d\t%s\t%s\t%s\n", c.sha[:10], d.Tests, d.Row, oneLine(d.What), oneLine(d.Why))
 	}
-	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.1f\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
-		t.asIs, t.asIsSaved, word(!q.gos), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")), t.best, t.bestSaved)
+	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.1f", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
+		t.asIs, t.asIsSaved, word(len(q.same) < len(s.programs)), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")), t.best, t.bestSaved)
+	if len(s.programs) > 1 {
+		fmt.Fprintf(s.sums, "\t%.1f", t.gocacheSaved)
+	}
+	fmt.Fprintln(s.sums)
 }
 
 func word(run bool) string {

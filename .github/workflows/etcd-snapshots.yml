@@ -1,0 +1,78 @@
+# Practice: describes etcd at the versions that the replay compares, in parts side by side. Each
+# part holds all that the same part of the replay needs.
+name: etcd-snapshots
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: how many parts to run, as a JSON list
+        default: '[1,2,3,4,5,6]'
+      of:
+        description: into how many parts the commits are split; the replay must use the same number
+        default: '6'
+  # A workflow can be started by name only when it is on the default branch.
+  push:
+    branches: [etcd-study]
+    paths: [study/etcd/run-snapshots.txt]
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  plan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: parts
+        env:
+          ASKED: ${{ inputs.parts }}
+        run: echo "parts=${ASKED:-$(cat study/etcd/run-snapshots.txt)}" >> "$GITHUB_OUTPUT"
+  part:
+    needs: plan
+    name: part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o /opt/reach-study/reach ./cmd/reach
+      - run: go build -o /opt/reach-study/merge ./study/etcd/merge
+      - run: git clone -q --filter=blob:none https://github.com/etcd-io/etcd /opt/reach-study/etcd
+      - name: snapshots
+        run: study/etcd/snapshots.sh "$PART/$OF" "$RUNNER_TEMP/snaps" 2>&1 | tee "$RUNNER_TEMP/snapshots.log"
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          OF: ${{ inputs.of || '6' }}
+          REACH: /opt/reach-study/reach
+          MERGE: /opt/reach-study/merge
+          SRC: /opt/reach-study/etcd
+          CACHE: /opt/reach-study/cache
+          GOMEMLIMIT: 6GiB
+          MACHINE: ubuntu-24.04-arm
+      - run: df -h /; ls -la "$RUNNER_TEMP/snaps" | head -40
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: etcd-snapshots-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/snaps/*.snap
+            ${{ runner.temp }}/snapshots.log
+          compression-level: 0
+          retention-days: 30

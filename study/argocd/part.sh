@@ -3,7 +3,7 @@
 # each of the part's commits with its parent. Neighbours stay together, so that a part compiles
 # only what changed from one version to the next.
 #
-#   part.sh PART/PARTS     (split as the replay does it, see readCommits)
+#   part.sh PART/PARTS [COMMITS.tsv]     (split as the replay does it, see readCommits)
 set -euo pipefail
 awk -F'\t' -v p="${1%/*}" -v n="${1#*/}" '
 	NR > 1 { sha[NR-2] = $1; parent[NR-2] = $2 }
@@ -11,4 +11,4 @@ awk -F'\t' -v p="${1%/*}" -v n="${1#*/}" '
 	END {
 		add(sha[0])
 		for (k = 0; k < NR-1; k++) if (int(k * n / (NR-1)) == p - 1) { add(sha[k]); add(parent[k]) }
-	}' "$(dirname "$0")/commits.tsv"
+	}' "${2:-$(dirname "$0")/commits.tsv}"

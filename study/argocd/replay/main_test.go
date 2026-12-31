@@ -11,7 +11,7 @@ import (
 
 func TestSums(t *testing.T) {
 	var sums, each, why bytes.Buffer
-	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&each), why: bufio.NewWriter(&why), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}}
+	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&each), why: bufio.NewWriter(&why), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}, programs: projects["argocd"]}
 	runs := func(tests ...string) map[string]rule.Decision {
 		out := map[string]rule.Decision{}
 		for _, name := range tests {
@@ -29,7 +29,7 @@ func TestSums(t *testing.T) {
 	a := runs("T2")                // the first recording alone skips T1, T3, T4
 	b := runs("T2", "T3")          // the second one refuses T3
 	asIs := runs("T1", "T2", "T3") // unfitted, only T4 is skipped
-	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, best: runs("T1"), gos: true})
+	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, best: runs("T1"), same: map[string]bool{"": true}})
 	s.sums.Flush()
 	s.answers.Flush()
 	s.why.Flush()

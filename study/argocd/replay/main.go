@@ -1,4 +1,5 @@
-// Replay asks, for each of the chosen Argo CD commits, which tests the rule would have run.
+// Replay asks, for each of the chosen commits of a study, which tests the rule would have run.
+// The studies are Argo CD and etcd, see projects.go.
 //
 // It exists to answer three questions of the design with one set of recordings: how much test
 // time could be skipped (stop rule 4), whether two recordings of the same tests agree (stop
@@ -37,10 +38,12 @@ type study struct {
 	why      *bufio.Writer             // one line for each commit and difference
 	snapshot map[string]*snap.Snapshot // the last two that were read
 	recorded *snap.Snapshot            // the version that was recorded
+	programs programs                  // of the project that is studied
 	dir      string
 }
 
 func main() {
+	project := flag.String("project", "argocd", "which study: argocd or etcd")
 	commits := flag.String("commits", "study/argocd/commits.tsv", "the commits, newest first")
 	snaps := flag.String("snaps", "", "folder with SHA.snap files; without it, only the two recordings are compared")
 	recA := flag.String("a", "", "folder with the recordings of the first run, one folder per test")
@@ -51,19 +54,25 @@ func main() {
 	part := flag.String("part", "1/1", "which part of the commits")
 	out := flag.String("o", "", "folder for the results")
 	flag.Parse()
-	if err := run(*commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out); err != nil {
+	if err := run(*project, *commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "replay:", err)
 		os.Exit(1)
 	}
 }
 
-func run(commits, snaps, recA, recB, config, times, recorded, part, out string) error {
+func run(project, commits, snaps, recA, recB, config, times, recorded, part, out string) error {
 	list, err := readCommits(commits, part)
 	if err != nil {
 		return err
 	}
-	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}}
+	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}, programs: projects[project]}
+	if s.programs == nil {
+		return fmt.Errorf("there is no study of %q", project)
+	}
 	if err := s.load(recA, recB, config, times); err != nil {
+		return err
+	}
+	if err := s.programs.cover(s.tests); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
@@ -82,7 +91,7 @@ func run(commits, snaps, recA, recB, config, times, recorded, part, out string) 
 		return err
 	}
 	s.sums, s.answers, s.why = bufio.NewWriter(files["sums.tsv"]), bufio.NewWriter(files["answers.tsv"]), bufio.NewWriter(files["why.tsv"])
-	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything\tbest\tbest_s")
+	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything\tbest\tbest_s"+s.programs.column())
 	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat\trefusal_row\trefusal\tbest")
 	fmt.Fprintln(s.why, "sha\ttests\trow\twhat\twhy_not")
 	for _, c := range list {
@@ -171,16 +180,21 @@ func (s *study) commit(c commit) error {
 			return err
 		}
 	}
-	if old.Programs[testProgram] == nil || s.recorded.Programs[testProgram] == nil {
-		return fmt.Errorf("the snapshots do not have the program %s", testProgram)
+	for _, main := range s.programs {
+		if old.Programs[main] == nil || s.recorded.Programs[main] == nil {
+			return fmt.Errorf("the snapshots do not have the program %s", main)
+		}
 	}
-	gos, whole := caches(old, now, testProgram)
-	s.write(c, answers{both: plans[0], asIs: index(plans[1]), a: index(plans[2]), b: index(plans[3]), best: index(plans[4]), gos: gos, whole: whole})
+	same, whole := map[string]bool{}, false
+	for prefix, main := range s.programs {
+		var gos bool
+		if gos, whole = caches(old, now, main); gos { // whole does not depend on main
+			same[prefix] = true
+		}
+	}
+	s.write(c, answers{both: plans[0], asIs: index(plans[1]), a: index(plans[2]), b: index(plans[3]), best: index(plans[4]), same: same, whole: whole})
 	return nil
 }
-
-// testProgram is the program that holds the tests.
-const testProgram = "github.com/argoproj/argo-cd/v3/test/e2e.test"
 
 func (s *study) decide(old, now *snap.Snapshot, recordings int, recs []*record.Record) (*rule.Plan, error) {
 	config := *s.config

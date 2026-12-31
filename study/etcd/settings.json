@@ -1,0 +1,17 @@
+{
+ "BuildInputs": [".go-version", "Makefile", "scripts/build.sh", "scripts/build_lib.sh", "scripts/test.sh", "scripts/test_lib.sh"],
+ "Harmless": [
+  {"Path": "**/*.md", "Why": "text for people. A compiled-in one is compared as data"},
+  {"Path": "CHANGELOG/**", "Why": "release notes"},
+  {"Path": "Documentation/**", "Why": "guides for contributors, and their pictures"},
+  {"Path": ".github/**", "Why": "templates, bots and GitHub jobs. etcd runs its end-to-end tests as Prow jobs, set up in kubernetes/test-infra"},
+  {"Path": "bill-of-materials.json", "Why": "a generated list of the licences of the libraries, checked by make verify and compiled into nothing"},
+  {"Path": "contrib/mixin/**", "Why": "dashboards and alert rules for Grafana and Prometheus, tested by a job of their own"},
+  {"Path": "tools/.golangci.yaml", "Why": "settings of the linter"},
+  {"Path": "Dockerfile", "Why": "the release image. The end-to-end tests run the built programs and no image"}
+ ],
+ "Servers": [],
+ "Outside": "the study asks what a change would do on one and the same machine image; a real decision needs the image version in the build description",
+ "Ignore": [],
+ "MinRecordings": 2
+}
