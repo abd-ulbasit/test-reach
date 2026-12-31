@@ -12,21 +12,26 @@ The hard part is not skipping much. It is never skipping a test that would have 
 |---|---|---|
 | `internal/rule` | Decides, one row per kind of difference | Works. Two independent reviews found holes, all repaired, each with a test |
 | `internal/objects`, `internal/snap` | Describe one version of a project, down to each function, variable, file and link | Work, on ARM and x86. Tried on etcd and Argo CD |
-| `internal/trace` | Runs programs with a trap at every function and logs files, folders, links, programs, environment and servers (Linux) | Works, on ARM and x86. An independent review is under way |
+| `internal/trace` | Runs programs with a trap at every function and logs files, folders, links, programs, environment and servers (Linux) | Works, on ARM and x86. An independent review found 29 ways to miss an input without saying so. 25 are repaired, the others are in the design |
 | `bench` | Plants changes, some made to fool the rule, and counts wrong skips | Works. First short round done, see below |
-| `study/argocd` | The newest 100 Argo CD commits that its own CI tests, and the settings for them | Chosen before any result. See the dates of the commits |
+| `study/argocd` | Two sets of 100 Argo CD commits that its own CI tests, and the settings for them | Each set was chosen before any result for it. The settings were changed after the first result |
 | `study/argocd/run`, `study/etcd` | Scripts that run and record the end-to-end tests of Argo CD and etcd | Work on GitHub's ARM machines |
 
 `scripts/mutate.go` changes the deciding code in 799 small ways ([output](results/mutation.txt)). Each change must make a test fail or be on a [short list](scripts/mutate-allowed.txt) with its reason.
 
 ## Results so far
 
+- **Argo CD: 0% of the test time could be skipped, on all 100 commits** ([result](results/argocd/replay-1/summary.txt)). This was the first try, with 55 of Argo CD's end-to-end tests, recorded on ARM. Go's own test cache would have skipped at most 17%. The cause was in this tool, not in the commits: some reasons hit every test in every commit, and they were false. For example, every Go program looks at its own module list when it starts, and that counted as "used the module list". What was changed because of it:
+  - The rule no longer counts that look ([319d5ce](https://github.com/abd-ulbasit/test-reach/commit/319d5ce)).
+  - Four harmless looks and six servers outside the recording are now declared as exceptions, each with its reason ([settings](study/argocd/settings.json)). **They were written after the 0% was known.** So later numbers are given with and without them.
+- **Second try, stopped early: 0% again, on the 13 commits that were done** ([result](results/argocd/replay-2-part/summary.txt)). One reason was left that hits every test: Argo CD's programs open their own program file when they start. Whether that is harmless is being looked at.
+- Because the tool is being repaired on these 100 commits, they can no longer judge it fairly. **A second set of 100 commits** ([list](study/argocd/commits-2.tsv)) was picked by the same rule before any result for it existed. It is run once, at the very end, and it decides.
 - **Planted changes, short round** ([report](results/bench/quick-round1/report.txt)): 40 random changes in a toy project, 32 broke a test, none was missed. With so few, the true share of misses can still be up to 8.9%. Of 79 traps made by hand, 71 broke a test and **one was missed**: a test left something behind in a shared server and that broke a later test. The design names this gap.
 - **Two recordings of 55 Argo CD tests** ([report](results/argocd/slice-arm-2/agree.txt)): for a middle test, 0.7% of the functions show up in only one of the two. The worst test has 3.9%.
 
 ## What is not tested
 
-- How much could be skipped on Argo CD. That comparison is running.
+- How much could be skipped on Argo CD once the false reasons are gone. See above.
 - Planted changes in a large project. So far they were made only in a toy project.
 - Recording Argo CD or etcd on x86. Argo CD's own CI runs on x86, these measurements are from ARM.
 - C code, vendored modules, workspaces and submodules.
@@ -35,7 +40,7 @@ The hard part is not skipping much. It is never skipping a test that would have 
 
 ## What is not known yet
 
-- How much testing time could be saved on a real project. No result exists yet.
+- How much testing time could be saved on a real project. The result so far is 0%, see above.
 - Whether the rule misses anything on a real project. When there is a number, it comes with an upper limit. It will never be "zero risk".
 - Known gaps are listed in the design.
 
