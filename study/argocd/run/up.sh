@@ -3,7 +3,7 @@
 #   up.sh      background; stop with down.sh
 #   up.sh -f   foreground: goreman and the servers are children of this shell (for a tracer)
 set -euo pipefail
-[ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" "HOME=$HOME" bash "$0" "$@"
+[ "${CLEAN:-}" = 1 ] || exec sudo env -i $("$(dirname "$0")/start-env.sh") bash "$(realpath "$0")" "$@"
 . "$(dirname "$0")/env.sh"
 . "$RUN_DIR/test-env.sh"
 cd "$SRC"

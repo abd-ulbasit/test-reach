@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stops all servers started by up.sh and the processes tests leave behind.
 set -euo pipefail
-[ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" "HOME=$HOME" bash "$0" "$@"
+[ "${CLEAN:-}" = 1 ] || exec sudo env -i $("$(dirname "$0")/start-env.sh") bash "$(realpath "$0")" "$@"
 . "$(dirname "$0")/env.sh"
 goreman run stop-all 2>/dev/null || true
 if [ -f "$WORK/goreman.pid" ]; then

@@ -2,18 +2,19 @@
 # Records one test with servers that are started for it alone. A value that an earlier test made
 # a server load would otherwise be missing from the record (see docs/DESIGN.md).
 #
-#   record-one.sh TEST OUT_DIR      the recording goes to OUT_DIR/TEST
+#   record-one.sh TEST OUT_DIR      the recording goes to OUT_DIR/TEST (OUT_DIR: absolute)
 #
-# With INSIDE=1 this is the command that runs under the recorder.
+# With a third argument this is the command that runs under the recorder.
 set -euo pipefail
-[ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" "HOME=$HOME" bash "$0" "$@"
+[ "${CLEAN:-}" = 1 ] || exec sudo env -i $("$(dirname "$0")/start-env.sh") bash "$(realpath "$0")" "$@"
 . "$(dirname "$0")/env.sh"
 : "${REACH:?path of the reach program}"
 name=$1 out=$2
-if [ "${INSIDE:-}" != 1 ]; then
+if [ -z "${3:-}" ]; then
   "$RUN_DIR/down.sh" > /dev/null 2>&1 || true
   mkdir -p "$out"
-  INSIDE=1 exec "$REACH" record -o "$out/$name" -ignore "$WORK/logs" -ignore "$out" -- bash "$0" "$name" "$out"
+  # A clean start: env.sh has set variables here that the command will set for itself.
+  exec env -i $("$RUN_DIR/start-env.sh") "$REACH" record -o "$out/$name" -ignore "$WORK/logs" -ignore "$out" -- bash "$RUN_DIR/record-one.sh" "$name" "$out" inside
 fi
 "$RUN_DIR/up.sh" > "$out/$name.up.log" 2>&1
 "$REACH" mark -setup

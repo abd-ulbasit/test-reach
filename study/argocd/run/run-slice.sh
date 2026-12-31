@@ -3,7 +3,7 @@
 #   run-slice.sh [--fresh] [LIST] [OUT]
 # --fresh restarts all servers before each test. Without it, servers must already be up.
 set -euo pipefail
-[ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" "HOME=$HOME" bash "$0" "$@"
+[ "${CLEAN:-}" = 1 ] || exec sudo env -i $("$(dirname "$0")/start-env.sh") bash "$(realpath "$0")" "$@"
 . "$(dirname "$0")/env.sh"
 fresh=0 down=0; if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
 LIST=${1:-$RUN_DIR/slice-list.tsv}
