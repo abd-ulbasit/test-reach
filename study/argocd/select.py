@@ -1,6 +1,7 @@
-"""Picks the newest 100 Argo CD commits that its own path filter still tests end to end.
+"""Picks 100 Argo CD commits that its own path filter still tests end to end: the newest ones, or
+the newest after the first SKIP of them.
 
-usage: select.py COMMITS.tsv FILES_DIR > commits.tsv
+usage: select.py COMMITS.tsv FILES_DIR [SKIP] > commits.tsv
 The filter is the "e2e" list in .github/workflows/ci-build.yaml at the newest commit. The last pattern that matches a path wins.
 """
 import re, sys
@@ -30,8 +31,9 @@ def kind(title, files):
         return "library"
     return "code+library" if any(f in ("go.mod", "gitops-engine/go.mod") for f in files) else "code"
 
-def main(commits, folder):
+def main(commits, folder, skip=0):
     seen = chosen = 0
+    skip = int(skip)
     print("sha", "parent", "date", "kind", "files", "title", sep="\t")
     known, order = {}, []
     for line in open(commits):
@@ -39,7 +41,7 @@ def main(commits, folder):
         known[sha] = (parent, date, title)
         order.append(sha)
     sha = order[0]
-    while chosen < 100:  # follow the first parent, so a merged branch counts as one change
+    while chosen < skip + 100:  # follow the first parent, so a merged branch counts as one change
         parent, date, title = known[sha]
         files = set()
         for l in open(f"{folder}/{sha}.files"):
@@ -47,8 +49,9 @@ def main(commits, folder):
         seen += 1
         if any(tested(f) for f in files):
             chosen += 1
-            print(sha, parent, date, kind(title, files), len(files), title, sep="\t")
+            if chosen > skip:
+                print(sha, parent, date, kind(title, files), len(files), title, sep="\t")
         sha = parent
-    print(f"{seen} commits looked at, {chosen} chosen", file=sys.stderr)
+    print(f"{seen} commits looked at, {chosen - skip} chosen", file=sys.stderr)
 
 main(*sys.argv[1:])
