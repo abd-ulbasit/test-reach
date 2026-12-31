@@ -38,17 +38,18 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go build -o /tmp/reach ./cmd/reach
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o /opt/reach-study/reach ./cmd/reach
       - run: |
-          git clone -q --filter=blob:none https://github.com/etcd-io/etcd /tmp/etcd
-          git -C /tmp/etcd checkout -q "$ETCD"
+          git clone -q --filter=blob:none https://github.com/etcd-io/etcd /opt/reach-study/etcd
+          git -C /opt/reach-study/etcd checkout -q "$ETCD"
       - run: study/etcd/record.sh "$PART/$OF" "$RUNNER_TEMP/etcd" 2>&1 | tee "$RUNNER_TEMP/etcd-record.log"
         shell: bash
         env:
           PART: ${{ matrix.part }}
           OF: ${{ inputs.of }}
-          REACH: /tmp/reach
-          SRC: /tmp/etcd
+          REACH: /opt/reach-study/reach
+          SRC: /opt/reach-study/etcd
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
