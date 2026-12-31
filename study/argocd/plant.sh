@@ -2,7 +2,7 @@
 # The shell part of the planted-bug study (bench/cmd/plant).
 #
 #   plant.sh snap REACH ENV_FILE OUT    in the Argo CD checkout: the snapshot, with the flags
-#                                       of snapshots.sh
+#                                       of snapshots.sh (MACHINE: name of the runner image)
 #   plant.sh recordings RUN DIR         the recordings of an argocd-record run, one folder per
 #                                       order: DIR/same and DIR/7  (GH_TOKEN, GITHUB_REPOSITORY)
 set -euo pipefail
@@ -12,8 +12,12 @@ snap)
 	reach=$2 envfile=$3 out=$4
 	export GOOS=linux GOFLAGS="-buildvcs=false -modcacherw"
 	. "$here/build-flags.sh"
+	# The two facts that snapshots.sh states. Without them the outside servers of the settings
+	# do not count as declared.
+	K3S_VERSION=$(sed -n 's/^: "${K3S_VERSION:=\(.*\)}"$/\1/p' "$here/run/env.sh")
 	"$reach" snap -C "$PWD" -pkg ./cmd -test ./test/e2e \
 		-buildflag "$GCFLAGS" -ldflags "$LDFLAGS" -envfile "$envfile" \
+		-fact "k3s=${K3S_VERSION:?}" -fact "machine=${MACHINE:?for example ubuntu-24.04-arm}" \
 		-settings "$here/settings.json" -cache "${CACHE:-${out%/*}/cache}" -o "$out"
 	;;
 recordings)

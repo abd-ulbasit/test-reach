@@ -44,6 +44,8 @@ env:
   GOFLAGS: -modcacherw
   # Without this, Go may not see a new file in a module folder.
   GODEBUG: goindex=0
+  # A fact of the snapshots: the image of every job that runs tests.
+  MACHINE: ubuntu-24.04-arm
 jobs:
   settings:
     runs-on: ubuntu-24.04
