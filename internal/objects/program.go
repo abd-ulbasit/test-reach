@@ -11,22 +11,12 @@ import (
 
 type assembler struct {
 	tables map[string]*table
-	strs   map[string]string
 	memo   map[dep]*resolved
 }
 
 type resolved struct {
 	id   string
 	refs []rawRef
-}
-
-func (a *assembler) intern(s string) string {
-	if v, ok := a.strs[s]; ok {
-		return v
-	}
-	s = strings.Clone(s)
-	a.strs[s] = s
-	return s
 }
 
 // resolve names a symbol that an object pointed at by number. A number we cannot turn into a
@@ -83,15 +73,21 @@ func (a *assembler) finish(c rec) (Hash, []rawRef, error) {
 	return sha256.Sum256(b), slices.Clip(slices.Compact(refs)), nil
 }
 
+// at is one variant of a key. A position stays good while the list of variants grows.
+type at struct {
+	key string
+	n   int
+}
+
 type wantRefs struct {
-	sym  *Symbol
+	at
 	refs []rawRef
 }
 
 // assemble builds the symbols of the kept names. pkgs lists the archives in a fixed order, so
 // that the variants of a duplicated name always come in the same order.
 func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[string]bool, test bool) error {
-	a := &assembler{tables: tables, strs: map[string]string{}, memo: map[dep]*resolved{}}
+	a := &assembler{tables: tables, memo: map[dep]*resolved{}}
 	p.Symbols = map[string][]Symbol{}
 	p.Unexplained = map[string]Hash{}
 	type variant struct {
@@ -116,15 +112,12 @@ func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[stri
 				continue
 			}
 			found[s.Name] = true
-			sym := Symbol{Key: a.intern(s.Key), Name: a.intern(s.Name), Pkg: a.intern(pkg), Kind: kindOf(test, pkg, s), Str: a.intern(s.Str)}
+			sym := Symbol{Key: s.Key, Name: s.Name, Pkg: pkg, Kind: kindOf(test, pkg, s), Str: s.Str}
 			var refs []rawRef
 			for _, f := range []struct {
 				from rec
 				to   *Hash
 			}{{s.Code, &sym.Code}, {s.Frame, &sym.Frame}, {s.Line, &sym.Line}, {s.NoV, &sym.LineNV}} {
-				if f.from.Sum == (Hash{}) {
-					continue
-				}
 				sum, r, err := a.finish(f.from)
 				if err != nil {
 					return fmt.Errorf("symbol %s of %s: %w", s.Name, pkg, err)
@@ -142,7 +135,7 @@ func assemble(p *Program, pkgs []string, tables map[string]*table, kept map[stri
 				p.Symbols[sym.Key] = append(p.Symbols[sym.Key], sym)
 			}
 			if len(refs) > 0 {
-				todo = append(todo, wantRefs{&p.Symbols[sym.Key][n], refs})
+				todo = append(todo, wantRefs{at{sym.Key, n}, refs})
 			}
 		}
 	}
@@ -169,17 +162,9 @@ func (a *assembler) link(p *Program, todo []wantRefs) {
 	for key, l := range p.Symbols {
 		byName[l[0].Name] = append(byName[l[0].Name], key)
 	}
-	// Two entries can stand for one Symbol, which may have moved when its list grew.
-	type at struct {
-		key string
-		n   int
-	}
 	refs, calls := map[at][]string{}, map[at][]string{}
 	for _, w := range todo {
-		list := p.Symbols[w.sym.Key]
-		where := at{w.sym.Key, slices.IndexFunc(list, func(s Symbol) bool {
-			return s.Code == w.sym.Code && s.Frame == w.sym.Frame && s.Line == w.sym.Line && s.LineNV == w.sym.LineNV
-		})}
+		name := p.Symbols[w.key][w.n].Name
 		add := func(r rawRef) {
 			keys := byName[r.Name]
 			if r.Key {
@@ -187,14 +172,14 @@ func (a *assembler) link(p *Program, todo []wantRefs) {
 			}
 			for _, k := range keys {
 				l := p.Symbols[k]
-				if len(l) == 0 || k == w.sym.Key {
+				if len(l) == 0 || k == w.key {
 					continue
 				}
-				if l[0].Kind == Func && l[0].Name != w.sym.Name {
-					calls[where] = append(calls[where], l[0].Key)
+				if l[0].Kind == Func && l[0].Name != name {
+					calls[w.at] = append(calls[w.at], l[0].Key)
 				}
 				if l[0].Kind != Func || r.Mid {
-					refs[where] = append(refs[where], l[0].Key)
+					refs[w.at] = append(refs[w.at], l[0].Key)
 				}
 			}
 		}

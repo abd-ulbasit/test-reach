@@ -35,7 +35,6 @@ type Input struct {
 // Load reads the archives, links them and describes the program.
 func Load(in Input) (*Program, error) {
 	all := append([]Archive{{"main", in.Main}}, in.Deps...)
-	slices.SortFunc(all, func(a, b Archive) int { return strings.Compare(a.Pkg, b.Pkg) })
 	p := &Program{Root: in.Root, GoDebug: in.GoDebug, Modules: slices.Sorted(slices.Values(in.Modules))}
 	p.LinkVars, _ = SplitLinkFlags(in.LdFlags)
 	// Linking comes before reading: the linker of a large program needs gigabytes, and so do the
@@ -53,19 +52,20 @@ func Load(in Input) (*Program, error) {
 	if err := assemble(p, pkgs, tables, kept.keptNames, in.Test); err != nil {
 		return nil, fmt.Errorf("assembling %s: %w", in.Root, err)
 	}
-	p.addMissing(kept.functions)
 	return p, nil
 }
 
+// readTables reads the archives and gives the packages in the order of their paths.
 func readTables(all []Archive, kept keptNames, cache string) (map[string]*table, []string, string, error) {
+	slices.SortFunc(all, func(a, b Archive) int { return strings.Compare(a.Pkg, b.Pkg) })
 	out := make([]*table, len(all))
 	errs := make([]error, len(all))
 	var wg sync.WaitGroup
 	one := names{}
 	var trimming sync.Mutex
-	busy := make(chan bool, 3)
+	busy := make(chan struct{}, 3)
 	for i, a := range all {
-		busy <- true
+		busy <- struct{}{}
 		wg.Add(1)
 		go func() {
 			defer func() { <-busy; wg.Done() }()
@@ -185,17 +185,4 @@ func (l *linked) addFunctions() {
 	for _, f := range l.functions {
 		l.keptNames[PlainName(f)] = true
 	}
-}
-
-// addMissing records functions of the linked program that no symbol describes. The recorder
-// could see one of them run, so one that appears or goes must be visible.
-func (p *Program) addMissing(functions []string) {
-	for _, f := range functions {
-		if !p.Has(f) {
-			p.Unresolved = append(p.Unresolved, PlainName(f))
-		}
-	}
-	p.index = nil
-	slices.Sort(p.Unresolved)
-	p.Unresolved = slices.Compact(p.Unresolved)
 }

@@ -16,8 +16,8 @@ jobs:
       matrix:
         part:
           - {name: rule, args: '-pkg internal/rule'}
-          - {name: objects-diff, args: "-pkg internal/objects -files diff.go,query.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'"}
-          - {name: objects-link, args: "-pkg internal/objects -files program.go,link.go,linker.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'"}
+          - {name: objects-diff, args: "-pkg internal/objects -files diff.go,query.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint|Assemble|Trim|NamesAre'"}
+          - {name: objects-link, args: "-pkg internal/objects -files program.go,link.go,linker.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint|Assemble|Trim|NamesAre'"}
           - {name: snap, args: "-pkg internal/snap -files report.go,tree.go -run 'Report|ExecutableBit|Tree|EditWhileCompiling'"}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120

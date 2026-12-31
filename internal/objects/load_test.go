@@ -3,6 +3,7 @@ package objects
 // Load and assembly on a real small program, fast enough for every planted mistake.
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -11,13 +12,21 @@ import (
 	"testing"
 )
 
+func entries() string {
+	var b strings.Builder
+	for i := range 40 {
+		fmt.Fprintf(&b, "%d: \"v\",", i)
+	}
+	return b.String()
+}
+
 // smallProgram builds a program and gives what Load needs, the way snap collects it.
 func smallProgram(t *testing.T, constant string) Input {
 	t.Helper()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
 		"go.mod":  "module p\n\ngo 1.26\n",
-		"main.go": "package main\n\nvar tests = []string{\"a\"}\n\nvar v = []int{" + constant + "}\n\n//go:noinline\nfunc f() int { return v[0] + len(tests) }\n\nvar hook = f\n\nfunc init() { println() }\n\nfunc main() { println(hook()) }\n",
+		"main.go": "package main\n\nvar tests = []string{\"a\"}\n\nvar v = []int{" + constant + "}\n\n//go:noinline\nfunc f() int { return v[0] + len(tests) }\n\nvar hook = f\n\nfunc init() { println() }\n\nfunc main() { println(hook()) }\n\n//go:noinline\nfunc unused() int { return 7 }\n\n// A large map nobody reads: the linker leaves its start-up code out.\nvar big = map[int]string{" + entries() + "}\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644); err != nil {
 			t.Fatal(err)
@@ -109,5 +118,70 @@ func TestLoadRefusesTwoArchivesOfAPackage(t *testing.T) {
 	in.Deps = append(in.Deps, in.Deps[0])
 	if _, err := Load(in); err == nil {
 		t.Error("loaded")
+	}
+}
+
+func TestLoadEveryFunction(t *testing.T) {
+	in := smallProgram(t, "1")
+	p, err := Load(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(p.GoVersion, "go1") || !p.Has("runtime.mapinitnoop") {
+		t.Errorf("Go version %q, the linker's stand-in for start-up code: %v", p.GoVersion, p.Has("runtime.mapinitnoop"))
+	}
+	functions, err := elfFunctions(in.Program)
+	if err != nil || !slices.Contains(functions, "main.main") || slices.Contains(functions, "main.v") {
+		t.Error("the functions of the symbol table:", err)
+	}
+	for _, bad := range []string{"missing", filepath.Join(t.TempDir(), "x")} {
+		if _, err := elfFunctions(bad); err == nil {
+			t.Error("read", bad)
+		}
+	}
+	stripped := filepath.Join(t.TempDir(), "stripped")
+	cmd := exec.Command("go", "build", "-ldflags=-s", "-o", stripped, "cmd/buildid")
+	cmd.Env = in.Env
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	if _, err := elfFunctions(stripped); err == nil {
+		t.Error("a program without a symbol table was read")
+	}
+}
+
+// The order of the archives does not depend on the caller.
+func TestLoadSortsArchives(t *testing.T) {
+	in := smallProgram(t, "1")
+	slices.Reverse(in.Deps)
+	kept, err := link(&Program{}, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pkgs, _, err := readTables(append([]Archive{{"main", in.Main}}, in.Deps...), kept.keptNames, "")
+	if err != nil || !slices.IsSorted(pkgs) {
+		t.Error(pkgs, err)
+	}
+}
+
+// The linker gets the environment it is given, and what it says when it fails is passed on.
+func TestLoadRunsTheLinker(t *testing.T) {
+	in := smallProgram(t, "1")
+	t.Setenv("GOARCH", "amd64")
+	if _, err := Load(in); err != nil {
+		t.Error(err)
+	}
+	in.LdFlags = []string{"-nosuchflag"}
+	if _, err := Load(in); err == nil || !strings.Contains(err.Error(), "nosuchflag") {
+		t.Error("the linker's words are missing:", err)
+	}
+	// A linker whose words cannot be read is read to its end, so that it can finish.
+	fake := filepath.Join(t.TempDir(), "go")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\necho nonsense\nyes 'a -> b' | head -n 100000\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	in.Go = fake
+	if _, err := Load(in); err == nil || !strings.Contains(err.Error(), "nonsense") {
+		t.Error("a line that cannot be read:", err)
 	}
 }

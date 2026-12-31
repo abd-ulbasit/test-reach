@@ -1,1 +1,6 @@
 touched.go: `if p := &r.Procs[i]; p.Born < r.Seq {`: `<` in column 31 became `<=`	a process born in this record would be added a second time from the same record, into sets
+program.go: `a.memo[key] = r`: `a.memo[key] = r` in column 3 became ``	only a cache: a named symbol is worked out again and gives the same
+program.go: `if len(refs) > 0 {`: `>` in column 17 became `>=`	a symbol with no names to link gets nothing from link either way
+query.go: `if dot := strings.LastIndexByte(name, '.'); dot > slash {`: `>` in column 50 became `>=`	with the dot at the slash nothing is between them, so the same name is looked up twice
+query.go: `if ok || i >= reachLimit {`: `>=` in column 14 became `>`	a sixth name is inserted and cut off again at once
+query.go: `queued[to], queue = true, append(queue, to)`: `true` in column 24 became `false`	the mark only keeps a key from being queued twice, and a second visit adds nothing

@@ -173,3 +173,31 @@ func TestStripped(t *testing.T) {
 		}
 	}
 }
+
+func TestSplitLinkFlagsValues(t *testing.T) {
+	for _, flag := range strings.Fields("B E H I L R T buildid buildmode extar extld extldflags importcfg installsuffix k libgcc linkmode o pluginpath r tmpdir") {
+		words := []string{"-" + flag, "-X", "a.b=1"}
+		if vars, rest := SplitLinkFlags(words); len(vars) != 0 || !slices.Equal(rest, words) {
+			t.Errorf("-%s takes the next word: %v %v", flag, vars, rest)
+		}
+	}
+}
+
+func TestStrippedAfterOtherFlags(t *testing.T) {
+	for _, words := range [][]string{{"-v", "-s"}, {"-extldflags=a", "-s"}} {
+		if !Stripped(words) {
+			t.Errorf("%q strips", words)
+		}
+	}
+}
+
+func TestParseLinkerLinesAtTheEdges(t *testing.T) {
+	if _, _, err := splitEdge(" -> a -> b"); err == nil {
+		t.Error("an arrow at the start was not counted")
+	}
+	res, p := &linked{keptNames: keptNames{}}, &Program{}
+	long := strings.Repeat("x", 1<<17)
+	if err := res.parse(strings.NewReader("go:main.inittasks -> a..inittask\n_ -> "+long+"\n"), p); err != nil || !res.keptNames[long] {
+		t.Error("a long line:", err)
+	}
+}

@@ -12,7 +12,7 @@
 // the files that decide something and the tests that are fast:
 //
 //	go run scripts/mutate.go -pkg internal/objects -files diff.go,query.go,program.go,link.go,linker.go \
-//	  -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'
+//	  -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint|Assemble|Trim|NamesAre'
 //	go run scripts/mutate.go -pkg internal/snap -files report.go,tree.go \
 //	  -run 'Report|ExecutableBit|Tree|EditWhileCompiling'
 package main

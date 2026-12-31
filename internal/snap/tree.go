@@ -119,20 +119,20 @@ func (t *taker) add(tree map[string]Entry, file string) error {
 	if err != nil {
 		return err
 	}
-	e := Entry{Exec: info.Mode()&0o111 != 0}
+	e := Entry{}
 	switch {
 	case info.Mode()&fs.ModeSymlink != 0:
-		e.Type, e.Exec = "link", false
+		e.Type = "link"
 		if e.Target, err = os.Readlink(file); err != nil {
 			return err
 		}
 	case info.IsDir():
-		e.Type, e.Exec = "dir", false
+		e.Type = "dir"
 		if e.Names, err = names(file); err != nil {
 			return err
 		}
 	case info.Mode().IsRegular():
-		e.Type, e.Size = "file", info.Size()
+		e.Type, e.Size, e.Exec = "file", info.Size(), info.Mode()&0o111 != 0
 		if e.Hash, err = fileHash(file); err != nil {
 			return err
 		}
@@ -159,8 +159,7 @@ func names(dir string) ([]string, error) {
 			out = append(out, d.Name())
 		}
 	}
-	slices.Sort(out)
-	return out, nil
+	return out, nil // ReadDir gives them sorted
 }
 
 func fileHash(file string) (string, error) {
