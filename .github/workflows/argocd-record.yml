@@ -66,6 +66,7 @@ jobs:
           ORDER: ${{ matrix.order }}
       - run: |
           df -h /; sudo du -sh "$OUT"
+          echo "$ImageOS $ImageVersion $(uname -r)" | sudo tee "$OUT/machine"
           sudo tar -C "$OUT" --use-compress-program 'zstd -9 -T0' -cf /opt/reach-study/recorded.tar.zst .
           ls -l /opt/reach-study/recorded.tar.zst
         if: always()

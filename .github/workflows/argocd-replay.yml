@@ -59,7 +59,10 @@ jobs:
           for order in $ORDERS; do
             mkdir "rec-$order"
             gh run download -R "$GITHUB_REPOSITORY" "$RECORDINGS" -p "recorded-$order-*" -D "down-$order"
-            for f in "down-$order"/*/recorded.tar.zst; do tar -C "rec-$order" -xf "$f"; done
+            for f in "down-$order"/*/recorded.tar.zst; do
+              tar -C "rec-$order" -xf "$f"
+              { cat "rec-$order/machine" && rm "rec-$order/machine"; } >> "rec-$order/machine.txt" || echo "not noted" >> "rec-$order/machine.txt"
+            done
           done
           rm -rf down-*
           if [ -n "$SNAPSHOTS" ]; then
@@ -77,6 +80,8 @@ jobs:
           SNAPS: ${{ inputs.snapshots && 'snaps' || '' }}
         run: |
           set -- $ORDERS
+          mkdir -p "$RUNNER_TEMP/replayed"
+          { for order; do echo "recording $order: $(sort "$RUNNER_TEMP/rec-$order/machine.txt" | uniq -c)"; done; study/argocd/who.py "$RUNNER_TEMP"/rec-*; } | tee "$RUNNER_TEMP/replayed/who.txt"
           go build -o "$RUNNER_TEMP/replay" ./study/argocd/replay
           /usr/bin/time -v "$RUNNER_TEMP/replay" -commits "study/argocd/$COMMITS" -snaps "${SNAPS:+$RUNNER_TEMP/$SNAPS}" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$TIMES" -part "$PART" -o "$RUNNER_TEMP/replayed"
           gzip "$RUNNER_TEMP"/replayed/{answers,why,alone}.tsv

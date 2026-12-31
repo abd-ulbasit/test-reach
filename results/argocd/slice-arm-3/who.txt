@@ -1,0 +1,38 @@
+330 records
+
+servers that were not recorded
+  /dev/log                                                     git 4, bash 2, bc 2, cat 2, chmod 2, cut 2, dash 2, date 2, dpkg 2, dumpe2fs 2, env 2, expr 2, find 2, gawk 2, getopt 2, grep 2, id 2, mount 2, python3.12 2, run-parts 2, sort 2, sshd 2, stat 2, tr 2, uname 2, who 2
+  /run/dbus/system_bus_socket                                  git 4, bash 2, bc 2, cat 2, chmod 2, cut 2, dash 2, date 2, dpkg 2, dumpe2fs 2, env 2, expr 2, find 2, gawk 2, getopt 2, grep 2, id 2, mount 2, python3.12 2, run-parts 2, sort 2, sshd 2, stat 2, tr 2, uname 2, who 2
+  /run/systemd/userdb/io.systemd.DynamicUser                   git 4, bash 2, bc 2, cat 2, chmod 2, cut 2, dash 2, date 2, dpkg 2, dumpe2fs 2, env 2, expr 2, find 2, gawk 2, getopt 2, grep 2, id 2, mount 2, python3.12 2, run-parts 2, sort 2, sshd 2, stat 2, tr 2, uname 2, who 2
+  0.0.0.0:2222                                                 sshd 442, git 4, bash 2, bc 2, cat 2, chmod 2, cut 2, dash 2, date 2, dpkg 2, dumpe2fs 2, env 2, expr 2, find 2, gawk 2, getopt 2, grep 2, id 2, mount 2, python3.12 2, run-parts 2, sort 2, stat 2, tr 2, uname 2, who 2
+  127.0.0.1:2222                                               ssh 2
+  127.0.0.1:53                                                 argocd 1326, gpg-agent 482, gpg 457, git 283, dash 198, helm 110, kustomize 110, registry 9, git-remote-http 5, ssh 2
+  127.0.0.1:6443                                               argocd 1428, gpg-agent 432, gpg 230, kubectl 218, git 216, helm 110, kustomize 110, chmod 108, cp 108, e2e.test 108, goreman 108, mkdir 108, pgrep 108, dash 4
+  127.0.0.53:53                                                argocd 10, git 8, dash 4, gpg 4, git-remote-http 3, python3.12 2
+  140.82.112.3:443                                             argocd 2, git 2, dash 1, git-remote-http 1, gpg 1
+  140.82.112.4:443                                             argocd 2, git 2, dash 1, git-remote-http 1, gpg 1
+  140.82.113.4:443                                             argocd 2, dash 1, git 1, gpg 1
+  140.82.114.3:443                                             argocd 4, git 3, dash 1, git-remote-http 1, gpg 1
+  185.125.190.48:443                                           python3.12 2
+  185.125.190.49:443                                           python3.12 2
+  [2620:2d:4000:1::22]:443                                     python3.12 2
+  [2620:2d:4000:1::23]:443                                     python3.12 2
+  [::1]:2222                                                   ssh 2
+  [::1]:53                                                     argocd 1326, gpg-agent 482, gpg 457, git 283, dash 198, helm 110, kustomize 110, registry 9, git-remote-http 5, ssh 2
+  [::]:2222                                                    sshd 442, git 4, bash 2, bc 2, cat 2, chmod 2, cut 2, dash 2, date 2, dpkg 2, dumpe2fs 2, env 2, expr 2, find 2, gawk 2, getopt 2, grep 2, id 2, mount 2, python3.12 2, run-parts 2, sort 2, stat 2, tr 2, uname 2, who 2
+
+git's own folder
+  open .git/HEAD                                               git config --file 103
+  stat .git                                                    git config --file 103
+  stat .git/HEAD                                               git config --file 103
+  stat .git/commondir (not there)                              git config --file 103
+  stat .git/objects                                            git config --file 103
+  stat .git/refs                                               git config --file 103
+
+the folder dist
+  list                                                         kubectl 218
+  open                                                         kubectl 218
+
+programs under test, read as a file
+  github.com/argoproj/argo-cd/v3/cmd                           itself 766
+  github.com/argoproj/argo-cd/v3/test/e2e.test                 itself 110
