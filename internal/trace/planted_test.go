@@ -53,7 +53,7 @@ var mistakes = []planted{
 	{"files open for reading and writing at a mark", "openfiles.go", "flags&syscall.O_ACCMODE == syscall.O_WRONLY", "flags&syscall.O_ACCMODE != syscall.O_RDONLY"},
 	{"a link out of /proc, /sys, /dev or an ignored folder", "files.go", "return under(f.Path) && (len(f.Links) == 0 || under(f.Real))", "return under(f.Path)"},
 	{"a name that ends with a slash", "walk/walk.go", "if strings.HasSuffix(name, \"/\") {", "if false {"},
-	{"a removed file stays made", "syscalls.go", "if err == nil && !f.Missing {\n\t\t\tt.made.forget(f.Real)\n\t\t}", ""},
+	{"a removed file stays made", "syscalls.go", "if err == nil && !f.Missing {\n\t\t\tt.made.forget(f.Real)\n\t\t}", "_ = f"},
 	{"a file renamed over a made one stays made", "syscalls.go", "\tt.made.forget(dst.Real)\n", ""},
 	{"listeners of ended processes stay", "conns.go", "n.listeners = slices.DeleteFunc(n.listeners, func(l listener) bool { return l.sp == sp })", "_ = sp"},
 	{"UDP counts as heard", "conns.go", "stream = typ != syscall.SOCK_DGRAM", "stream = typ >= 0"},

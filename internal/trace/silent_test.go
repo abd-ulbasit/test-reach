@@ -227,23 +227,32 @@ func TestSilentWrittenByOutsider(t *testing.T) {
 	r.silent("rewritten", p).used("n").wantFile(t, p)
 }
 
-// TestSilentDaemon: a server that reads its settings, forks and lets the parent end, as sshd,
-// nginx and gpg-agent do. A later test uses the child.
+// TestSilentDaemon: a server that got its settings from its parent, which has ended. A later test
+// uses the server. In the first case the server is a fork, as sshd, nginx and gpg-agent are when
+// they go to the background. In the second a start script gives a setting as an argument.
 func TestSilentDaemon(t *testing.T) {
-	r := newRun(t)
-	p, bin := r.input(), env(t, "REACH_BIN")
-	daemon := `read x < ` + p + `; ( while [ ! -e ` + r.dir + `/go ]; do sleep 0.02; done; echo result $x; : > ` + r.dir + `/done ) &`
-	r.record(nil, "/bin/sh", "-c", bin+` mark -setup boot
-/bin/sh -c '`+daemon+`'
+	for name, start := range map[string]string{
+		"fork":         "read x < DIR/in/conf; set -- $x; ( . DIR/serve.sh ) &",
+		"start script": "read x < DIR/in/conf; /bin/sh DIR/serve.sh $x &",
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRun(t)
+			p, bin := r.input(), env(t, "REACH_BIN")
+			in := func(s string) string { return strings.ReplaceAll(s, "DIR", r.dir) }
+			os.WriteFile(r.dir+"/serve.sh", []byte(in("while [ ! -e DIR/go ]; do sleep 0.02; done; echo result $1; : > DIR/done\n")), 0o644)
+			r.record(nil, "/bin/sh", "-c", bin+` mark -setup boot
+/bin/sh -c '`+in(start)+`'
 `+bin+` mark one
-: > `+r.dir+`/go; while [ ! -e `+r.dir+`/done ]; do sleep 0.02; done
+`+in(": > DIR/go; while [ ! -e DIR/done ]; do sleep 0.02; done")+`
 `+bin+` mark two`)
-	r.got(content)
-	if len(r.named("two").Procs) == 0 || !strings.Contains(fmt.Sprintf("%+v", r.named("two").Procs), "/done") {
-		t.Fatalf("the daemon is not in the record: %+v", r.named("two").Procs)
+			r.got(content)
+			if !strings.Contains(fmt.Sprintf("%+v", r.named("two").Procs), "/done") {
+				t.Fatalf("the daemon is not in the record: %+v", r.named("two").Procs)
+			}
+			r.used("one").wantFile(t, p)
+			r.used("two").wantFile(t, p)
+		})
 	}
-	r.used("one").wantFile(t, p)
-	r.used("two").wantFile(t, p)
 }
 
 func TestSilentTypeList(t *testing.T) {

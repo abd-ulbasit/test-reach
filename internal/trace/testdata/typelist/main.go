@@ -36,7 +36,8 @@ func byName(name string) reflect.Type {
 
 func main() {
 	if len(os.Args) > 5 {
-		fmt.Println(other())
+		// Any program that can make map types has reflect.typesByString, and nearly all have it.
+		fmt.Println(other(), reflect.MapOf(reflect.TypeOf(0), reflect.TypeOf("")))
 	}
 	fmt.Println("result", byName("*main.secret").Elem().Field(0).Name)
 }

@@ -17,6 +17,7 @@ import (
 
 var goOn = make(chan bool)
 
+//go:noinline
 //export goInner
 func goInner() { <-goOn }
 
