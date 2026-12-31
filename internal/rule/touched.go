@@ -16,8 +16,8 @@ type touched struct {
 	types    map[string]map[string]bool // program -> names of types it looked up while running
 	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
 	builds   map[string]map[string]bool // program -> SHA-256 of the recorded build
-	selfRead map[string]bool            // programs that were read as a file, not only started
-	sources  map[source]bool            // the versions of the source that its recordings saw
+	selfRead map[string]struct{}        // programs that were read as a file, not only started
+	sources  map[source]struct{}        // the versions of the source that its recordings saw
 	files    map[fileUse]struct{}
 	env      map[string]struct{} // variables it asked for, "*" for all of them
 	starts   []map[string]string // what each recording began with, see record.Record.Env
@@ -41,7 +41,7 @@ type source struct{ commit, root string }
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]bool{}, sources: map[source]bool{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
+		selfRead: map[string]struct{}{}, sources: map[source]struct{}{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
@@ -56,7 +56,7 @@ func (t *touched) addFile(f record.File, programs mains) {
 	if list := programs[f.Real]; len(list) > 0 {
 		for main := range list {
 			if f.Op != record.Exec && f.Op != record.Stat {
-				t.selfRead[main] = true
+				t.selfRead[main] = struct{}{}
 			}
 		}
 		return
@@ -68,16 +68,16 @@ func (t *touched) addFile(f record.File, programs mains) {
 
 // mains tells for the path of a recorded program which one it is. It holds the programs of all
 // records together: a test may read a program that only another test starts.
-type mains map[string]map[string]bool
+type mains map[string]map[string]struct{}
 
 func mainsOf(recs []*record.Record) mains {
 	out := mains{}
 	for _, r := range recs {
 		for _, p := range r.Programs {
 			if out[p.Path] == nil {
-				out[p.Path] = map[string]bool{}
+				out[p.Path] = map[string]struct{}{}
 			}
-			out[p.Path][p.Main] = true
+			out[p.Path][p.Main] = struct{}{}
 		}
 	}
 	return out
@@ -182,7 +182,7 @@ func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 	t.runs++
 	t.millis += r.Millis
 	t.starts = append(t.starts, r.Env)
-	t.sources[source{r.Commit, r.Root}] = true
+	t.sources[source{r.Commit, r.Root}] = struct{}{}
 	if r.Status != record.Pass {
 		t.doubt(RowLastResult, "it ended with %q when recorded", r.Status)
 	}

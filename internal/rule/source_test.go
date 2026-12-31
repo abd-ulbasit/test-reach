@@ -170,3 +170,23 @@ func TestExcusedModuleListStillNamesWhoAsked(t *testing.T) {
 		t.Errorf("reasons are %q", got)
 	}
 }
+
+// A server that an earlier test started brings along what the recorder said about that time.
+func TestWarningWhileAnEarlierTestStartedTheServer(t *testing.T) {
+	for _, warned := range []bool{false, true} {
+		w := newWorld()
+		for _, i := range []int{1, 3} {
+			later := *w.recs[i]
+			later.Name, later.Seq = "TestB", 2
+			later.Procs = []record.Proc{{ID: 5, Exe: "/bin/helper", Born: 1}}
+			w.recs[i].Procs = append(w.recs[i].Procs, record.Proc{ID: 5, Exe: "/bin/helper", Born: 1})
+			if warned {
+				w.recs[i].Warnings = []string{"lost a process"}
+			}
+			w.recs = append(w.recs, &later)
+		}
+		if got := w.decide(t).Tests[1]; got.Test != "TestB" || got.Run != warned {
+			t.Errorf("warned %v: %s runs = %v because of %v", warned, got.Test, got.Run, got.Reasons)
+		}
+	}
+}
