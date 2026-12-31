@@ -39,5 +39,6 @@
   {"Row": "file", "What": "the program github.com/argoproj/argo-cd/v3/test/e2e.test, read as a file", "Why": "as above"},
   {"Row": "unknown", "What": "dist was read*", "Why": "kubectl lists the folders in PATH to find its plugins. dist holds the programs under test, which every version builds under the same names; the programs themselves are compared"}
  ],
+ "Isolated": "the study asks what single tests could be skipped if each one got fresh servers, Redis included, as in these recordings (run/record-one.sh). The cluster stays the same one: Argo CD's tests delete what earlier ones made there before they begin (EnsureCleanState). Argo CD's own CI shares servers within each parallel job; for that, sum.py gives the column 'shared servers', where all of the tests run if one does",
  "MinRecordings": 2
 }
