@@ -9,6 +9,8 @@ git config --global user.email toy@example.com
 git config --global init.defaultBranch main
 
 failed=0
+# The container runs as root; whoever started it must be able to read the output.
+trap 'chmod -R a+rX /out' EXIT
 save() { # file, then the command; the file ends with the exit code
 	local file=$1 code=0
 	shift
