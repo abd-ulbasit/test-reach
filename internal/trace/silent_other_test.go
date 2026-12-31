@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -159,6 +160,28 @@ func TestEscape(t *testing.T) {
 	p := r.input()
 	r.record([]string{"-name", "n"}, filepath.Join(env(t, "REACH_TD"), "silent"), "escape", p)
 	r.got(fmt.Sprintf("child ended with %d", int(syscall.ENOSYS)))
+}
+
+// TestSilentCallerDuringStackCheck: a function that called another one is running, in whatever
+// state the callee is. On ARM a callee that finds its stack too small, or that is asked to stop,
+// calls runtime.morestack, and for a moment only register R3 says who called it.
+func TestSilentCallerDuringStackCheck(t *testing.T) {
+	r := newRun(t)
+	r.record(nil, r.armed("silent"), "caller", "")
+	r.got("true")
+	r.noWarnings()
+	missing := map[string]int{}
+	for _, rec := range r.recs[1:401] {
+		live := r.one(rec, "silent").Live
+		for _, f := range []string{"main.caller0", "main.caller1"} {
+			if !slices.Contains(live, f) {
+				missing[f]++
+			}
+		}
+	}
+	if len(missing) > 0 {
+		silent(t, "functions that ran all the time are missing at some of 400 marks: %v", missing)
+	}
 }
 
 func TestSuspendedIterator(t *testing.T) {

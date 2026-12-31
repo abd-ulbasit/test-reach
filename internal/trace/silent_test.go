@@ -50,6 +50,7 @@ var knownGaps = map[string]bool{
 	"TestSilentPipeFromOutside":             true,
 	"TestSilentTypeList":                    true,
 	"TestSilentSecondDoor":                  true,
+	"TestSilentCallerDuringStackCheck":      true, // on ARM, and only now and then
 	"TestSilentCode":                        true,
 	"TestSilentCallsOutsideTheTable/chmod":  true,
 	"TestSilentCallsOutsideTheTable/msgget": true,
