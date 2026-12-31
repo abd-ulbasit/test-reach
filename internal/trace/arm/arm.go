@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime/debug"
 	"slices"
 	"sort"
 	"strings"
@@ -57,6 +58,12 @@ func build(in string) (*Index, []byte, error) {
 	}
 	if v := info.GoVersion; !strings.HasPrefix(v, "go1.26") && !strings.HasPrefix(v, "go1.27") {
 		return nil, nil, fmt.Errorf("built with %s: the stack layout is only known for go1.26 and go1.27", v)
+	}
+	// The recorder reads the arguments of a few functions, such as syscall.Getenv, when they are
+	// called. With a profile the compiler copies even large functions into their callers, and
+	// then nothing is called.
+	if slices.ContainsFunc(info.Settings, func(s debug.BuildSetting) bool { return s.Key == "-pgo" }) {
+		return nil, nil, fmt.Errorf("built with a profile, which can hide what the program asks for: build it with -pgo=off")
 	}
 	f, err := elf.NewFile(bytes.NewReader(img))
 	if err != nil {
