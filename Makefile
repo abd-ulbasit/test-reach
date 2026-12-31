@@ -12,6 +12,7 @@ lint:
 PKG ?= ./...
 test:
 	go test -count=1 -timeout 20m $(PKG)
+	python3 study/argocd/older_test.py
 
 # Breaks the rule in small ways and expects a test to notice each one.
 mutate:

@@ -22,7 +22,7 @@ jobs:
         part:
           - {name: lint, run: make lint}
           - {name: mutate, run: make mutate}
-          - {name: rule, run: 'make test PKG="./internal/rule/... ./internal/record/... ./cmd/... ./bench/..."'}
+          - {name: rule, run: 'make test PKG="./internal/rule/... ./internal/record/... ./cmd/... ./bench/... ./study/..."'}
           - {name: objects, run: make test PKG=./internal/objects/...}
           - {name: snap, run: make test PKG=./internal/snap/...}
           - {name: trace, run: 'make test PKG="./internal/trace/... ./internal/textid/..."'}
