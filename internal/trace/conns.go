@@ -11,48 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"unsafe"
 
 	"testreach/internal/record"
 )
-
-type listener struct {
-	sp   *space
-	ip   net.IP // nil for a unix socket
-	addr string // port, or socket path
-}
-
-// network knows where recorded processes listen.
-type network struct{ listeners []listener }
-
-func (n *network) closed(sp *space) {
-	n.listeners = slices.DeleteFunc(n.listeners, func(l listener) bool { return l.sp == sp })
-}
-
-// heard reports whether a recorded process listens where a stream connection goes.
-func (n *network) heard(ip net.IP, addr string) bool {
-	for _, l := range n.listeners {
-		switch {
-		case l.addr != addr || (ip == nil) != (l.ip == nil):
-		case ip == nil, l.ip.Equal(ip) && ourHost(ip):
-			return true
-		case l.ip.IsUnspecified() && ourHost(ip) && (l.ip.To4() == nil || ip.To4() != nil):
-			return true
-		}
-	}
-	return false
-}
-
-func ourHost(ip net.IP) bool {
-	if ip.IsLoopback() || ip.IsUnspecified() {
-		return true
-	}
-	addrs, _ := net.InterfaceAddrs()
-	return slices.ContainsFunc(addrs, func(a net.Addr) bool {
-		n, ok := a.(*net.IPNet)
-		return ok && n.IP.Equal(ip)
-	})
-}
 
 // dup gets our own descriptor for a socket of a traced process.
 func dup(tgid, fd int) (int, error) {
@@ -67,17 +28,6 @@ func dup(tgid, fd int) (int, error) {
 		return -1, e
 	}
 	return int(n), nil
-}
-
-// sockName is the address a listening socket is bound to, as the kernel stores it.
-func sockName(fd int) ([]byte, error) {
-	b := make([]byte, 128)
-	n := uint32(len(b))
-	_, _, e := syscall.Syscall(syscall.SYS_GETSOCKNAME, uintptr(fd), uintptr(unsafe.Pointer(&b[0])), uintptr(unsafe.Pointer(&n)))
-	if e != 0 {
-		return nil, fmt.Errorf("getsockname: %w", e)
-	}
-	return b[:min(n, 128)], nil
 }
 
 // address reads a socket address. ok is false for kinds that reach no other process.
@@ -162,24 +112,64 @@ func (t *tracer) reach(sp *space, tid, fd int, at, n uint64, connect bool) error
 	stream := false
 	if connect {
 		s, err := dup(sp.tgid, fd)
+		if err == syscall.EBADF {
+			return nil // the call fails
+		}
 		if err != nil {
-			return nil // a bad descriptor
+			return fmt.Errorf("its socket could not be looked at: %w", err)
 		}
 		typ, _ := syscall.GetsockoptInt(s, syscall.SOL_SOCKET, syscall.SO_TYPE)
 		syscall.Close(s)
 		stream = typ != syscall.SOCK_DGRAM
 	}
 	if ip == nil {
-		if !strings.HasPrefix(addr, "@") && !strings.HasPrefix(addr, "/") {
-			addr = cwdJoin(tid, addr)
+		return t.reachUnix(sp, tid, addr, stream)
+	}
+	c := record.Conn{Addr: net.JoinHostPort(ip.String(), addr)}
+	if stream && ourHost(ip) {
+		who, err := t.net.tcp(tid, ip, addr)
+		if err != nil {
+			return err
 		}
-		if addr == t.sock {
-			return nil
+		c.Recorded, c.Nobody = who == recorded, who == nobody && refused(tid, ip, addr)
+	}
+	sp.proc.Conn(c)
+	return nil
+}
+
+// reachUnix: the socket may be a file. If it is not there, that is all the program learns.
+func (t *tracer) reachUnix(sp *space, tid int, addr string, stream bool) error {
+	c := record.Conn{Addr: addr}
+	if strings.HasPrefix(addr, "@") {
+		if stream {
+			who, err := t.net.abstract(tid, addr)
+			if err != nil {
+				return err
+			}
+			c.Recorded, c.Nobody = who == recorded, who == nobody
 		}
-		sp.proc.Conn(record.Conn{Addr: addr, Recorded: stream && t.net.heard(nil, addr)})
+		sp.proc.Conn(c)
 		return nil
 	}
-	sp.proc.Conn(record.Conn{Addr: net.JoinHostPort(ip.String(), addr), Recorded: stream && t.net.heard(ip, addr)})
+	if !strings.HasPrefix(addr, "/") {
+		addr = cwdJoin(tid, addr)
+		c.Addr = addr
+	}
+	if addr == t.sock {
+		return nil
+	}
+	res, f, err := t.look(tid, record.Stat, addr, true)
+	if err != nil {
+		return err
+	}
+	if f.Missing {
+		if !t.ignored(f) {
+			t.note(sp, f, nil)
+		}
+		return nil
+	}
+	c.Recorded = stream && t.net.file(tid, inodeOf(res.Info))
+	sp.proc.Conn(c)
 	return nil
 }
 
@@ -197,23 +187,24 @@ func (t *tracer) listen(sp *space, tid, fd int) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("its socket could not be looked at: %w", err)
 	}
 	defer syscall.Close(s)
-	b, err := sockName(s)
-	if err != nil {
+	var st syscall.Stat_t
+	if err := syscall.Fstat(s, &st); err != nil {
+		return fmt.Errorf("fstat of a socket: %w", err)
+	}
+	t.net.sockets[st.Ino] = true
+	bound, err := boundFile(tid, st.Ino)
+	if err != nil || bound == "" {
 		return err
 	}
-	ip, addr, ok, err := address(b)
-	if !ok || err != nil {
-		return err
+	if !strings.HasPrefix(bound, "/") {
+		bound = cwdJoin(tid, bound)
 	}
-	if ip == nil && !strings.HasPrefix(addr, "@") && !strings.HasPrefix(addr, "/") {
-		addr = cwdJoin(tid, addr)
+	res, f, err := t.look(tid, record.Stat, bound, true)
+	if err == nil && !f.Missing {
+		t.net.files[inodeOf(res.Info)] = st.Ino
 	}
-	if addr == "0" {
-		return fmt.Errorf("listening on a port that is not chosen yet")
-	}
-	t.net.listeners = append(t.net.listeners, listener{sp, ip, addr})
-	return nil
+	return err
 }

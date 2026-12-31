@@ -29,6 +29,14 @@ func idOf(info os.FileInfo) fileID {
 	return fileID{uint64(s.Dev), s.Ino, s.Size, s.Ctim.Nano()}
 }
 
+// inode names a file while something holds it open, whatever happens to its name and content.
+type inode struct{ dev, ino uint64 }
+
+func inodeOf(info os.FileInfo) inode {
+	s := info.Sys().(*syscall.Stat_t)
+	return inode{uint64(s.Dev), s.Ino}
+}
+
 func identify(path string) (fileID, error) {
 	info, err := os.Stat(path)
 	if err != nil {

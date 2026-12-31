@@ -4,8 +4,10 @@ package trace
 
 import (
 	"os"
+	"strconv"
 	"syscall"
 
+	"testreach/internal/record"
 	"testreach/internal/trace/arm"
 	"testreach/internal/trace/book"
 )
@@ -14,17 +16,23 @@ import (
 type space struct {
 	tgid     int
 	mem      *os.File
-	prog     *program     // nil: not looked inside
-	bias     uint64       // where the program was loaded, minus where it was linked
-	proc     *book.Proc   // nil: the recorder's own helper, not recorded
-	restored map[int]bool // functions whose trap is gone until the next mark
+	prog     *program        // nil: not looked inside
+	bias     uint64          // where the program was loaded, minus where it was linked
+	proc     *book.Proc      // nil: the recorder's own helper, not recorded
+	restored map[int]bool    // functions whose trap is gone until the next mark
+	watched  map[string]bool // paths it asked to be told about
+}
+
+// ending reports whether the process has given its memory back already. It runs no more code of
+// its own then, so nothing is lost if that memory can not be read or written.
+func (sp *space) ending() bool {
+	_, err := os.Readlink("/proc/" + strconv.Itoa(sp.tgid) + "/exe")
+	return err != nil
 }
 
 type program struct {
 	id string
 	ix *arm.Index
-	// typesByName is false if the function that looks types up is inlined or renamed.
-	typesByName bool
 }
 
 type thread struct {
@@ -55,8 +63,10 @@ type tracer struct {
 	programs map[string]*program        // by the armed file's hash
 	files    *files
 	made     made
-	written  made // every path a recorded process could have written content to
-	net      *network
+	written  made                              // every path a recorded process could have written content to
+	gone     map[inode]bool                    // files that lost their name: was it a recorded process that made them?
+	through  map[string]map[string]record.File // for an opened file, the paths with links that led to it
+	net      network
 	marker   marker
 	root     int // pid of the command
 	rootExit int
@@ -91,7 +101,7 @@ func (t *tracer) newSpace(tgid int) *space {
 	if err != nil {
 		t.warn("open memory of process %d: %v", tgid, err)
 	}
-	return &space{tgid: tgid, mem: mem, restored: map[int]bool{}}
+	return &space{tgid: tgid, mem: mem, restored: map[int]bool{}, watched: map[string]bool{}}
 }
 
 // drop forgets a thread. When it was the last one of its process, the process has ended.
@@ -108,7 +118,6 @@ func (t *tracer) drop(tid int) {
 		}
 	}
 	sp.proc.End()
-	t.net.closed(sp)
 	if sp.mem != nil {
 		sp.mem.Close()
 	}

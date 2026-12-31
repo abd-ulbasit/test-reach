@@ -17,8 +17,12 @@ import (
 )
 
 // openFiles records what a living process holds open or has mapped. Reading through such a
-// handle leaves no system call that the recorder stops at.
-func (t *tracer) openFiles(sp *space) {
+// handle leaves no system call that the recorder stops at. start: this is what the caller of
+// reach handed to the command.
+func (t *tracer) openFiles(sp *space, start bool) {
+	for name := range sp.watched {
+		t.watch(sp, sp.tgid, name)
+	}
 	dir := "/proc/" + strconv.Itoa(sp.tgid)
 	fds, err := os.ReadDir(dir + "/fd")
 	if err != nil {
@@ -30,8 +34,9 @@ func (t *tracer) openFiles(sp *space) {
 	for _, fd := range fds {
 		link := dir + "/fd/" + fd.Name()
 		name, err := os.Readlink(link)
-		if err != nil || !strings.HasPrefix(name, "/") {
-			continue // closed meanwhile, or a pipe, socket or the like
+		pipe := strings.HasPrefix(name, "pipe:") || strings.HasPrefix(name, "socket:")
+		if err != nil || !strings.HasPrefix(name, "/") && !pipe {
+			continue // closed meanwhile, or a timer or the like
 		}
 		info, err := os.ReadFile(dir + "/fdinfo/" + fd.Name())
 		_, rest, _ := bytes.Cut(info, []byte("flags:\t"))
@@ -40,14 +45,22 @@ func (t *tracer) openFiles(sp *space) {
 		if err == nil && err2 == nil && flags&syscall.O_ACCMODE == syscall.O_WRONLY {
 			continue // nothing can be read through it
 		}
-		t.held(sp, name, link)
+		switch {
+		case !pipe:
+			t.held(sp, name, link)
+		case start: // later on, pipes and sockets come from recorded calls
+			sp.proc.Stick("its descriptor %s is a %s from outside: what comes through it is not recorded", fd.Name(), name)
+		}
 	}
 	maps, err := os.ReadFile(dir + "/maps")
 	if err != nil {
 		sp.proc.Stick("its mapped files could not be listed: %v", err)
 		return
 	}
-	exe, _ := os.Readlink(dir + "/exe") // "" is no name of a file
+	exe := "" // no name of a file
+	if sp.prog != nil {
+		exe, _ = os.Readlink(dir + "/exe")
+	}
 	from, to := image(dir)
 	done := map[string]bool{}
 	for _, line := range strings.Split(string(maps), "\n") {
@@ -56,8 +69,8 @@ func (t *tracer) openFiles(sp *space) {
 			continue
 		}
 		name := strings.Join(f[5:], " ")
-		if at := start(f[0]); name == exe && from <= at && at < to {
-			continue // the kernel put the program there to run it, and the record says that it ran
+		if at := firstOf(f[0]); name == exe && from <= at && at < to {
+			continue // the kernel put the program there to run it, and its functions are recorded
 		}
 		if !done[name] {
 			done[name] = true
@@ -85,8 +98,8 @@ func image(procDir string) (from, to uint64) {
 	return from / page * page, to
 }
 
-// start is the first address of a line in /proc/PID/maps, or 0.
-func start(addresses string) uint64 {
+// firstOf is the first address of a line in /proc/PID/maps, or 0.
+func firstOf(addresses string) uint64 {
 	first, _, _ := strings.Cut(addresses, "-")
 	n, _ := strconv.ParseUint(first, 16, 64)
 	return n
@@ -99,11 +112,14 @@ func (t *tracer) held(sp *space, name, link string) {
 	if open == "" {
 		open = rootOf(sp.tgid) + real
 	}
-	f := record.File{Op: record.Open, Path: real, Real: real, Made: t.made[real], Missing: deleted}
+	f := record.File{Op: record.Open, Path: real, Real: real, Made: t.made[real]}
 	if t.ignored(f) {
 		return
 	}
 	info, err := os.Stat(open)
+	if deleted { // the name may belong to another file now
+		f.Made = err == nil && t.gone[inodeOf(info)]
+	}
 	if err != nil {
 		if !f.Made {
 			sp.proc.Stick("%s is in use but can not be read: %v", name, err)
@@ -128,4 +144,10 @@ func (t *tracer) held(sp *space, name, link string) {
 		}
 	}
 	sp.proc.File(f, sum)
+	if !deleted {
+		for _, g := range t.through[real] {
+			g.Op = f.Op
+			sp.proc.File(g, sum)
+		}
+	}
 }

@@ -10,6 +10,7 @@ import (
 	"syscall"
 
 	"testreach/internal/record"
+	"testreach/internal/trace/walk"
 )
 
 const (
@@ -39,7 +40,7 @@ func (t *tracer) syscall(th *thread) {
 	}
 	c, ok := syscalls[nr]
 	if !ok {
-		sp.proc.Stick("stopped at system call %d that is not in the table", nr)
+		sp.proc.Stick("used system call %d, which is not followed", nr)
 		return
 	}
 	switch c.kind {
@@ -115,6 +116,10 @@ func (t *tracer) paths(th *thread, c call, args [6]uint64) error {
 		if err != nil {
 			return err
 		}
+		const inRoot = 0x10
+		if resolve, err := load(sp.mem, args[2]+16); err != nil || resolve&inRoot != 0 {
+			return fmt.Errorf("%s was opened with a folder as the root, which is not followed", name)
+		}
 		t.open(sp, tid, name, how)
 	case kCreat:
 		t.open(sp, tid, name, syscall.O_CREAT|syscall.O_WRONLY|syscall.O_TRUNC)
@@ -123,6 +128,9 @@ func (t *tracer) paths(th *thread, c call, args [6]uint64) error {
 		t.file(sp, tid, record.Stat, name, follow)
 	case kLink:
 		t.file(sp, tid, record.Readlink, name, false)
+	case kWatch:
+		sp.watched[name] = true
+		t.watch(sp, tid, name)
 	case kExec:
 		th.script = t.file(sp, tid, record.Exec, name, true)
 	default:
@@ -134,26 +142,16 @@ func (t *tracer) paths(th *thread, c call, args [6]uint64) error {
 // change records the calls that make, move or remove names.
 func (t *tracer) change(th *thread, c call, args [6]uint64, name string) error {
 	sp, tid := th.sp, th.tid
-	write := func(n string, follow bool) (record.File, error) {
-		_, f, err := t.look(tid, record.Write, n, follow)
-		if err == nil && !t.ignored(f) {
-			sp.proc.File(f, nil)
-		}
-		return f, err
-	}
 	switch c.kind {
 	case kChange:
-		_, err := write(name, true)
+		_, _, err := t.write1(sp, tid, name, true)
 		return err
 	case kMkdir:
-		f, err := write(name, false)
-		if err == nil && f.Missing {
-			t.made[f.Real] = true
-		}
-		return err
+		return t.create(sp, tid, name)
 	case kRemove:
-		f, err := write(name, false)
+		res, f, err := t.write1(sp, tid, name, false)
 		if err == nil && !f.Missing {
+			t.gone[inodeOf(res.Info)] = f.Made
 			t.made.forget(f.Real)
 		}
 		return err
@@ -163,29 +161,72 @@ func (t *tracer) change(th *thread, c call, args [6]uint64, name string) error {
 		return err
 	}
 	if c.kind == kSymlink { // name is the link's text, to is where the link is made
-		f, err := write(to, false)
-		if err == nil && f.Missing {
-			t.made[f.Real] = true
-		}
+		return t.create(sp, tid, to)
+	}
+	var flags uint64
+	if c.name == "renameat2" {
+		flags = args[4]
+	}
+	return t.rename(sp, tid, c.kind, name, to, flags)
+}
+
+// write1 records that a path is written to, made or removed.
+func (t *tracer) write1(sp *space, tid int, name string, follow bool) (walk.Result, record.File, error) {
+	res, f, err := t.look(tid, record.Write, name, follow)
+	if err == nil && !t.ignored(f) {
+		sp.proc.File(f, nil)
+	}
+	return res, f, err
+}
+
+// create records a call that makes a name and is refused if there is one: the program then
+// learns that it was there, and made nothing.
+func (t *tracer) create(sp *space, tid int, name string) error {
+	_, f, err := t.look(tid, record.Write, name, false)
+	if err != nil {
 		return err
 	}
-	src := t.file(sp, tid, record.Stat, name, false)
-	dst, err := write(to, false)
-	if err != nil || src == nil || src.f.Missing {
+	if !f.Missing {
+		f.Op = record.Stat
+	} else {
+		t.made[f.Real] = true
+	}
+	if !t.ignored(f) {
+		sp.proc.File(f, nil)
+	}
+	return nil
+}
+
+// rename also does hard links: both give a file a second name, and a rename takes the first away.
+func (t *tracer) rename(sp *space, tid int, k kind, from, to string, flags uint64) error {
+	const noReplace, exchange = 1, 2
+	if flags&exchange != 0 {
+		return fmt.Errorf("two names were exchanged, which is not followed: %s and %s", from, to)
+	}
+	src := t.file(sp, tid, record.Stat, from, false)
+	res, dst, err := t.look(tid, record.Write, to, false)
+	if err != nil {
 		return err
 	}
-	wasMade := src.f.Made
-	if t.written[src.f.Real] {
-		t.written[dst.Real] = true
+	if !dst.Missing && (k == kHard || flags&noReplace != 0) {
+		dst.Op = record.Stat // refused
 	}
-	if c.kind == kRename {
-		write(name, false)
-		t.made.forget(src.f.Real)
+	if !t.ignored(dst) {
+		sp.proc.File(dst, nil)
 	}
-	t.made.forget(dst.Real)
-	if wasMade {
-		t.made[dst.Real] = true
+	if src == nil || src.f.Missing || dst.Op == record.Stat {
+		return nil
 	}
+	if !dst.Missing {
+		t.gone[inodeOf(res.Info)] = dst.Made
+	}
+	if k == kRename {
+		t.write1(sp, tid, from, false)
+		t.made.move(src.f.Real, dst.Real)
+		t.written.move(src.f.Real, dst.Real)
+		return nil
+	}
+	t.made[dst.Real], t.written[dst.Real] = src.f.Made, t.written[src.f.Real]
 	return nil
 }
 
@@ -202,4 +243,16 @@ func (t *tracer) list(sp *space, tid, fd int) {
 		return
 	}
 	t.file(sp, tid, record.List, strings.TrimSuffix(name, " (deleted)"), false)
+}
+
+// watch records that a program asked to be told of changes at a path. It learns the names of new
+// files in a folder that way, so this counts as listing it.
+func (t *tracer) watch(sp *space, tid int, name string) {
+	if t.file(sp, tid, record.Stat, name, true) == nil {
+		return
+	}
+	res, f, err := t.look(tid, record.List, name, true)
+	if err == nil && !f.Missing && res.Info.IsDir() {
+		sp.proc.File(f, nil)
+	}
 }

@@ -1,0 +1,30 @@
+Mutation run 53023287521 on commit 6fac8a7, GitHub, 31 December 2026. A change that ran into the time limit counts as noticed.
+
+== rule
+HUNG      files.go: `p = folder`: `p = folder` in column 3 became ``
+allowed   touched.go: `if p := &r.Procs[i]; p.Born < r.Seq {`: `<` in column 31 became `<=` (a process born in this record would be added a second time from the same record, into sets)
+372 changes: 370 caught, 1 ran into the time limit, 1 allowed, 0 survived
+
+== snap
+HUNG      tree.go: `if name == "" {`: `==` in column 11 became `!=`
+HUNG      tree.go: `continue`: `continue` in column 4 became ``
+96 changes: 94 caught, 2 ran into the time limit, 0 allowed, 0 survived
+
+== objects-diff
+allowed   query.go: `if dot := strings.LastIndexByte(name, '.'); dot > slash {`: `>` in column 50 became `>=` (with the dot at the slash nothing is between them, so the same name is looked up twice)
+HUNG      query.go: `if ok || i >= reachLimit {`: `||` in column 9 became `&&`
+allowed   query.go: `if ok || i >= reachLimit {`: `>=` in column 14 became `>` (a sixth name is inserted and cut off again at once)
+allowed   query.go: `queued[to], queue = true, append(queue, to)`: `true` in column 24 became `false` (the mark only keeps a key from being queued twice, and a second visit adds nothing)
+HUNG      query.go: `queue, queued[key] = queue[:len(queue)-1], false`: `queue, queued[key] = queue[:len(queue)-1], false` in column 3 became ``
+HUNG      query.go: `queue = queue[1:]`: `queue = queue[1:]` in column 3 became ``
+HUNG      query.go: `seen[u] = true`: `seen[u] = true` in column 5 became ``
+HUNG      query.go: `seen[u] = true`: `true` in column 15 became `false`
+98 changes: 90 caught, 5 ran into the time limit, 3 allowed, 0 survived
+
+== objects-link
+HUNG      linker.go: `io.Copy(io.Discard, out)`: `io.Copy(io.Discard, out)` in column 2 became ``
+HUNG      linker.go: `again = false`: `again = false` in column 3 became ``
+HUNG      linker.go: `again = false`: `false` in column 11 became `true`
+allowed   program.go: `a.memo[key] = r`: `a.memo[key] = r` in column 3 became `` (only a cache: a named symbol is worked out again and gives the same)
+allowed   program.go: `if len(refs) > 0 {`: `>` in column 17 became `>=` (a symbol with no names to link gets nothing from link either way)
+211 changes: 206 caught, 3 ran into the time limit, 2 allowed, 0 survived

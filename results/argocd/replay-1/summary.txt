@@ -1,0 +1,26 @@
+commits: 100, tests in each: 55
+
+share of the test time that could be skipped, all commits of a kind together
+kind           commits   fitted  as it is  Go, test program  Go, all programs  nothing skipped  all skipped
+code                71     0.0%      0.0%             22.5%             19.7%               71            0
+library             27     0.0%      0.0%              3.7%              0.0%               27            0
+code+library         2     0.0%      0.0%              0.0%              0.0%                2            0
+all                100     0.0%      0.0%             17.0%             14.0%              100            0
+
+stop rule 2, on the 0 commits where some tests run and some do not:
+  0 skips from one recording alone, 0 of them refused by the other
+
+reason that comes up for the most tests, by commit
+    43 commits  code         file
+    27 commits  library      build-info
+    11 commits  code         data
+    10 commits  code         build
+     7 commits  code         outside-server
+     2 commits  code+library build-info
+
+leading reason of each test that runs (commit and test pairs)
+    2077  file
+    1595  build-info
+    1271  data
+     550  build
+       7  outside-server

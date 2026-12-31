@@ -74,7 +74,7 @@ func (t *tracer) mark() error {
 	seen := map[*space]bool{}
 	for _, th := range t.threads {
 		if !seen[th.sp] && th.sp.proc != nil {
-			t.openFiles(th.sp)
+			t.openFiles(th.sp, false)
 		}
 		seen[th.sp] = true
 	}

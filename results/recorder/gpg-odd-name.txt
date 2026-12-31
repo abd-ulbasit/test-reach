@@ -1,0 +1,11 @@
+Odd file names in the recordings: does gpg ask for them, or does the recorder read wrong memory?
+Run 53026548368, GitHub ARM machine, 31 December 2026, one Argo CD test. Argo CD starts five servers that each run
+gpg --gen-key on the same folder at the same moment.
+
+What the kernel says the stopped process asked for (/proc/PID/syscall: number, arguments, stack, instruction):
+ODDCALL 48 0xffffffffffffff9c 0xab9320e80050 0x2 0x1 0x0 0x0 0xffffe8a9be80 0xfff1befbc24c
+What the recorder noted at the same stop:
+ODD faccessat "/opt/reach-study/argo-cd/\x10\x01\xe8 \x93\xab" args [ffffffffffffff9c ab9320e80050 2 1 0 0] tid 34741 space 34741 /usr/bin/gpg
+
+Call 48 is faccessat, so gpg itself asks. The six bytes are the address of a lock that gpg made earlier
+(its file is .#lk0x...). gpg uses a name after its memory was given to something else. The recorder is right.

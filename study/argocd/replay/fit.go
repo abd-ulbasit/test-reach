@@ -11,16 +11,17 @@ import (
 // The recordings are of one version, and most commits are older. Taken as they are, a test runs
 // whenever it entered a function that the older version does not have yet. That is safe, and it
 // makes the older commits look worse than they would with a recording of their own. So every
-// commit is asked twice: with the recordings as they are, and with recordings fitted to it.
-// Neither is what a recording of that very version would say; the report must give both.
+// commit is asked three times: with the recordings as they are, and with recordings fitted to it,
+// where functions that only the older version has count as entered by all, or by nobody. What a
+// recording of that very version would say is not known. The report must give all three.
 
 // fit makes the recordings speak about an older version. A function that it does not have was not
-// entered then. A function that it has and the recorded version has not counts as entered by every
-// test that used the program, because nobody could watch it.
-func fit(recs []*record.Record, old, recorded *snap.Snapshot) []*record.Record {
+// entered then. Nobody could watch a function that it has and the recorded version has not: with
+// unwatchedRan such a function counts as entered by every test that used the program.
+func fit(recs []*record.Record, old, recorded *snap.Snapshot, unwatchedRan bool) []*record.Record {
 	unwatched := map[string][]string{}
 	for main, p := range old.Programs {
-		if now := recorded.Programs[main]; now != nil {
+		if now := recorded.Programs[main]; now != nil && unwatchedRan {
 			unwatched[main] = missing(p, now)
 		}
 	}

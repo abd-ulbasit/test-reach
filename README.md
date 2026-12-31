@@ -10,23 +10,32 @@ The hard part is not skipping much. It is never skipping a test that would have 
 
 | Part | What it does | State |
 |---|---|---|
-| `internal/rule` | Decides, one row per kind of difference | Written. About 110 cases, and a check that breaks the rule in 307 small ways: 306 noticed, 1 harmless with its reason ([output](results/mutation-rule.txt)) |
-| `internal/objects`, `internal/snap` | Describe one version of a project, down to each function, variable, file and link | Being written |
-| `internal/trace` | Runs programs with a trap at every function and logs files, folders, links, programs, environment and servers (Linux) | Being written |
-| `bench` | Plants changes, some made to fool the rule, and counts wrong skips | Being written |
+| `internal/rule` | Decides, one row per kind of difference | Works. Two independent reviews found holes, all repaired, each with a test |
+| `internal/objects`, `internal/snap` | Describe one version of a project, down to each function, variable, file and link | Work, on ARM and x86. Tried on etcd and Argo CD |
+| `internal/trace` | Runs programs with a trap at every function and logs files, folders, links, programs, environment and servers (Linux) | Works, on ARM and x86. An independent review is under way |
+| `bench` | Plants changes, some made to fool the rule, and counts wrong skips | Works. First short round done, see below |
 | `study/argocd` | The newest 100 Argo CD commits that its own CI tests, and the settings for them | Chosen before any result. See the dates of the commits |
-| `study/argocd/run`, `study/etcd` | Scripts that run and record the end-to-end tests of Argo CD and etcd | Written, never run |
+| `study/argocd/run`, `study/etcd` | Scripts that run and record the end-to-end tests of Argo CD and etcd | Work on GitHub's ARM machines |
+
+`scripts/mutate.go` changes the deciding code in 777 small ways ([output](results/mutation.txt)). Each change must make a test fail or be on a [short list](scripts/mutate-allowed.txt) with its reason.
+
+## Results so far
+
+- **Planted changes, short round** ([report](results/bench/quick-round1/report.txt)): 40 random changes in a toy project, 32 broke a test, none was missed. With so few, the true share of misses can still be up to 8.9%. Of 79 traps made by hand, 71 broke a test and **one was missed**: a test left something behind in a shared server and that broke a later test. The design names this gap.
+- **Two recordings of 55 Argo CD tests** ([report](results/argocd/slice-arm-2/agree.txt)): for a middle test, 0.7% of the functions show up in only one of the two. The worst test has 3.9%.
 
 ## What is not tested
 
-- Nobody has reviewed the recorder, the snapshots or the benchmark yet.
-- The benchmark has run against a stand-in for `reach`, not against `reach` itself.
-- The scripts for Argo CD and etcd have passed a syntax check and nothing else.
-- Nothing has run on x86 yet. The recorder was tried on ARM.
+- How much could be skipped on Argo CD. That comparison is running.
+- Planted changes in a large project. So far they were made only in a toy project.
+- Recording Argo CD or etcd on x86. Argo CD's own CI runs on x86, these measurements are from ARM.
+- C code, vendored modules, workspaces and submodules.
+
+**Do not publish recordings made with secrets in the environment.** A recording holds the SHA-256 of the values of environment variables, without salt. A weak secret can be guessed from that.
 
 ## What is not known yet
 
-- How much testing time could be saved on a real project. No result exists.
+- How much testing time could be saved on a real project. No result exists yet.
 - Whether the rule misses anything on a real project. When there is a number, it comes with an upper limit. It will never be "zero risk".
 - Known gaps are listed in the design.
 

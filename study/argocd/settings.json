@@ -22,8 +22,19 @@
   {"Path": "test/e2e/shard-weights.txt", "Why": "only decides which of the parallel jobs runs a test"},
   {"Path": "Dockerfile*", "Why": "images for users and for the web page; the e2e job runs plain processes"}
  ],
- "Servers": [],
+ "Servers": [
+  {"Addr": "*:6443", "Key": "k3s", "Files": [], "Why": "the Kubernetes API server. Its version is part of the build description, each recording starts from the same empty cluster, and what the tests put into it comes from recorded programs"},
+  {"Addr": "*:53", "Key": "machine", "Files": [], "Why": "name lookups; no name in them comes from the source tree of Argo CD without a recorded program asking for it"},
+  {"Addr": "/dev/log", "Key": "machine", "Files": [], "Why": "the system log: written to, never read"},
+  {"Addr": "/run/dbus/system_bus_socket", "Key": "machine", "Files": [], "Why": "sshd tells the login service of the machine image about a session"},
+  {"Addr": "/run/systemd/userdb/*", "Key": "machine", "Files": [], "Why": "looks up users of the machine image"}
+ ],
  "Outside": "every version runs in one container image, whose digest is part of the build description",
- "Ignore": [],
+ "Ignore": [
+  {"Row": "file", "What": ".git/**", "Why": "git config --file, started in a folder of the source tree, looks whether that is a repository. It then reads the file it was told to. The current commit is in .git, so without this no commit could ever skip a test"},
+  {"Row": "unknown", "What": ".git/**", "Why": "as above"},
+  {"Row": "unknown", "What": ".git was read*", "Why": "as above"},
+  {"Row": "unknown", "What": "dist was read*", "Why": "kubectl lists the folders in PATH to find its plugins. dist holds the programs under test, which every version builds under the same names; the programs themselves are compared"}
+ ],
  "MinRecordings": 2
 }

@@ -3,6 +3,7 @@
 package trace
 
 import (
+	"maps"
 	"syscall"
 )
 
@@ -110,6 +111,7 @@ func (t *tracer) fork(from *space, tid int) *space {
 	for i := range from.restored {
 		sp.restored[i] = true
 	}
+	maps.Copy(sp.watched, from.watched)
 	t.rearm(sp)
 	return sp
 }

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -33,33 +34,55 @@ func (m made) forget(p string) {
 	}
 }
 
+// move is what a rename does: a folder takes the marks of all that is in it along.
+func (m made) move(from, to string) {
+	m.forget(to)
+	var in []string
+	for k := range m {
+		if k == from || strings.HasPrefix(k, from+"/") {
+			in = append(in, k)
+		}
+	}
+	for _, k := range in {
+		delete(m, k)
+		m[to+k[len(from):]] = true
+	}
+}
+
 func rootOf(tid int) string { return "/proc/" + strconv.Itoa(tid) + "/root" }
 
 // look follows name, as thread tid sees it, and returns the entry to record.
 func (t *tracer) look(tid int, op record.Op, name string, follow bool) (walk.Result, record.File, error) {
 	res, err := walk.Walk(rootOf(tid), name, strconv.Itoa(tid), follow)
 	f := record.File{Op: op, Path: name, Real: res.Real, Missing: res.Missing, Made: t.made[res.Real]}
+	if system(name) && !system(f.Real) {
+		f.Path = f.Real // asked for by a handle, such as /proc/self/fd/3: that is no name of the file
+	}
 	for _, l := range res.Links {
-		f.Links = append(f.Links, record.Link{Path: l.Path, Target: l.Target, Made: t.made[l.Path]})
+		if !system(l.Path) {
+			f.Links = append(f.Links, record.Link{Path: l.Path, Target: l.Target, Made: t.made[l.Path]})
+		}
 	}
 	return res, f, err
 }
 
+// system reports whether a path belongs to the kernel and not to files that somebody wrote.
+func system(p string) bool {
+	return within(p, "/proc") || within(p, "/sys") || within(p, "/dev") && !within(p, "/dev/shm")
+}
+
+func within(p, folder string) bool { return p == folder || strings.HasPrefix(p, folder+"/") }
+
 func (t *tracer) ignored(f record.File) bool {
 	under := func(p string) bool {
-		for _, pre := range append([]string{"/proc", "/sys", "/dev", path.Dir(t.sock)}, t.opts.Ignore...) {
-			pre = strings.TrimSuffix(pre, "/")
-			if p == pre || strings.HasPrefix(p, pre+"/") {
-				return true
-			}
-		}
-		return false
+		return system(p) || slices.ContainsFunc(append([]string{path.Dir(t.sock)}, t.opts.Ignore...),
+			func(folder string) bool { return within(p, strings.TrimSuffix(folder, "/")) })
 	}
 	if f.Path == "/proc/self/exe" {
 		return false
 	}
 	// A link out of an ignored place into one that counts is still an input.
-	return under(f.Path) && (len(f.Links) == 0 || under(f.Real))
+	return under(f.Path) && under(f.Real)
 }
 
 // file records one path. content is set for a plain file that is opened or run.
@@ -76,8 +99,19 @@ func (t *tracer) file(sp *space, tid int, op record.Op, name string, follow bool
 	if (op == record.Open && !f.Made || op == record.Exec) && !f.Missing && res.Info.Mode().IsRegular() {
 		sum = t.content(tid, f, res.Info)
 	}
-	sp.proc.File(f, sum)
+	t.note(sp, f, sum)
 	return &pendingFile{f, sum}
+}
+
+// note records a file and remembers by which links it was reached, for openFiles.
+func (t *tracer) note(sp *space, f record.File, sum book.Sum) {
+	sp.proc.File(f, sum)
+	if f.Op == record.Open && len(f.Links) > 0 {
+		if t.through[f.Real] == nil {
+			t.through[f.Real] = map[string]record.File{}
+		}
+		t.through[f.Real][f.Path] = f
+	}
 }
 
 // content is not asked for a file that the run made itself: it follows from what its writer used,
@@ -116,9 +150,12 @@ func (t *tracer) open(sp *space, tid int, name string, flags uint64) {
 	entry := func(op record.Op, sum book.Sum) {
 		g := f
 		g.Op = op
-		sp.proc.File(g, sum)
+		t.note(sp, g, sum)
 	}
 	switch {
+	case !f.Missing && flags&(syscall.O_CREAT|syscall.O_EXCL) == syscall.O_CREAT|syscall.O_EXCL:
+		entry(record.Stat, nil) // the call is refused, and the program learns that the file is there
+		return
 	case f.Missing && !creates:
 		entry(record.Open, nil)
 		return

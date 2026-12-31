@@ -28,6 +28,7 @@ const (
 	kMkdir                //
 	kChange               // truncate
 	kClone                //
+	kWatch                // asks to be told of changes
 	kStrange              // something we do not follow
 )
 
@@ -59,3 +60,6 @@ func tracedNumbers() []uint64 {
 	slices.Sort(out)
 	return out
 }
+
+// harmlessNew: from 424 on, all processors have the same numbers.
+var harmlessNew = [][2]uint64{{424, 424}, {434, 436}, {440, 441}, {444, 451}, {453, 456}, {462, 462}}

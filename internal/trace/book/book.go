@@ -36,6 +36,7 @@ type file struct {
 // nothing: the recorder's own helpers are not part of the test.
 type Proc struct {
 	id            int
+	parent        *Proc
 	program       string
 	exe, exeSHA   string
 	args          []string
@@ -65,6 +66,7 @@ type Book struct {
 type Begin struct {
 	Env          map[string]string
 	Commit, Root string
+	Ignored      []string
 }
 
 // New starts an empty book.
@@ -110,7 +112,10 @@ func (b *Book) Start(program, exe, exeSHA string, args []string) *Proc {
 
 func (p *Proc) reset() {
 	p.hit, p.live, p.ln, p.types = set{}, set{}, set{}, set{}
-	p.files, p.env, p.conns = map[string]file{}, map[record.EnvRead]bool{}, map[record.Conn]bool{}
+	p.files, p.env = map[string]file{}, map[record.EnvRead]bool{}
+	if p.conns == nil { // a connection may stay open and be used again without a call that shows it
+		p.conns = map[record.Conn]bool{}
+	}
 }
 
 // Fork adds a copy of a process: what ran in the parent may still be on the child's stack.
@@ -125,10 +130,14 @@ func (b *Book) Fork(parent *Proc) *Proc {
 	return c
 }
 
-// Inherit copies the lasting warnings of the process this one came from.
+// Inherit takes over what lasts of the process this one came from: warnings and connections.
 func (p *Proc) Inherit(from *Proc) {
 	if p == nil || from == nil {
 		return
+	}
+	p.parent = from
+	for c := range from.conns {
+		p.conns[c] = true
 	}
 	for w := range from.sticky {
 		p.sticky[w] = true
@@ -202,13 +211,14 @@ func (p *Proc) Conn(c record.Conn) {
 // Cut ends the record being collected and begins the next one.
 func (b *Book) Cut(name string, status record.Status, setup bool, millis int64) *record.Record {
 	rec := &record.Record{Name: name, Status: status, Setup: setup, Seq: b.seq, Run: b.run, Millis: millis,
-		Env: b.begin.Env, Commit: b.begin.Commit, Root: b.begin.Root,
+		Env: b.begin.Env, Commit: b.begin.Commit, Root: b.begin.Root, Ignored: b.begin.Ignored,
 		Programs: map[string]record.Program{}}
 	warn := set{}
 	for w := range b.warnings {
 		warn[w] = true
 	}
 	merged := map[string]int{}
+	needed := b.ancestors()
 	var alive []*Proc
 	for _, p := range b.procs {
 		for w := range p.sticky {
@@ -222,7 +232,7 @@ func (b *Book) Cut(name string, status record.Status, setup bool, millis int64) 
 		}
 		out := p.out(warn)
 		key := strings.Join([]string{p.program, p.exe, p.exeSHA}, "\x00")
-		if p.ended && p.born == b.seq {
+		if p.ended && p.born == b.seq && !needed[p] {
 			if i, ok := merged[key]; ok {
 				union(&rec.Procs[i], out)
 				continue
@@ -244,9 +254,24 @@ func (b *Book) Cut(name string, status record.Status, setup bool, millis int64) 
 	return rec
 }
 
+// ancestors are the processes that living ones came from. They must be found by their number
+// later, so they are not merged with others.
+func (b *Book) ancestors() map[*Proc]bool {
+	out := map[*Proc]bool{}
+	for _, p := range b.procs {
+		for q := p.parent; !p.ended && q != nil && !out[q]; q = q.parent {
+			out[q] = true
+		}
+	}
+	return out
+}
+
 func (p *Proc) out(warn set) record.Proc {
 	out := record.Proc{ID: p.id, Program: p.program, Exe: p.exe, ExeSHA: p.exeSHA, Args: p.args, Born: p.born,
 		Ended: p.ended, Merged: 1, Hit: p.hit.sorted(), Live: p.live.sorted(), Lines: p.ln.sorted(), Types: p.types.sorted()}
+	if p.parent != nil {
+		out.Parent = p.parent.id
+	}
 	for _, f := range p.files {
 		if f.sum != nil {
 			sum, err := f.sum()
@@ -268,6 +293,7 @@ func (p *Proc) out(warn set) record.Proc {
 
 func union(to *record.Proc, from record.Proc) {
 	to.Merged += from.Merged
+	to.Parent = 0 // they had several, all within this record
 	to.Hit = append(to.Hit, from.Hit...)
 	to.Live = append(to.Live, from.Live...)
 	to.Lines = append(to.Lines, from.Lines...)

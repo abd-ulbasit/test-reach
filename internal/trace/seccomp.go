@@ -15,7 +15,8 @@ const (
 	cloneUntraced = 0x00800000
 )
 
-// filter stops the program only for the calls the recorder reads.
+// filter stops the program for the calls the recorder reads, and for each one that nobody has
+// called harmless: a call that is new to us must give a warning.
 func filter() []syscall.SockFilter {
 	ld := func(off uint32) syscall.SockFilter { return syscall.SockFilter{Code: 0x20, K: off} }
 	jump := func(code uint16, k uint32, t, f uint8) syscall.SockFilter {
@@ -38,7 +39,10 @@ func filter() []syscall.SockFilter {
 			p = append(p, jeq(uint32(nr), 0, 1), ret(retTrace))
 		}
 	}
-	return append(p, ret(retAllow))
+	for _, r := range harmless {
+		p = append(p, jump(0x35, uint32(r[0]), 0, 2), jump(0x25, uint32(r[1]), 1, 0), ret(retAllow))
+	}
+	return append(p, ret(retTrace))
 }
 
 // installFilter puts the filter on the calling thread. Children and exec keep it.

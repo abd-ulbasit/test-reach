@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -42,7 +43,6 @@ func (t *tracer) exec(pid int) {
 	}
 	if old.tgid == pid {
 		old.proc.End()
-		t.net.closed(old)
 		if old.mem != nil {
 			old.mem.Close()
 		}
@@ -100,9 +100,11 @@ func (t *tracer) load(sp, old *space, script *pendingFile) {
 	if t.written[exe] {
 		sp.proc.Stick("started %s, which was written during the run: it may be a rebuilt program that is not watched", exe)
 	}
-	if sp.tgid == t.root {
-		t.openFiles(sp) // what the caller of reach handed to the command
+	if prog != nil && slices.ContainsFunc(prog.ix.Funcs, func(f arm.Func) bool { return slices.Contains(f.Names, "crosscall2") }) {
+		sp.proc.Env(record.EnvRead{Name: "*", Value: "unknown: C code may ask for any variable"})
 	}
+	maps.Copy(sp.watched, old.watched)
+	t.openFiles(sp, sp.tgid == t.root)
 	if interp := interpreter(dir + "/exe"); interp != "" {
 		t.file(sp, sp.tgid, record.Exec, interp, true)
 	}
@@ -142,8 +144,7 @@ func (t *tracer) program(pid int, exe string) (*program, string) {
 			t.book.ProgramWarn(id, fmt.Sprintf("%s starts with an unknown instruction: what it is asked is not seen", fn.Names[0]))
 		}
 	}
-	byName := slices.ContainsFunc(ix.Funcs, func(f arm.Func) bool { return slices.Contains(f.Names, "reflect.typesByString") })
-	return &program{id, ix, byName}, ""
+	return &program{id, ix}, ""
 }
 
 func (t *tracer) index(armed, exe string) *arm.Index {
