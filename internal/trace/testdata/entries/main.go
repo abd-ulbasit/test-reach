@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
-	"runtime/debug"
 	"syscall"
 	"time"
 	"unsafe"
@@ -140,15 +139,18 @@ func watch(dir string) {
 	must(err)
 }
 
-// asleep makes a copy of this process that does nothing but sleep, and then ends. The parent
-// waits for that if flags says so (vfork).
-func asleep(flags uintptr, seconds int64) int {
+// asleep makes a copy of this process that does nothing but sleep, and then ends. The copy
+// makes the file up first, if there is one. The parent waits for its end if flags says so (vfork).
+func asleep(flags uintptr, seconds int64, up *byte) int {
 	long := syscall.Timespec{Sec: seconds}
 	pid, _, e := syscall.RawSyscall6(syscall.SYS_CLONE, flags|uintptr(syscall.SIGCHLD), 0, 0, 0, 0, 0)
 	if e != 0 {
 		panic(e)
 	}
 	if pid == 0 {
+		if up != nil {
+			syscall.RawSyscall6(syscall.SYS_OPENAT, cwd, uintptr(unsafe.Pointer(up)), syscall.O_CREAT, 0o644, 0, 0)
+		}
 		syscall.RawSyscall(syscall.SYS_NANOSLEEP, uintptr(unsafe.Pointer(&long)), 0, 0)
 		syscall.RawSyscall(syscall.SYS_EXIT_GROUP, 0, 0, 0)
 	}
@@ -158,7 +160,7 @@ func asleep(flags uintptr, seconds int64) int {
 func watchFork(dir string) string {
 	watch(dir)
 	mk.Mark("setup", true)
-	pid := asleep(0, 60)
+	pid := asleep(0, 60, nil)
 	mk.Mark("one", false)
 	mk.Mark("two", false)
 	must(syscall.Kill(pid, syscall.SIGKILL))
@@ -186,20 +188,28 @@ func sleep(string) string {
 	return "ok"
 }
 
-// stuck waits in the kernel for a child, as after vfork, for longer than a mark waits.
-func stuck(string) string {
-	debug.SetGCPercent(-1) // the collector would wait for the thread too
-	runtime.GOMAXPROCS(4)
-	done := make(chan struct{})
-	mk.Mark("setup", true)
-	go func() {
-		time.Sleep(200 * time.Millisecond)
-		mk.Mark("one", false)
-		close(done)
-	}()
+// stuck waits in the kernel for a child, as after vfork, for longer than a mark waits. up
+// appears when it waits.
+func stuck(up string) string {
 	const vfork = 0x4000
-	asleep(vfork, 13)
-	<-done
+	name, err := syscall.BytePtrFromString(up)
+	must(err)
+	asleep(vfork, 13, name)
+	return "ok"
+}
+
+// untraced makes a child that asks not to be traced. The child only ends.
+func untraced(string) string {
+	const flag = 0x00800000
+	pid, _, e := syscall.RawSyscall6(syscall.SYS_CLONE, flag|uintptr(syscall.SIGCHLD), 0, 0, 0, 0, 0)
+	if e != 0 {
+		panic(e)
+	}
+	if pid == 0 {
+		syscall.RawSyscall(syscall.SYS_EXIT_GROUP, 0, 0, 0)
+	}
+	_, err := syscall.Wait4(int(pid), nil, 0, nil)
+	must(err)
 	return "ok"
 }
 
@@ -288,7 +298,7 @@ func main() {
 		"overmade": overMade, "oldover": oldOver, "remade": remade, "readwrite": readWrite, "watchfork": watchFork,
 		"watchexec": watchExec, "sleep": sleep, "stuck": stuck, "dies": dies, "ring": ring, "statmount": statmount,
 		"afterexec": afterExec, "marks": marks, "udp": udp, "faraway": farAway, "unanswered": unanswered,
-		"nosocket": noSocket, "relsocket": relativeSocket, "calls": calls}
+		"nosocket": noSocket, "relsocket": relativeSocket, "calls": calls, "untraced": untraced}
 	fmt.Println("result", ways[os.Args[1]](os.Args[2]))
 }
 

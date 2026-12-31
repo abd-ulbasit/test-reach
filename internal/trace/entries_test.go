@@ -181,7 +181,11 @@ func TestAChildHasTheWatchesOfItsParent(t *testing.T) {
 
 // It takes ten seconds: a mark waits for a child, and then for the thread.
 func TestAThreadThatDoesNotStopForAMarkIsAWarning(t *testing.T) {
-	warned(t, does(t, "stuck", "").named("one"), "did not stop")
+	r := newRun(t)
+	up := r.dir + "/up"
+	r.record(nil, "/bin/sh", "-c", r.armed("entries")+" stuck "+up+" & while [ ! -e "+up+" ]; do sleep 0.02; done; "+
+		env(t, "REACH_BIN")+" mark one; wait")
+	warned(t, r.named("one"), "did not stop")
 }
 
 func TestAProgramThatDiesOfATrapIsAWarning(t *testing.T) {
@@ -196,9 +200,7 @@ func TestCallsThatAreNotFollowedAreWarnings(t *testing.T) {
 }
 
 func TestAChildThatAsksNotToBeTracedIsAWarning(t *testing.T) {
-	r := newRun(t)
-	r.record([]string{"-name", "n"}, r.armed("silent"), "escape", r.input())
-	warned(t, r.named("n"), "CLONE_UNTRACED")
+	warned(t, does(t, "untraced", "").named("n"), "CLONE_UNTRACED")
 }
 
 func TestANewProgramKeepsTheWarnings(t *testing.T) {
