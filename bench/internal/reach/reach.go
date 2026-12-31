@@ -80,10 +80,10 @@ func (t Tool) Arm(program, out string) error {
 	return err
 }
 
-// Record runs command under the recorder and writes one record per mark into dir. env is the
-// whole environment of the recorder, and so of what it starts.
-func (t Tool) Record(dir string, ignore []string, command, env []string) error {
-	args := []string{"record", "-o", dir}
+// Record runs command under the recorder and writes one record per mark into dir. source is the
+// tree that the tests see. env is the whole environment of the recorder, and so of what it starts.
+func (t Tool) Record(dir, source string, ignore []string, command, env []string) error {
+	args := []string{"record", "-o", dir, "-C", source}
 	for _, prefix := range ignore {
 		args = append(args, "-ignore", prefix)
 	}

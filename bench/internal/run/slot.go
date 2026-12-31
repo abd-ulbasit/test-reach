@@ -206,7 +206,7 @@ func (s *slot) record(dir string, n int) error {
 	}
 	ignore := []string{s.path("bin"), s.cfg.Self, "/proc", "/sys", s.cfg.GoEnv["GOCACHE"]}
 	command := []string{s.cfg.Self, "drive", specFile}
-	if err := s.cfg.Tool.Record(dir, ignore, command, s.env(change.Change{})); err != nil {
+	if err := s.cfg.Tool.Record(dir, s.tree, ignore, command, s.env(change.Change{})); err != nil {
 		return err
 	}
 	return recordedPassed(spec.Out)
