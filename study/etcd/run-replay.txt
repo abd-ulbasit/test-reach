@@ -1,0 +1,4 @@
+recordings=53036475232
+snapshots=53038185239 53041008703
+parts=[1,2,3,4,5,6]
+# first number: the recordings were made before the repairs of the recorder

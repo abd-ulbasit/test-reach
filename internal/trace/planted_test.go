@@ -141,6 +141,15 @@ var mistakes = []planted{
 	{"a program built with a profile is armed", "arm/arm.go", "if slices.ContainsFunc(info.Settings,", "if false && slices.ContainsFunc(info.Settings,"},
 	{"a file that gets a second name is not counted as read", "syscalls.go", "return t.leaves(sp, tid, from)", "return nil"},
 	{"no warning for a renamed folder from before the run", "syscalls.go", "if !f.Missing && res.Info.IsDir() {", "if !f.Missing && res.Info.IsDir() && f.Path == \"\" {"},
+	// Children of a killed parent (303e815).
+	{"no look for orphans after a thread is gone", "events.go", "t.drop(tid)\n\t\tt.adoptOrphans()", "t.drop(tid)"},
+	{"no look for orphans after a stop of an unknown thread", "events.go", "t.early[tid] = ws\n\t\t\tt.adoptOrphans()", "t.early[tid] = ws"},
+	{"an orphan is taken in without a warning", "orphan.go", `sp.proc.Stick("its parent was killed while it started this process: what it had done to it is unknown")`, "_ = sp.proc"},
+	{"an orphan is taken in and stays stopped", "orphan.go", "t.handle(pid, first)", "_ = first"},
+	{"a child of a living parent is an orphan too", "orphan.go", "if ok && t.threads[int(parent)] == nil {", "if ok && (t.threads[int(parent)] == nil || true) {"},
+	{"no warning for a process that was never reported", "record.go", `t.warn("process %d was never reported by its parent: it did not run", pid)`, "_ = pid"},
+	{"a mark does not wait for a report", "mark.go", "if len(t.unreported()) > 0 && time.Since(m.stopAt) < stopLimit {", "if false && len(t.unreported()) > 0 && time.Since(m.stopAt) < stopLimit {"},
+	{"the end waits for a report for ever", "orphan.go", "&& time.Since(t.doneAt) < stopLimit", "&& (time.Since(t.doneAt) < stopLimit || true)"},
 }
 
 // TestPlanted puts one mistake at a time into a copy of the recorder and runs its tests. It takes

@@ -1,0 +1,20 @@
+563 records
+
+servers that were not recorded
+  10.0.0.12:2380                                               etcd 2
+  127.0.0.100:53                                               etcd 20
+  127.0.0.1:53                                                 etcd 537, etcdctl 411, common.test 90, e2e.test 38, echo 19, env 17, curl 2, gawk 2
+  127.0.0.53:53                                                etcd 60
+  8.8.8.8:80                                                   e2e.test 2, etcd 2
+  [::1]:53                                                     etcd 537, etcdctl 411, common.test 90, e2e.test 38, echo 19, env 17, curl 2, gawk 2
+
+git's own folder
+
+the folder dist
+
+programs under test, read as a file
+  go.etcd.io/etcd/etcdctl/v3                                   itself 419
+  go.etcd.io/etcd/etcdutl/v3                                   itself 22
+  go.etcd.io/etcd/server/v3                                    itself 553
+  go.etcd.io/etcd/tests/v3/common.test                         itself 194
+  go.etcd.io/etcd/tests/v3/e2e.test                            itself 369

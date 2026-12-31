@@ -135,7 +135,11 @@ func (t *tracer) run() error {
 	sp := t.newSpace(pid) // the helper: not recorded until it execs
 	t.threads[pid] = &thread{tid: pid, sp: sp, ready: true}
 	t.marker.since = time.Now()
-	for !t.done {
+	for t.unfinished() {
+		if t.done { // maybe nothing happens any more that wakes us
+			time.Sleep(time.Millisecond)
+			bell.ring()
+		}
 		var ws syscall.WaitStatus
 		tid, err := syscall.Wait4(-1, &ws, syscall.WALL|syscall.WUNTRACED, nil)
 		switch {
@@ -172,7 +176,7 @@ func (t *tracer) finish() error {
 		// What came after the last mark belongs to every test.
 		name, setup = "", true
 	}
-	if err := t.write(t.book.Cut(name, status, setup, time.Since(t.marker.since).Milliseconds())); err != nil {
+	if err := t.cut(name, status, setup); err != nil {
 		return err
 	}
 	t.killAll()
@@ -184,6 +188,14 @@ func (t *tracer) killAll() {
 	for tid := range t.threads {
 		syscall.Kill(tid, syscall.SIGKILL)
 	}
+}
+
+// cut ends a record and writes it.
+func (t *tracer) cut(name string, status record.Status, setup bool) error {
+	for _, pid := range t.unreported() {
+		t.warn("process %d was never reported by its parent: it did not run", pid)
+	}
+	return t.write(t.book.Cut(name, status, setup, time.Since(t.marker.since).Milliseconds()))
 }
 
 func (t *tracer) write(rec *record.Record) error {

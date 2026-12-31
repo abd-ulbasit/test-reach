@@ -1,0 +1,40 @@
+With no exception at all ("Ignore" and "Servers" emptied). See ../summary.txt for the lead numbers and what they mean.
+
+commits: 60, tests in each: 283
+
+share of the test time that could be skipped, all commits of a kind together
+kind           commits   fitted  as it is  at best  protobuf counts  shared servers  Go, test program  Go, all programs  nothing skipped  all skipped
+code                28     0.2%      0.0%     0.2%             0.2%            0.0%             41.9%             35.7%               22            0
+library              8     0.0%      0.0%     0.0%             0.0%            0.0%              0.0%              0.0%                8            0
+code+library         3     0.0%      0.0%     0.0%             0.0%            0.0%             33.3%             33.3%                3            0
+other               21     0.7%      0.2%     0.7%             0.7%            0.0%            100.0%            100.0%                0            0
+all                 60     0.3%      0.1%     0.3%             0.3%            0.0%             56.2%             53.3%               33            0
+
+stop rule 2, on the 27 commits where some tests run and some do not:
+  594 skips from one recording alone, 0 of them refused by the other (0.0%, limit 5%)
+
+reason that comes up for the most tests, by commit
+    21 commits  other        outside-server
+    10 commits  code         outside-server
+     8 commits  code         file
+     3 commits  code         build
+     3 commits  code         data
+     2 commits  library      unread-file
+     2 commits  library      data
+     2 commits  code         start-up
+     2 commits  code+library data
+     2 commits  library      function
+     1 commits  library      start-up
+     1 commits  library      line
+     1 commits  code+library build
+     1 commits  code         unread-file
+     1 commits  code         function
+
+leading reason of each test that runs (commit and test pairs)
+    7920  outside-server
+    4013  file
+    3495  data
+    1128  build
+      88  new-test
+      28  unknown
+      11  unread-file

@@ -36,6 +36,9 @@ func (t *tracer) progressMark() error {
 			th.sp.proc.Stick("thread %d did not stop for a mark: what it was running is unknown", th.tid)
 		}
 	}
+	if len(t.unreported()) > 0 && time.Since(m.stopAt) < stopLimit {
+		return nil
+	}
 	return t.mark()
 }
 
@@ -65,7 +68,7 @@ func (t *tracer) mark() error {
 		status = record.Unknown
 	}
 	name := req.Name
-	err := t.write(t.book.Cut(name, status, req.Setup, time.Since(m.since).Milliseconds()))
+	err := t.cut(name, status, req.Setup)
 	for i, a := range spaces {
 		a.sp.proc.Live(live[i]...)
 		t.rearm(a.sp)
