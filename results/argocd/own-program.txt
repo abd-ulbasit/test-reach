@@ -1,0 +1,45 @@
+Code in Argo CD's two programs that knows the path or the name of its own program file.
+Made with go list -deps and grep for os.Executable, /proc/self/exe and os.Args[0] at the recorded version,
+run https://github.com/abd-ulbasit/test-reach/actions/runs/53043571468, 31 December 2026 (UTC).
+
+== ./cmd
+github.com/!azure!a!d/microsoft-authentication-extensions-for-go/cache@v0.1.1/internal/lock/lock.go
+github.com/itchyny/gojq@v0.12.21/module_loader.go
+github.com/spf13/cobra@v1.10.2/command.go
+github.com/spf13/pflag@v1.1.0/flag.go
+github.com/yuin/gopher-lua@v1.1.2/loadlib.go
+go.opentelemetry.io/otel/sdk@v1.48.0/resource/builtin.go
+go.opentelemetry.io/otel/sdk@v1.48.0/resource/process.go
+golang.org/x/sys@v0.51.0/unix/mkasm.go
+google.golang.org/protobuf@v1.36.12/internal/detrand/rand.go
+k8s.io/cli-runtime@v0.37.4/pkg/genericclioptions/record_flags.go
+k8s.io/cli-runtime@v0.37.4/pkg/resource/builder.go
+k8s.io/client-go@v0.37.4/rest/config.go
+k8s.io/klog/v2@v2.140.0/klog_file.go
+k8s.io/kubectl@v0.37.4/pkg/cmd/util/editor/editoptions.go
+src/flag/flag.go
+src/internal/lazyregexp/lazyre.go
+src/os/executable_procfs.go
+src/runtime/pprof/proto_windows.go
+src/syscall/mkasm.go
+argo-cd/cmd/main.go
+== -test ./test/e2e
+github.com/itchyny/gojq@v0.12.21/module_loader.go
+github.com/spf13/cobra@v1.10.2/command.go
+github.com/spf13/pflag@v1.1.0/flag.go
+github.com/yuin/gopher-lua@v1.1.2/loadlib.go
+go.opentelemetry.io/otel/sdk@v1.48.0/resource/builtin.go
+go.opentelemetry.io/otel/sdk@v1.48.0/resource/process.go
+golang.org/x/sys@v0.51.0/unix/mkasm.go
+google.golang.org/protobuf@v1.36.12/internal/detrand/rand.go
+k8s.io/cli-runtime@v0.37.4/pkg/genericclioptions/record_flags.go
+k8s.io/cli-runtime@v0.37.4/pkg/resource/builder.go
+k8s.io/client-go@v0.37.4/rest/config.go
+k8s.io/klog/v2@v2.140.0/klog_file.go
+k8s.io/kubectl@v0.37.4/pkg/cmd/util/editor/editoptions.go
+src/flag/flag.go
+src/internal/fuzz/fuzz.go
+src/internal/lazyregexp/lazyre.go
+src/os/executable_procfs.go
+src/runtime/pprof/proto_windows.go
+src/syscall/mkasm.go
