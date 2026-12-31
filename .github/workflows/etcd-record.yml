@@ -1,0 +1,59 @@
+# Practice: records etcd's end-to-end tests, twice, in parts side by side.
+name: etcd-record
+on:
+  workflow_dispatch:
+    inputs:
+      parts:
+        description: how many parts to run, as a JSON list
+        default: '[1,2,3,4]'
+      of:
+        description: into how many parts the tests are split
+        default: '4'
+      runs:
+        description: which recordings, as a JSON list
+        default: '[1,2]'
+      runner:
+        description: ubuntu-24.04-arm or ubuntu-24.04
+        default: ubuntu-24.04-arm
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+  ETCD: ebc79446e
+jobs:
+  part:
+    name: recording ${{ matrix.run }}, part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(inputs.runs) }}
+        part: ${{ fromJSON(inputs.parts) }}
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go build -o /tmp/reach ./cmd/reach
+      - run: |
+          git clone -q --filter=blob:none https://github.com/etcd-io/etcd /tmp/etcd
+          git -C /tmp/etcd checkout -q "$ETCD"
+      - run: study/etcd/record.sh "$PART/$OF" "$RUNNER_TEMP/etcd" 2>&1 | tee "$RUNNER_TEMP/etcd-record.log"
+        shell: bash
+        env:
+          PART: ${{ matrix.part }}
+          OF: ${{ inputs.of }}
+          REACH: /tmp/reach
+          SRC: /tmp/etcd
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: etcd-${{ inputs.runner }}-${{ matrix.run }}-${{ matrix.part }}
+          path: |
+            ${{ runner.temp }}/etcd
+            ${{ runner.temp }}/etcd-record.log
+          retention-days: 30
