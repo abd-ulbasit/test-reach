@@ -3,6 +3,20 @@
  "Harmless": [],
  "Servers": [],
  "Outside": "both versions run on one machine, one after the other, and nothing outside the tree changes in between",
- "Ignore": [],
+ "Ignore": [
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/engine.test, read as a file", "Why": "protobuf-go hashes its own program file at every start and lets the hash decide about a random space in text output and the order of two fields, so that nobody relies on them (see the known gaps in docs/DESIGN.md)"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/chart/v2/lint.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/chart/v2/lint/rules.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/repo/v1.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/downloader.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/getter.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/cli.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/cli/values.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/storage.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/pkg/storage/driver.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/internal/chart/v3/lint/rules.test, read as a file", "Why": "as above"},
+  {"Row": "file", "What": "the program helm.sh/helm/v4/internal/plugin.test, read as a file", "Why": "as above"}
+ ],
+ "Isolated": "every test is a process of its own, with a home and a temp folder that are emptied before it, and starts what it needs itself",
  "MinRecordings": 2
 }

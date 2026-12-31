@@ -59,10 +59,14 @@ func Add(path string, run_ Key, date string, results ...run.Result) error {
 		}
 		s := all[k]
 		s.date, s.judged[n], changed = date, true, true
-		if len(r.Failed) > 0 {
+		shared := r.Shared
+		if shared == nil {
+			shared = &run.Shared{}
+		}
+		if len(r.Failed)+len(shared.Failed) > 0 {
 			s.broke[n] = true
 		}
-		if len(r.Missed) > 0 {
+		if len(r.Missed)+len(shared.Missed) > 0 {
 			s.missed[n] = true
 		}
 	}
