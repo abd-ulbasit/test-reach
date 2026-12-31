@@ -177,7 +177,7 @@ func TestAssembleKinds(t *testing.T) {
 		{"main.tests", "main", 0, true, TestList},
 		{"main.benchmarks", "main", 0, true, TestList},
 		{"main.fuzzTargets", "main", 0, true, TestList},
-		{"main.examples", "main", 0, true, TestList},
+		{"main.examples", "main", 0, true, Data},
 		{"main.tests", "main", 0, false, Data},
 		{"main.tests", "p", 0, true, Data},
 		{"main.other", "main", 0, true, Data},
