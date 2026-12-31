@@ -24,6 +24,10 @@ type Config struct {
 	Outside string
 	// Ignore are reasons to run that the user takes the responsibility for dropping.
 	Ignore []Exception
+	// Isolated says why no test sees what another one leaves behind, for example because each
+	// starts its own servers, in real use as well as while recording. Without it all tests are
+	// one unit: if one runs, all run.
+	Isolated string
 	// MinRecordings is how often a test must have been recorded before it may be skipped.
 	MinRecordings int
 }

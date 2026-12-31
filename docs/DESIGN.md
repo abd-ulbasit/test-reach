@@ -63,6 +63,22 @@ A recording belongs to a version when the SHA-256 of the recorded program is tha
 
 **Exceptions** (for example "line numbers used only for log lines") live in one file, each with a reason. The default is none. Reports show numbers with and without them.
 
+## Tests that share a server
+
+The short round of 31 December had one wrong skip. A change made one test leave something behind in a shared server, and a later test failed because of it. The rule ran the first test and skipped the second. Stop rule 5 asks: can one more simple rule fix this?
+
+"Run the later tests too" is not enough. It also goes wrong the other way: a test that is skipped leaves nothing behind, so a chosen test can pass although it fails in the full run.
+
+**The rule: tests that share a running server, or anything else that lasts, are one unit. If one of them runs, all of them run, in the same order.** Then the chosen tests see exactly what they see in the full run. Everything is one unit unless the settings say `Isolated`, with a reason: each test starts its own servers and cleans up what it leaves elsewhere, in real use as well as while recording.
+
+So the answer to stop rule 5 is yes, one simple rule fixes it. It costs a lot, and that has to be said with every number:
+
+- **A CI that shares servers between tests**, as Argo CD's does within each parallel job, can only skip a whole job. That works for a commit that reaches none of its tests, and for nothing else.
+- To skip single tests, such a CI must start fresh servers for each test. That costs time on every test that runs, and the time saved has to be counted after it.
+- etcd's and Helm's tests start what they need themselves. For them nothing changes.
+
+What is left over in a Kubernetes cluster, in Redis or in a file counts the same way: `Isolated` speaks for that too. If the reason given is wrong, a wrong skip is possible, and the tool can not see it.
+
 ## How each part is tested, and how a test could pass while the thing is wrong
 
 | Part | Test | It could pass while wrong because | Counter-check |
@@ -77,7 +93,7 @@ A recording belongs to a version when the SHA-256 of the recorded program is tha
 
 ## Known gaps, stated in every report
 
-Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis, in the cluster or in a file. A changed file mode beyond the executable bit is not seen, as git does not keep it. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach plan -carry` counts everything a server ran since it started, which saves much less. It is off unless asked for.
+Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis, in the cluster or in a file, if the settings say that the tests are isolated and they are not. A changed file mode beyond the executable bit is not seen, as git does not keep it.  If servers were not restarted, `reach plan -carry` counts everything a server ran since it started, which saves much less. It is off unless asked for.
 
 What the recorder does not see. An independent review (31 December) found 29 ways to use an input that left no entry and no warning. 25 are repaired. These are left, and each has a test that shows it (`knownGaps` in `internal/trace/silent_test.go`) or is written down here only:
 
@@ -85,6 +101,7 @@ What the recorder does not see. An independent review (31 December) found 29 way
 - Assembly that is entered past its first instruction is not listed as entered. A change in it counts as changed data, for everyone who can reach it.
 - `/proc`, `/sys` and `/dev` are not recorded, apart from `/dev/shm`, the environment in `/proc`, and files reached through them.
 - A program built with a profile (`-pgo`, or a `default.pgo`): `reach arm` refuses it. The recorder reads the arguments of a few functions, such as `syscall.Getenv`, and with a profile the compiler can copy those into their callers. Build with `-pgo=off` for the tests.
+- A Go program that contains Google's protobuf library reads its own program file at every start. The library hashes it, and the hash decides about a random space in text output and about the order of two fields, on purpose, so that nobody relies on them. So every new build can differ there, and by the rule every test must run after every change of the program. A project can declare this as an exception. The gap is then: a test that does rely on such a text fails or passes at random after any change, and the tool does not foresee it. This holds for etcd, Helm and everything around Kubernetes.
 - C code in a Go program: it is asked for nothing, so such a program counts as having read every variable. The studies build without C.
 - A file that is changed and read within one tick of the file system's clock, threads that have a list of open files of their own, a trap inside a signal handler, and UDP, which always counts as a server nobody recorded. The C library opens UDP sockets towards addresses only to sort them, and the recorder can not tell that from real use, because what is written to an open socket is not followed. A project declares such an address with its reason.
 
@@ -95,6 +112,13 @@ What the recorder does not see. An independent review (31 December) found 29 way
 3. More than 10% of tests that pass normally fail while being recorded, after two attempts to fix it: stop.
 4. Test time skipped on Argo CD: 50% or more, go on. 25 to 50%, library updates only. Under 25%, stop and publish.
 5. A wrong skip that one more simple rule cannot fix: stop. If a rule fixes it, add it and measure again with new seeds.
+
+**How rule 4 is decided (written 1 January 2027, after a first result of 0% on the first set, before any result on the second).** The tool was repaired while looking at the first 100 commits, so they can not judge it. The second set (`study/argocd/commits-2.tsv`) is the next 100 older commits, picked by the same script.
+
+- It is replayed once, when the rule, the recorder and the settings are finished. After that nothing is repaired for that number. If something breaks in the run itself, such as a machine that dies, only that part is started again, and the report says so.
+- Its recordings are of its own newest commit, two of each test, with at least the 55 tests of the first set that exist there.
+- The number that decides is the share of the test time skipped over all 100 commits together, in the column "fitted", with the declared exceptions, and with every test on fresh servers. Next to it the report gives: "as it is" and "at best", the number without exceptions, code and library commits apart, Go's own cache, and the number for a CI that shares servers.
+- The number of the first set is reported too, as the one the tool was repaired on.
 
 The attack on this design (31 December) changed it in nine places, and its author expects 25 to 40% on Argo CD, with about a one in ten chance of 50%. That was written down before any measurement.
 

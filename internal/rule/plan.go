@@ -43,6 +43,7 @@ const (
 	RowLastResult Row = "last-result"
 	RowServer     Row = "outside-server"
 	RowWarning    Row = "warning"
+	RowShared     Row = "shared-server"
 )
 
 // Reason says why a test runs.
