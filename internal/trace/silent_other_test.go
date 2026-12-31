@@ -164,23 +164,24 @@ func TestEscape(t *testing.T) {
 
 // TestSilentCallerDuringStackCheck: a function that called another one is running, in whatever
 // state the callee is. On ARM a callee that finds its stack too small, or that is asked to stop,
-// calls runtime.morestack, and for a moment only register R3 says who called it.
+// calls runtime.morestack, and for a moment only register R3 says who called it. Seen: a thread at
+// the first instruction of runtime.morestack, R3 in main.caller1, R30 in main.callee.
 func TestSilentCallerDuringStackCheck(t *testing.T) {
 	r := newRun(t)
 	r.record(nil, r.armed("silent"), "caller", "")
 	r.got("true")
 	r.noWarnings()
 	missing := map[string]int{}
-	for _, rec := range r.recs[1:401] {
+	for _, rec := range r.recs[1:801] {
 		live := r.one(rec, "silent").Live
-		for _, f := range []string{"main.caller0", "main.caller1"} {
+		for _, f := range []string{"main.caller0", "main.caller1", "main.sleeper"} {
 			if !slices.Contains(live, f) {
 				missing[f]++
 			}
 		}
 	}
 	if len(missing) > 0 {
-		silent(t, "functions that ran all the time are missing at some of 400 marks: %v", missing)
+		silent(t, "functions that ran all the time are missing at some of 800 marks: %v", missing)
 	}
 }
 
