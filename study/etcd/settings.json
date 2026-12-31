@@ -11,15 +11,18 @@
   {"Path": "Dockerfile", "Why": "the release image. The end-to-end tests run the built programs and no image"}
  ],
  "Servers": [
-  {"Addr": "*:53", "Key": "machine", "Files": [], "Why": "the name server that the machine image puts into /etc/resolv.conf (127.0.0.53 on most runners of the recording, 127.0.0.100 on others). Two things reach port 53: Go connects a UDP socket to port 53 of each address of a name to sort the addresses, and sends nothing (net/addrselect.go, srcAddrs); and in the gateway tests etcd's gRPC gateway dials its own listener (server/embed/etcd.go), where gRPC asks for the TXT record _grpc_config.localhost. No answer comes from the source tree of etcd"}
+  {"Addr": "127.0.0.1:53", "Key": "machine", "Files": [], "Why": "the loopback address of a name, on port 53. Go opens a UDP socket towards each address of a name to sort them, and sends nothing (net/addrselect.go, srcAddrs). In the recordings of ebc79446e the users are etcd, etcdctl and the two test programs, and env, echo, awk and curl, which hold the sockets of the program that started them (results/etcd/recording/who.txt)"},
+  {"Addr": "\\[::1]:53", "Key": "machine", "Files": [], "Why": "as above"},
+  {"Addr": "127.0.0.53:53", "Key": "machine", "Files": [], "Why": "a name server that the machine image puts into /etc/resolv.conf: 127.0.0.53 on most runners of the recording, 127.0.0.100 on others. Only etcd uses it. In the gateway tests its gRPC gateway dials its own listener (server/embed/etcd.go), and gRPC asks for the TXT record _grpc_config.localhost. No answer comes from the source tree of etcd"},
+  {"Addr": "127.0.0.100:53", "Key": "machine", "Files": [], "Why": "as above"}
  ],
  "Outside": "the study asks what a change would do on one and the same machine image; a real decision needs the image version in the build description",
  "Ignore": [
-  {"Row": "file", "What": "the program go.etcd.io/etcd/server/v3, read as a file", "Why": "protobuf-go opens its own program file when it starts and hashes it (internal/detrand, binaryHash), and the hash decides about a random space in text output and about the order of two fields, so that nobody relies on either. So every new build reads as a changed file. In the recordings of ebc79446e this library is the one thing that opens a program under test. Other code in etcd's programs asks only for the program's path or name (go list -deps, see study/etcd/README.md). The gap is written in docs/DESIGN.md. This line was written after Argo CD's result was seen"},
-  {"Row": "file", "What": "the program go.etcd.io/etcd/etcdctl/v3, read as a file", "Why": "as above"},
-  {"Row": "file", "What": "the program go.etcd.io/etcd/etcdutl/v3, read as a file", "Why": "as above"},
-  {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/e2e.test, read as a file", "Why": "as above"},
-  {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/common.test, read as a file", "Why": "as above"}
+  {"Row": "file", "What": "the program go.etcd.io/etcd/server/v3, read as a file by itself", "Why": "protobuf-go opens its own program file when it starts and hashes it (internal/detrand, binaryHash), and the hash decides about a random space in text output and about the order of two fields, so that nobody relies on either. So every new build reads as a changed file. In the recordings of ebc79446e each of the five programs is opened by itself and by nobody else (results/etcd/recording/who.txt), and this library is the code that does it. Other code in etcd's programs asks only for the program's path or name (go list -deps, see study/etcd/README.md). The gap is written in docs/DESIGN.md. Another program that reads the file is not excused. This line was written after Argo CD's result was seen"},
+  {"Row": "file", "What": "the program go.etcd.io/etcd/etcdctl/v3, read as a file by itself", "Why": "as above"},
+  {"Row": "file", "What": "the program go.etcd.io/etcd/etcdutl/v3, read as a file by itself", "Why": "as above"},
+  {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/e2e.test, read as a file by itself", "Why": "as above"},
+  {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/common.test, read as a file by itself", "Why": "as above"}
  ],
  "Isolated": "each test starts its own servers and stops them, their data goes into folders of the test's own, and the tests run one after the other. One exception, in tests/e2e: TestBootstrapDefragFlag and TestSnapshotCatchupEntriesFlag start etcd without --data-dir and share the folder default.etcd (TestConnectionRejectMessage leaves etcd1.etcd and nobody else opens it). In the recordings of ebc79446e both find that folder there, a folder that no recorded program made, so all three run after every change: the two that share it are never skipped",
  "MinRecordings": 2

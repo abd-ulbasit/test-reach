@@ -34,7 +34,7 @@ and `os.Args[0]`, standard library apart:
 | lumberjack | the name, for a log file | server, test programs |
 | server/embed journal writer | the name, for the system log | server, test programs |
 
-One line for each program therefore excuses "the program X, read as a file". The lines were written
+One line for each program therefore excuses "the program X, read as a file by itself". The lines were written
 after Argo CD's result was seen. Every number is given with and without the exceptions.
 
 ## Tags
