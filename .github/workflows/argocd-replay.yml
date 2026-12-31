@@ -1,0 +1,79 @@
+# Asks for each of the 100 Argo CD commits which tests the rule would run. Takes the recordings
+# and the snapshots from two earlier runs.
+name: argocd-replay
+on:
+  workflow_dispatch:
+    inputs:
+      recordings:
+        description: id of the argocd-record run
+        required: true
+      snapshots:
+        description: id of the argocd-snapshots run
+        required: true
+      orders:
+        description: the two orders that were recorded
+        default: 'same 7'
+      times:
+        description: file with test and seconds without the recorder
+        default: results/argocd/times-slice.tsv
+      parts:
+        description: which parts of the commits, as a JSON list
+        default: '[1,2,3,4]'
+      of:
+        description: into how many parts the commits are split
+        default: '4'
+permissions:
+  contents: read
+  actions: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  part:
+    name: part ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: fetch recordings and snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORDINGS: ${{ inputs.recordings }}
+          SNAPSHOTS: ${{ inputs.snapshots }}
+          ORDERS: ${{ inputs.orders }}
+        run: |
+          cd "$RUNNER_TEMP" && mkdir snaps
+          for order in $ORDERS; do
+            mkdir "rec-$order"
+            gh run download -R "$GITHUB_REPOSITORY" "$RECORDINGS" -p "recorded-$order-*" -D "down-$order"
+            for f in "down-$order"/*/recorded.tar.zst; do tar -C "rec-$order" -xf "$f"; done
+          done
+          rm -rf down-*
+          gh run download -R "$GITHUB_REPOSITORY" "$SNAPSHOTS" -p 'snapshots-*' -D snapdown
+          find snapdown -name '*.snap' -exec mv -t snaps {} +
+          ls snaps | wc -l; du -sh snaps rec-*; df -h /
+      - name: replay
+        env:
+          ORDERS: ${{ inputs.orders }}
+          TIMES: ${{ inputs.times }}
+          PART: ${{ matrix.part }}/${{ inputs.of }}
+        run: |
+          set -- $ORDERS
+          go build -o "$RUNNER_TEMP/replay" ./study/argocd/replay
+          /usr/bin/time -v "$RUNNER_TEMP/replay" -snaps "$RUNNER_TEMP/snaps" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$TIMES" -part "$PART" -o "$RUNNER_TEMP/replayed"
+          gzip "$RUNNER_TEMP/replayed/answers.tsv"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: replayed-${{ matrix.part }}
+          path: ${{ runner.temp }}/replayed
+          retention-days: 30
