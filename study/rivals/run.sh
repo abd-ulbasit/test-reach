@@ -35,7 +35,8 @@ docker run --rm -v "$work:/work" -e GOTOOLCHAIN=local -e GOFLAGS=-buildvcs=false
 python3 -I "$here/mkproxy.py" "$work/proxy"
 
 # built: the server test compiles the server itself. prebuilt: the server is compiled before the tests.
-for scenario in built prebuilt; do
+# linked: a control, see experiment.sh.
+for scenario in built prebuilt linked; do
 	rm -rf "${out:?}/$scenario"
 	mkdir -p "$out/$scenario"
 	docker run --rm --network none --cpus 1 --memory 1g \

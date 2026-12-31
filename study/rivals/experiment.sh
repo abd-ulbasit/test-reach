@@ -23,6 +23,12 @@ if [ "$scenario" = prebuilt ]; then
 	cp /w/app/e2e_prebuilt_test.go.in /w/app/e2e/e2e_test.go
 fi
 rm /w/app/e2e_prebuilt_test.go.in
+# A control for one tool: the same as built, but the e2e test binary also links a package of the toy,
+# so that it has coverage data of its own.
+if [ "$scenario" = linked ]; then
+	sed -i 's#^\t"testing"$#\t"testing"\n\n\t_ "toy/app/calc"#' /w/app/e2e/e2e_test.go
+	grep -q 'toy/app/calc' /w/app/e2e/e2e_test.go
+fi
 server() { if [ "$scenario" = prebuilt ]; then (cd /w/app && go build -o /tmp/prebuilt ./cmd/server); fi; }
 cd /w/app
 go mod tidy >/dev/null 2>&1
@@ -47,8 +53,8 @@ cd app; save record-meim-gotia.txt timeout 600 /bin2/mgotia record; cd ..
 save record-smates.txt timeout 600 /bin2/smates run --all
 
 changes="library-bump server-code testdata-file"
-# Only the server change asks a different question when the server is built beforehand.
-if [ "$scenario" = prebuilt ]; then changes=server-code; fi
+# Only the server change asks a different question in the other two scenarios.
+if [ "$scenario" != built ]; then changes=server-code; fi
 for change in $changes; do
 	git checkout -q -B "$change" "$base"
 	case $change in
