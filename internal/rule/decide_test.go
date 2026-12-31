@@ -89,7 +89,7 @@ type world struct {
 }
 
 func newWorld() *world {
-	w := &world{old: version(), new: version(), recs: recording(), cfg: &Config{Harmless: []Claim{{"docs/**", "text for people"}}, BuildInputs: []string{"Makefile"}, MinRecordings: 2}}
+	w := &world{old: version(), new: version(), recs: recording(), cfg: &Config{Harmless: []Claim{{"docs/**", "text for people"}}, BuildInputs: []string{"Makefile"}, Isolated: "each test starts its own server", MinRecordings: 2}}
 	w.new.Commit = "new"
 	return w
 }

@@ -46,26 +46,29 @@ func TestSums(t *testing.T) {
 	}
 }
 
+// The two sets are 200 different commits, and each part of a replay takes its own share of one.
 func TestPartsCoverEveryCommitOnce(t *testing.T) {
 	seen := map[string]int{}
-	for i := 1; i <= 7; i++ {
-		list, err := readCommits("../commits.tsv", fmt.Sprintf("%d/7", i))
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, c := range list {
-			seen[c.sha]++
-			if len(c.sha) != 40 || len(c.parent) != 40 {
-				t.Errorf("commit %+v", c)
+	for k, set := range []string{"../commits.tsv", "../commits-2.tsv"} {
+		for i := 1; i <= 7; i++ {
+			list, err := readCommits(set, fmt.Sprintf("%d/7", i))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range list {
+				seen[c.sha]++
+				if len(c.sha) != 40 || len(c.parent) != 40 {
+					t.Errorf("commit %+v", c)
+				}
 			}
 		}
-	}
-	if len(seen) != 100 {
-		t.Errorf("%d commits, want 100", len(seen))
+		if want := 100 * (k + 1); len(seen) != want {
+			t.Errorf("%d commits after %s, want %d", len(seen), set, want)
+		}
 	}
 	for sha, n := range seen {
 		if n != 1 {
-			t.Errorf("%s is in %d parts", sha, n)
+			t.Errorf("%s is there %d times", sha, n)
 		}
 	}
 }

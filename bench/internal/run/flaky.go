@@ -19,7 +19,7 @@ func Flaky(p *project.Project, work string, rounds int, log func(string, ...any)
 	}
 	bin, list, none := s.path("bin", "plain"), s.baseTests, change.Change{}
 	for i := range rounds {
-		results, err := s.execute(s.path("round"), bin, list, none)
+		results, err := s.execute(s.path("round"), bin, list, none, i%2 == 0)
 		if err != nil {
 			return nil, 0, err
 		}

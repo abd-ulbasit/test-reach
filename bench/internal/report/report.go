@@ -26,6 +26,14 @@ type Row struct {
 	Selected   int
 	Tests      int
 	Upper      float64 // upper limit of the miss rate, over changes that broke something
+	Shared     Shared
+}
+
+// Shared counts the same changes judged with servers that all tests share.
+type Shared struct {
+	Changes, Broke, WrongSkips int
+	Selected, Tests            int
+	Upper                      float64
 }
 
 // Miss is one change with a wrong skip.
@@ -94,6 +102,7 @@ func Build(header map[string]string, results []run.Result) Report {
 	for _, key := range order {
 		row := rows[key]
 		row.Upper = stats.Upper(row.WrongSkips, row.Broke, 0.95)
+		row.Shared.Upper = stats.Upper(row.Shared.WrongSkips, row.Shared.Broke, 0.95)
 		rep.Random = append(rep.Random, *row)
 	}
 	rep.teeth(results)
@@ -123,6 +132,21 @@ func (row *Row) count(r run.Result) {
 	if len(r.Missed) > 0 {
 		row.WrongSkips++
 	}
+	if r.Shared != nil {
+		row.Shared.count(r)
+	}
+}
+
+func (s *Shared) count(r run.Result) {
+	s.Changes++
+	s.Tests += r.Tests
+	s.Selected += r.Shared.Selected
+	if len(r.Shared.Failed) > 0 {
+		s.Broke++
+	}
+	if len(r.Shared.Missed) > 0 {
+		s.WrongSkips++
+	}
 }
 
 func (rep *Report) misses(r run.Result) {
@@ -137,6 +161,18 @@ func (rep *Report) misses(r run.Result) {
 	default:
 		rep.WrongSkips = append(rep.WrongSkips, miss(r.Missed))
 	}
+	if s := r.Shared; s != nil {
+		c := r.Change
+		of := func(tests []string) Miss {
+			return Miss{ID: c.ID, Kind: c.Kind + ", tests share servers", Where: c.Where, Desc: c.Desc, Tests: tests, Output: s.Outputs[tests[0]]}
+		}
+		if len(s.Missed) > 0 {
+			rep.WrongSkips = append(rep.WrongSkips, of(s.Missed))
+		}
+		if len(s.MissedUnconfirmed) > 0 {
+			rep.Unconfirmed = append(rep.Unconfirmed, of(s.MissedUnconfirmed))
+		}
+	}
 	if len(r.Hidden) > 0 {
 		rep.Hidden = append(rep.Hidden, miss(r.Hidden))
 	}
@@ -146,11 +182,18 @@ func (rep *Report) misses(r run.Result) {
 }
 
 func (rep *Report) trap(r run.Result) {
+	broke, missed, alone := r.Failed, r.Missed, true
+	if r.Change.Shared { // with servers of its own no test may break
+		alone = len(r.Failed) == 0 && r.Shared != nil && len(r.Shared.Unconfirmed) == 0
+		if r.Shared != nil {
+			broke, missed = r.Shared.Failed, r.Shared.Missed
+		}
+	}
 	want := slices.Sorted(slices.Values(r.Change.Expect))
-	got := slices.Sorted(slices.Values(r.Failed))
+	got := slices.Sorted(slices.Values(broke))
 	rep.Traps = append(rep.Traps, Trap{ID: r.Change.ID, Row: r.Change.Row, Desc: r.Change.Desc,
-		Expected: want, Broke: got, Missed: r.Missed, Gap: r.Change.Gap != "",
-		AsWritten: r.Status == "ok" && slices.Equal(want, got) && len(r.Unconfirmed) == 0})
+		Expected: want, Broke: got, Missed: missed, Gap: r.Change.Gap != "",
+		AsWritten: r.Status == "ok" && slices.Equal(want, got) && alone && len(r.Unconfirmed) == 0})
 }
 
 // teeth: a row is tested when switching it off misses a test that the whole rule selects.
