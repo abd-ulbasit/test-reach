@@ -99,3 +99,18 @@ func TestIgnoredFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestHolds(t *testing.T) {
+	for _, c := range []struct {
+		folder, path string
+		want         bool
+	}{
+		{"/src", "/src", true}, {"/src", "/src/a/b", true}, {"/src", "/src/..a", true}, {"/", "/etc", true},
+		{"/src", "/", false}, {"/src", "/srcs/a", false}, {"/src/a", "/src/b", false}, {"/src", "/etc/hosts", false},
+		{"/src", "a", false}, {"src", "/src/a", false}, // one is absolute and the other is not
+	} {
+		if got := holds(c.folder, c.path); got != c.want {
+			t.Errorf("%s holds %s: %v", c.folder, c.path, got)
+		}
+	}
+}
