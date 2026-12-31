@@ -18,12 +18,12 @@ mutate:
 	go run scripts/mutate.go -pkg internal/rule
 
 # The safety benchmark. See bench/bench.sh. FAKE=skip|run|truth judges a stand-in instead of reach.
-.PHONY: bench bench-full bench-flaky
+.PHONY: bench bench-full bench-flaky bench-merge
 
 BENCH_MEM ?= 2g
 BENCH_CPUS ?= 3
-BENCH_ENV = -e FAKE -e SEED -e ROUND -e ROUNDS -e PAR -e ARGS
-export FAKE SEED ROUND ROUNDS PAR ARGS
+BENCH_ENV = -e FAKE -e SEED -e ROUND -e ROUNDS -e PAR -e PART -e PARTS -e ARGS
+export FAKE SEED ROUND ROUNDS PAR PART PARTS ARGS
 
 ifeq ($(shell uname -s),Linux)
 BENCH_RUN = bench/bench.sh
@@ -43,3 +43,6 @@ bench-full:
 
 bench-flaky:
 	$(BENCH_RUN) flaky
+
+bench-merge:
+	$(BENCH_RUN) merge
