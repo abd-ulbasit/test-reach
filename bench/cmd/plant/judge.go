@@ -15,25 +15,26 @@ import (
 )
 
 type judgeFlags struct {
-	list, part     string
-	limit, minutes int
-	sabotage       bool
+	list, part, earlier string
+	limit, minutes      int
+	sabotage            bool
 }
 
 func judge(args []string) error {
 	f := flag.NewFlagSet("judge", flag.ContinueOnError)
 	c, recs, orders := machineFlags(f)
 	var o judgeFlags
-	f.StringVar(&o.list, "list", "", "folder that plant list wrote")
-	f.StringVar(&o.part, "part", "1/1", "judge one share of the list, as 2/10")
+	f.StringVar(&o.list, "list", "", "folder with the committed changes.json")
+	f.StringVar(&o.part, "part", "1/1", "judge one share of what is left, as 2/4")
+	f.StringVar(&o.earlier, "earlier", "", "folder with the results of earlier jobs: their changes are done")
 	f.IntVar(&o.limit, "limit", 0, "at most so many changes, 0 for all")
-	f.IntVar(&o.minutes, "minutes", 120, "start no change that would end after so many minutes")
+	f.IntVar(&o.minutes, "minutes", 120, "stop after so many minutes")
 	f.BoolVar(&o.sabotage, "sabotage", false, "plant a mistake: every plan skips every test")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	end := time.Now().Add(time.Duration(o.minutes) * time.Minute)
-	changes, err := share(o.list, o.part)
+	changes, err := share(o.list, o.part, o.earlier)
 	if err != nil {
 		return err
 	}
@@ -45,23 +46,41 @@ func judge(args []string) error {
 	if err != nil {
 		return err
 	}
-	return judgeAll(j, changes, filepath.Join(c.Out, "results.jsonl"), o.limit, end)
+	j.Over = func() bool { return time.Now().After(end) }
+	return judgeAll(j, changes, c.Out, o.limit, end)
 }
 
-func share(list, part string) ([]change.Change, error) {
+// share is every n-th of the changes without a verdict from an earlier job, in the order of the
+// list, so that all jobs work forward through it together.
+func share(list, part, earlier string) ([]change.Change, error) {
 	var i, n int
 	if _, err := fmt.Sscanf(part, "%d/%d", &i, &n); err != nil || i < 1 || i > n {
-		return nil, fmt.Errorf("-part %q is not like 2/10", part)
+		return nil, fmt.Errorf("-part %q is not like 2/4", part)
 	}
 	all, err := readList(list)
 	if err != nil {
 		return nil, err
 	}
+	done := map[string]bool{}
+	if earlier != "" {
+		results, err := readAll(earlier)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range plant.Settle(results) {
+			done[r.Change.ID] = r.Status != plant.NotJudged && r.Status != plant.Failed || r.Counted()
+		}
+	}
 	var out []change.Change
-	for k, c := range all {
-		if k%n == i-1 { // the kinds are mixed all the way, so every part gets the mix
+	left := 0
+	for _, c := range all {
+		if done[c.ID] {
+			continue
+		}
+		if left%n == i-1 {
 			out = append(out, c)
 		}
+		left++
 	}
 	return out, nil
 }
@@ -74,10 +93,14 @@ func readList(dir string) (out []change.Change, err error) {
 	return out, json.Unmarshal(data, &out)
 }
 
-// prepare builds the unchanged version, checks that the plan can skip anything, and runs every
-// test once. What fails there is left out and listed.
+// prepare builds the unchanged version and checks that the plan can skip anything. The tests
+// are not run without a change here: every broken test is run without it anyway.
 func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, error) {
 	names, err := tests(repo)
+	if err != nil {
+		return nil, err
+	}
+	limits, err := limits(filepath.Join(repo, "results", "argocd", "times-slice.tsv"), names)
 	if err != nil {
 		return nil, err
 	}
@@ -87,54 +110,57 @@ func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, er
 	if err := baseSkips(m, names, sabotage); err != nil {
 		return nil, err
 	}
-	j := &plant.Judge{M: m, Limit: map[string]time.Duration{}, ConfirmSelected: 5, Sabotage: sabotage}
-	var left []string
-	var total time.Duration
-	for _, t := range names {
-		start := time.Now()
-		if err := m.Restart(); err != nil {
-			return nil, fmt.Errorf("the servers do not come up without any change: %w", err)
-		}
-		ready := time.Since(start)
-		ok := m.Run(t, "base", 8*time.Minute)
-		took := time.Since(start) - ready
-		fmt.Printf("base %s %t: servers %.0f s, test %.0f s\n", t, ok, ready.Seconds(), took.Seconds())
-		if !ok {
-			left = append(left, t)
-			continue
-		}
-		j.Tests = append(j.Tests, t)
-		j.Limit[t] = max(90*time.Second, 4*took)
-		total += ready + took
+	if err := m.Restart(); err != nil {
+		return nil, fmt.Errorf("the servers do not come up without any change: %w", err)
 	}
-	j.Pass = max(30*time.Minute, 2*total)
-	text := fmt.Sprintf("tests: %d of %d pass without a change, %.0f s together\nleft out: %s\n",
-		len(j.Tests), len(names), total.Seconds(), strings.Join(left, " "))
+	text := fmt.Sprintf("job: recordings of run %s, code %s\n", os.Getenv("RECORDINGS"), os.Getenv("GITHUB_SHA"))
 	if sabotage {
 		text += "SABOTAGED: every plan was made to skip every test. This checks the judge, not the rule.\n"
 	}
-	if len(j.Tests) == 0 {
-		return nil, fmt.Errorf("no test passes without a change")
+	if err := os.WriteFile(filepath.Join(out, "base.txt"), []byte(text), 0o644); err != nil {
+		return nil, err
 	}
-	return j, os.WriteFile(filepath.Join(out, "base.txt"), []byte(text), 0o644)
+	return &plant.Judge{M: m, Tests: names, Limit: limits, Sabotage: sabotage}, nil
 }
 
-// judgeAll writes each result at once, so that a job that runs out of time loses nothing.
-func judgeAll(j *plant.Judge, changes []change.Change, path string, limit int, end time.Time) error {
-	f, err := os.Create(path)
+// limits give each test four times what it took without the recorder, and at least 90 s.
+func limits(path string, names []string) (map[string]time.Duration, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("read the times of the tests: %w", err)
+	}
+	out := map[string]time.Duration{}
+	for _, name := range names {
+		out[name] = 90 * time.Second
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		name, seconds, _ := strings.Cut(line, "\t")
+		if d, err := time.ParseDuration(seconds + "s"); err == nil && out[name] != 0 {
+			out[name] = max(out[name], 4*d)
+		}
+	}
+	return out, nil
+}
+
+// judgeAll writes each result at once, so that a job that is cut off loses only the change it
+// was at, and names what it did not finish.
+func judgeAll(j *plant.Judge, changes []change.Change, out string, limit int, end time.Time) error {
+	f, err := os.Create(filepath.Join(out, "results.jsonl"))
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	longest := 25 * time.Minute
+	var unfinished []string
 	for i, c := range changes {
-		if limit > 0 && i == limit || time.Until(end) < longest {
-			fmt.Printf("stopping after %d of %d changes of this part\n", i, len(changes))
+		if limit > 0 && i >= limit || time.Until(end) < 15*time.Minute {
+			for _, rest := range changes[i:] {
+				unfinished = append(unfinished, rest.ID)
+			}
 			break
 		}
+		fmt.Println("starting", c.ID)
 		start := time.Now()
 		r := j.Judge(c)
-		longest = max(longest, time.Since(start))
 		line, err := json.Marshal(r)
 		if err != nil {
 			return err
@@ -142,8 +168,18 @@ func judgeAll(j *plant.Judge, changes []change.Change, path string, limit int, e
 		if _, err := f.Write(append(line, '\n')); err != nil {
 			return err
 		}
-		fmt.Printf("%s %s %s: %s, selected %d of %d, %d broke, %d skipped and broken, %.0f s %v\n", c.ID, c.Kind, c.Where,
-			r.Status, len(r.Selected), r.Tests, len(r.Broken), len(r.Wrong), time.Since(start).Seconds(), r.Seconds)
+		if r.Status == plant.NotJudged || r.Status == plant.Failed {
+			unfinished = append(unfinished, c.ID)
+		}
+		for _, m := range r.Missed() {
+			fmt.Println("WRONG SKIP", c.ID, m.Test)
+		}
+		fmt.Printf("%s %s %s: %s, chosen %d of %d, %d broken found, %.0f s %v\n", c.ID, c.Kind, c.Where,
+			r.Status, r.Chosen, r.Tests, len(r.Broken), time.Since(start).Seconds(), r.Seconds)
+	}
+	fmt.Println("not finished by this job:", strings.Join(unfinished, " "))
+	if err := os.WriteFile(filepath.Join(out, "unfinished.txt"), []byte(strings.Join(unfinished, "\n")+"\n"), 0o644); err != nil {
+		return err
 	}
 	return f.Close()
 }

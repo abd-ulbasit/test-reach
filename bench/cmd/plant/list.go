@@ -57,17 +57,17 @@ func baseSkips(m *argo.Machine, names []string, sabotage bool) error {
 	}
 	selected := 0
 	for _, t := range names {
-		if p.A.Selected[t] {
+		if p.Both.Selected[t] {
 			selected++
 		}
 	}
 	fmt.Printf("no change: the plan runs %d of %d tests\n", selected, len(names))
 	if selected == len(names) {
-		fmt.Printf("why: %s %v\n%s", p.A.NoAnswer, p.A.Everything, reasons(p.A.Reasons))
+		fmt.Printf("why: %s %v\n%s", p.Both.NoAnswer, p.Both.Everything, reasons(p.Both.Reasons))
 		if sabotage {
 			return nil
 		}
-		return fmt.Errorf("the plan runs every test for no change: %s %v %v", p.A.NoAnswer, p.A.Everything, p.A.Reasons[names[0]])
+		return fmt.Errorf("the plan runs every test for no change: %s %v", p.Both.NoAnswer, p.Both.Everything)
 	}
 	return nil
 }
@@ -138,10 +138,10 @@ func oneRebuild(m *argo.Machine, c change.Change, before string, names []string,
 		if err != nil {
 			return err
 		}
-		if count := len(p.A.Reasons); count == 0 && len(p.A.Everything) == 0 && p.A.NoAnswer == "" {
+		if count := len(p.Both.Reasons); count == 0 && len(p.Both.Everything) == 0 && p.Both.NoAnswer == "" {
 			return errors.New("the plan gives no test a reason for a new init in a library of every server")
 		}
-		fmt.Println("new init() in a library: the plan gives a reason for", len(p.A.Reasons), "tests")
+		fmt.Println("new init() in a library: the plan gives a reason for", len(p.Both.Reasons), "tests")
 	}
 	if err := m.Undo(); err != nil {
 		return err

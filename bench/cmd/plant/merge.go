@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
@@ -15,7 +14,7 @@ import (
 
 func merge(args []string) error {
 	f := flag.NewFlagSet("merge", flag.ContinueOnError)
-	list := f.String("list", "", "folder that plant list wrote")
+	list := f.String("list", "", "folder with the committed changes.json")
 	out := f.String("out", "", "folder for the report")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -29,25 +28,35 @@ func merge(args []string) error {
 		return err
 	}
 	var results []plant.Result
-	for _, dir := range f.Args() {
-		base, err := os.ReadFile(filepath.Join(dir, "base.txt"))
-		if errors.Is(err, fs.ErrNotExist) {
-			base = []byte("this part did not get as far as the tests\n")
-		} else if err != nil {
+	for _, dir := range f.Args() { // oldest first
+		// One base.txt for each job, in the folder of its artifact.
+		notes, err := filepath.Glob(filepath.Join(dir, "*", "base.txt"))
+		if err != nil {
 			return err
 		}
-		header = append(header, fmt.Sprintf("\n%s:\n%s", filepath.Base(dir), base)...)
-		part, err := readResults(filepath.Join(dir, "results.jsonl"))
+		for _, note := range notes {
+			text, err := os.ReadFile(note)
+			if err != nil {
+				return err
+			}
+			header = append(header, text...)
+		}
+		part, err := readAll(dir)
 		if err != nil {
 			return err
 		}
 		results = append(results, part...)
 	}
-	s := plant.Sum(len(changes), results)
+	ids := make([]string, len(changes))
+	for i, c := range changes {
+		ids[i] = c.ID
+	}
+	settled := plant.Settle(results)
+	s := plant.Sum(ids, settled)
 	if err := os.MkdirAll(*out, 0o755); err != nil {
 		return err
 	}
-	text := plant.Text(string(header), s, results)
+	text := plant.Text(string(header), s, settled)
 	fmt.Print(text)
 	if err := writeJSON(filepath.Join(*out, "summary.json"), s); err != nil {
 		return err
@@ -55,12 +64,22 @@ func merge(args []string) error {
 	return os.WriteFile(filepath.Join(*out, "report.txt"), []byte(text), 0o644)
 }
 
-// readResults reads the lines of one part; a part that has none yet is empty.
+// readAll reads every results.jsonl under dir, in the order of the paths.
+func readAll(dir string) (out []plant.Result, err error) {
+	err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.Name() != "results.jsonl" {
+			return err
+		}
+		part, err := readResults(path)
+		out = append(out, part...)
+		return err
+	})
+	return out, err
+}
+
+// readResults reads the lines of one job.
 func readResults(path string) (out []plant.Result, err error) {
 	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
 	if err != nil {
 		return nil, err
 	}

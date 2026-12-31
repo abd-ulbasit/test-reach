@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"testreach/bench/internal/change"
@@ -12,82 +13,100 @@ import (
 // Judge holds what is the same for every change of a job.
 type Judge struct {
 	M     Machine
-	Tests []string                 // the tests that pass on the unchanged version, in run order
+	Tests []string                 // all tests
 	Limit map[string]time.Duration // the longest one test may take
-	Pass  time.Duration            // the longest one run over all tests may take
-	// ConfirmSelected bounds the extra runs of one change: of the failed tests that the plan
-	// selected, so many are run again. Skipped tests that failed always are.
-	ConfirmSelected int
+	Over  func() bool              // the job's time is up, nil for never
 	// Sabotage makes every plan skip everything. It is the planted mistake that the judge must
 	// report as a wrong skip.
 	Sabotage bool
 }
 
+var (
+	errOver = errors.New("the time of the job was up")
+	errBase = errors.New("the servers did not come up without the change")
+)
+
+// one is the judging of one change.
+type one struct {
+	*Judge
+	r       *Result
+	planted bool // the change is applied and built
+}
+
 // Judge plants one change and finds out what it really breaks.
-func (j *Judge) Judge(c change.Change) (r Result) {
-	r = Result{Change: c, Status: "ok", Tests: len(j.Tests), Seconds: map[string]float64{}}
+func (j *Judge) Judge(c change.Change) Result {
+	r := &Result{Change: c, Status: Judged, Tests: len(j.Tests), Seconds: map[string]float64{}}
 	r.Library, r.Startup, r.TestCode = classify(c)
-	err := j.judge(c, &r)
+	o := &one{Judge: j, r: r}
+	err := o.judge()
 	if undo := j.M.Undo(); undo != nil && err == nil {
 		err = fmt.Errorf("undo the change: %w", undo)
 	}
 	switch {
 	case errors.Is(err, ErrNoCompile):
-		r.Status, r.Error = "nocompile", err.Error()
+		r.Status, r.Error = NoCompile, err.Error()
+	case errors.Is(err, errOver), errors.Is(err, errBase):
+		r.Status, r.Error = NotJudged, err.Error()
 	case err != nil:
-		r.Status, r.Error = "error", err.Error()
+		r.Status, r.Error = Failed, err.Error()
 	}
-	return r
+	return *r
 }
 
-func (j *Judge) judge(c change.Change, r *Result) error {
-	if err := timed(r, "apply", func() error { return j.M.Apply(c) }); err != nil {
+func (o *one) timed(step string, f func() error) error {
+	start := time.Now()
+	err := f()
+	o.r.Seconds[step] += time.Since(start).Seconds()
+	return err
+}
+
+func (o *one) plant() error {
+	if o.planted {
+		return nil
+	}
+	if err := o.timed("apply", func() error { return o.M.Apply(o.r.Change) }); err != nil {
 		return err
 	}
-	if err := timed(r, "build", j.M.Build); err != nil {
+	if err := o.timed("build", o.M.Build); err != nil {
 		return err
 	}
-	err := timed(r, "plan", func() (err error) {
-		r.Plans, err = j.M.Plan(j.Tests)
+	o.planted = true
+	return nil
+}
+
+func (o *one) unplant() error {
+	o.planted = false
+	if err := o.M.Undo(); err != nil {
+		return fmt.Errorf("undo the change: %w", err)
+	}
+	return nil
+}
+
+// plan asks the rule. It says whether there is anything to run: a plan that chooses every test
+// can not be a wrong skip, and nothing is run for it.
+func (o *one) plan() (run bool, err error) {
+	err = o.timed("plan", func() (err error) {
+		o.r.Plans, err = o.M.Plan(o.Tests)
 		return err
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
-	if j.Sabotage {
-		r.Plans.A.Selected, r.Plans.B.Selected, r.Plans.Both.Selected = nil, nil, nil
+	p := &o.r.Plans
+	if o.Sabotage {
+		p.A.Selected, p.B.Selected, p.Both.Selected = nil, nil, nil
+		p.Both.NoAnswer = ""
 	}
-	r.Selected = slices.DeleteFunc(slices.Clone(j.Tests), func(t string) bool { return !r.Plans.A.Selected[t] })
-	r.SelectedB, r.SelectedBoth = count(j.Tests, r.Plans.B), count(j.Tests, r.Plans.Both)
-
-	start := time.Now()
-	if err := j.withChange(r); err != nil {
-		return err
+	o.r.Chosen, o.r.ChosenA, o.r.ChosenB = count(o.Tests, p.Both), count(o.Tests, p.A), count(o.Tests, p.B)
+	switch {
+	case p.Both.NoAnswer != "":
+		o.r.Status, o.r.Error = NoAnswer, p.Both.NoAnswer
+		return false, nil
+	case o.r.Chosen == len(o.Tests):
+		o.r.Status = All
+		return false, nil
 	}
-	r.Seconds["tests"] = time.Since(start).Seconds()
-	if err := j.M.Undo(); err != nil {
-		return fmt.Errorf("undo the change: %w", err)
-	}
-	start = time.Now()
-	err = j.withoutChange(r)
-	r.Seconds["base"] = time.Since(start).Seconds()
-	for _, t := range r.Broken {
-		if why := r.Plans.A.Reasons[t]; len(why) > 0 {
-			why = why[:min(len(why), 5)] // enough to see why, not the whole plan
-			if r.BrokenReasons == nil {
-				r.BrokenReasons = map[string][]string{}
-			}
-			r.BrokenReasons[t] = why
-		}
-	}
-	return err
-}
-
-func timed(r *Result, step string, f func() error) error {
-	start := time.Now()
-	err := f()
-	r.Seconds[step] = time.Since(start).Seconds()
-	return err
+	return true, nil
 }
 
 func count(tests []string, a Answer) (n int) {
@@ -99,131 +118,177 @@ func count(tests []string, a Answer) (n int) {
 	return n
 }
 
-// withChange finds the broken tests: those that fail twice in a row, each time on fresh
-// servers. So no test breaks through what an earlier one left in a server, which is what the
-// settings of the rule claim when they say the tests are isolated.
-func (j *Judge) withChange(r *Result) error {
-	// The skipped tests run first: a wrong skip can only be among them, so the time limit of a
-	// change never leaves one out.
-	order := slices.Clone(j.Tests)
-	slices.SortStableFunc(order, func(a, b string) int {
-		return boolOrder(r.Plans.A.Selected[a]) - boolOrder(r.Plans.A.Selected[b])
-	})
-	failed, up := j.pass(r, "first", order)
-	if !up {
-		r.ServersDown, r.Broken = true, slices.Clone(j.Tests) // two starts failed
-	} else if len(failed) > 0 {
-		if err := j.confirm(r, failed); err != nil {
+// judge runs every skipped test, and then selected ones until the change is known to break a
+// test.
+func (o *one) judge() error {
+	if err := o.plant(); err != nil {
+		return err
+	}
+	if run, err := o.plan(); !run || err != nil {
+		return err
+	}
+	skipped, selected := o.split()
+	failed, err := o.withChange(skipped)
+	if err != nil {
+		o.r.NotRun = failed.left
+		return err
+	}
+	if err := o.withoutChange(failed.twice); err != nil {
+		return err
+	}
+	// Selected ones, in the order in which they are likely to break, until one is proven.
+	for len(o.r.Broken) == 0 && len(selected) > 0 {
+		if err := o.plant(); err != nil {
 			return err
 		}
-	}
-	for _, t := range r.Broken {
-		if !r.Plans.A.Selected[t] {
-			r.Wrong = append(r.Wrong, Wrong{Test: t, SkippedByB: !r.Plans.B.Selected[t], SkippedByBoth: !r.Plans.Both.Selected[t]})
+		next := -1
+		for i, t := range selected {
+			twice, err := o.failsTwice(t)
+			if err != nil {
+				return err
+			}
+			if twice {
+				next = i
+				break
+			}
 		}
+		if next < 0 {
+			return nil
+		}
+		if err := o.withoutChange(selected[next : next+1]); err != nil {
+			return err
+		}
+		selected = selected[next+1:]
 	}
 	return nil
 }
 
-func boolOrder(b bool) int {
-	if b {
+// split divides the tests into skipped and selected. Selected ones with a changed function or
+// data as the reason come first.
+func (o *one) split() (skipped, selected []string) {
+	for _, t := range o.Tests {
+		if o.r.Plans.Both.Selected[t] {
+			selected = append(selected, t)
+		} else {
+			skipped = append(skipped, t)
+		}
+	}
+	later := func(t string) int {
+		for _, why := range o.r.Plans.Both.Reasons[t] {
+			if strings.HasPrefix(why, "function ") || strings.HasPrefix(why, "data ") {
+				return 0
+			}
+		}
 		return 1
 	}
-	return 0
+	slices.SortStableFunc(selected, func(a, b string) int { return later(a) - later(b) })
+	return skipped, selected
 }
 
-// confirm runs the failed tests again.
-func (j *Judge) confirm(r *Result, failed []string) error {
-	var again []string
-	selected := 0
-	for _, t := range failed {
-		if r.Plans.A.Selected[t] {
-			if selected == j.ConfirmSelected {
-				r.Unconfirmed = append(r.Unconfirmed, t)
-				continue
+type failures struct {
+	twice []string // failed twice with the change
+	left  []string // did not run
+}
+
+// withChange runs every one of the skipped tests. There is no time limit but the job's.
+func (o *one) withChange(tests []string) (f failures, err error) {
+	for i, t := range tests {
+		twice, err := o.failsTwice(t)
+		if err != nil {
+			f.left = tests[i:]
+			return f, err
+		}
+		if twice {
+			f.twice = append(f.twice, t)
+		}
+	}
+	return f, nil
+}
+
+// failsTwice runs a test with the change, and again if it failed. Once the servers have not
+// come up for two runs in a row, the change is taken to stop them: every test then fails.
+func (o *one) failsTwice(t string) (bool, error) {
+	if o.r.ServersDown {
+		return true, nil
+	}
+	ran := func(label string) (failed, up bool, err error) {
+		if o.Over != nil && o.Over() {
+			return false, false, errOver
+		}
+		if !o.restart() {
+			return true, false, nil
+		}
+		return !o.M.Run(t, label, o.Limit[t]), true, nil
+	}
+	first, up, err := ran("first")
+	if err != nil || !first {
+		return false, err
+	}
+	second, again, err := ran("second")
+	if err != nil {
+		return false, err
+	}
+	if !second {
+		o.r.Once = append(o.r.Once, t)
+		return false, nil
+	}
+	o.r.ServersDown = !up && !again
+	return true, nil
+}
+
+// withoutChange runs each test that failed twice on the unchanged programs, twice. Only one
+// that passes both times was broken by the change.
+func (o *one) withoutChange(tests []string) error {
+	if len(tests) == 0 {
+		return nil
+	}
+	if err := o.unplant(); err != nil {
+		return err
+	}
+	return o.timed("without", func() error {
+		for _, t := range tests {
+			passes := true
+			for range 2 {
+				if o.Over != nil && o.Over() {
+					return errOver
+				}
+				if !o.restart() {
+					return errBase
+				}
+				passes = o.M.Run(t, "without", o.Limit[t]) && passes
 			}
-			selected++
+			if passes {
+				o.broke(t)
+			} else {
+				o.r.WithoutToo = append(o.r.WithoutToo, t)
+			}
 		}
-		again = append(again, t)
-	}
-	second, up := j.pass(r, "second", again)
-	if !up {
-		return errors.New("the servers did not come up to confirm the failures")
-	}
-	for _, t := range again {
-		if slices.Contains(second, t) {
-			r.Broken = append(r.Broken, t)
-		} else if !slices.Contains(r.NotRun, t) {
-			r.Unstable = append(r.Unstable, t)
+		return nil
+	})
+}
+
+func (o *one) broke(t string) {
+	p := o.r.Plans
+	o.r.Broken = append(o.r.Broken, Broken{Test: t, Skipped: !p.Both.Selected[t],
+		SkippedByA: !p.A.Selected[t], SkippedByB: !p.B.Selected[t]})
+	if why := p.Both.Reasons[t]; len(why) > 0 {
+		if o.r.Reasons == nil {
+			o.r.Reasons = map[string][]string{}
 		}
+		o.r.Reasons[t] = why[:min(len(why), 5)]
 	}
-	return nil
 }
 
 // restart tries twice: a server that fails to start once is not yet the change's doing.
-func (j *Judge) restart(r *Result) bool {
+func (o *one) restart() (up bool) {
 	start := time.Now()
-	defer func() { r.Seconds["restarts"] += time.Since(start).Seconds() }()
-	if j.M.Restart() == nil {
+	defer func() { o.r.Seconds["restarts"] += time.Since(start).Seconds() }()
+	if o.M.Restart() == nil {
 		return true
 	}
-	if j.M.Restart() == nil {
-		r.SlowStart++
+	if o.M.Restart() == nil {
+		o.r.SlowStart++
 		return true
 	}
 	return false
-}
-
-// pass runs each test on freshly started servers and returns those that failed. Selected tests
-// that come after the time limit are not run. up is false if the servers did not come up for
-// the first of them. A later start that fails twice counts as
-// a failed run of that test, which the next pass confirms or not.
-func (j *Judge) pass(r *Result, label string, tests []string) (failed []string, up bool) {
-	start := time.Now()
-	for i, t := range tests {
-		if time.Since(start) > j.Pass && r.Plans.A.Selected[t] {
-			for _, rest := range tests[i:] {
-				if !slices.Contains(r.NotRun, rest) {
-					r.NotRun = append(r.NotRun, rest)
-				}
-			}
-			break
-		}
-		if !j.restart(r) {
-			if i == 0 {
-				return nil, false
-			}
-			failed = append(failed, t)
-		} else if !j.M.Run(t, label, j.Limit[t]) {
-			failed = append(failed, t)
-		}
-	}
-	return failed, true
-}
-
-// withoutChange runs the broken tests on the unchanged programs. A test that fails now was not
-// broken by the change, or a change before this one has left the cluster dirty.
-func (j *Judge) withoutChange(r *Result) error {
-	var check []string
-	selected := 0
-	for _, t := range r.Broken {
-		if r.Plans.A.Selected[t] {
-			if selected == j.ConfirmSelected {
-				continue
-			}
-			selected++
-		}
-		check = append(check, t)
-	}
-	if len(check) == 0 {
-		return nil
-	}
-	failed, up := j.pass(r, "base", check)
-	if !up {
-		return errors.New("the servers did not come up without the change")
-	}
-	r.WithoutToo = failed
-	r.Broken = slices.DeleteFunc(r.Broken, func(t string) bool { return slices.Contains(failed, t) })
-	r.Wrong = slices.DeleteFunc(r.Wrong, func(w Wrong) bool { return slices.Contains(failed, w.Test) })
-	return nil
 }

@@ -1,57 +1,57 @@
 package plant
 
 import (
-	"fmt"
-	"slices"
-	"strings"
-
 	"testreach/bench/internal/stats"
+)
+
+// The goal of the study.
+const (
+	GoalCounted        = 60 // changes that broke a test and skipped at least one
+	GoalLibraryStartup = 20 // of them in libraries or start-up code
 )
 
 // Group counts the changes of one sort.
 type Group struct {
-	Name                      string
-	Judged, NoCompile, Errors int
-	Broke, BrokenTests        int
-	// A change whose plan runs every test says nothing about skipping. The upper limit is over
-	// the changes that broke a test and had at least one test skipped.
-	RanAll, BrokeSkipping             int
-	WrongChanges, WrongTests          int
-	WrongChangesB, WrongChangesBoth   int
-	Selected, SelectedB, SelectedBoth int // tests, summed over the compiled changes
-	Possible                          int // tests times compiled changes
-	Upper                             float64
+	Name string
+	// Planted is every change that was tried. The next six say what became of those that do
+	// not count, and Counted is the rest.
+	Planted, All, NoAnswer, NoCompile, BrokeNothing, NotJudged, Errors int
+	Counted                                                            int // broke a test and skipped one
+	Missed, MissedTests                                                int // counted changes with a wrong skip
+	MissedA, MissedB                                                   int // changes with a broken test that one order's plan skips
+	Upper                                                              float64
 }
 
 func (g *Group) add(r Result) {
+	g.Planted++
+	if r.Counted() {
+		g.Counted++
+		a, b := false, false
+		for _, t := range r.Broken {
+			a, b = a || t.SkippedByA, b || t.SkippedByB
+		}
+		m := len(r.Missed())
+		g.Missed, g.MissedTests = g.Missed+one01(m > 0), g.MissedTests+m
+		g.MissedA, g.MissedB = g.MissedA+one01(a), g.MissedB+one01(b)
+		return
+	}
 	switch r.Status {
-	case "nocompile":
+	case All:
+		g.All++
+	case NoAnswer:
+		g.NoAnswer++
+	case NoCompile:
 		g.NoCompile++
-		return
-	case "error":
+	case NotJudged:
+		g.NotJudged++
+	case Failed:
 		g.Errors++
-		return
+	default:
+		g.BrokeNothing++
 	}
-	g.Judged++
-	g.Selected, g.Possible = g.Selected+len(r.Selected), g.Possible+r.Tests
-	g.SelectedB, g.SelectedBoth = g.SelectedB+r.SelectedB, g.SelectedBoth+r.SelectedBoth
-	skipping := len(r.Selected) < r.Tests
-	g.RanAll += one(!skipping)
-	if len(r.Broken) == 0 {
-		return
-	}
-	g.BrokeSkipping += one(skipping)
-	g.Broke, g.BrokenTests = g.Broke+1, g.BrokenTests+len(r.Broken)
-	b, both := false, false
-	for _, w := range r.Wrong {
-		b, both = b || w.SkippedByB, both || w.SkippedByBoth
-	}
-	g.WrongTests += len(r.Wrong)
-	g.WrongChanges += one(len(r.Wrong) > 0)
-	g.WrongChangesB, g.WrongChangesBoth = g.WrongChangesB+one(b), g.WrongChangesBoth+one(both)
 }
 
-func one(b bool) int {
+func one01(b bool) int {
 	if b {
 		return 1
 	}
@@ -60,142 +60,65 @@ func one(b bool) int {
 
 // Summary is the whole study.
 type Summary struct {
-	Listed, Reached int // changes in the list, changes with a result
-	Groups          []Group
+	Listed     int
+	Unfinished []string // changes of the list, up to the last one tried, without a verdict
+	NotTried   int      // changes of the list after that
+	Groups     []Group
 }
 
-// Sum adds the results up. listed is the length of the list: a part that is missing shows as
-// changes not judged, never as a smaller study.
-func Sum(listed int, results []Result) Summary {
-	groups := []Group{{Name: "all"}, {Name: "library"}, {Name: "start-up"}, {Name: "test code"}, {Name: "other"}}
-	seen := map[string]bool{}
+// Settle keeps one result per change from the results of all jobs, oldest first. A proven
+// wrong skip stays whatever else happened; otherwise the first verdict stands, and a change
+// that could not be judged may be judged later.
+func Settle(results []Result) []Result {
+	var order []string
+	kept := map[string]Result{}
 	for _, r := range results {
-		seen[r.Change.ID] = true
-		in := []bool{true, r.Library, r.Startup, r.TestCode, !r.Library && !r.Startup && !r.TestCode}
-		for i := range groups {
-			if in[i] {
+		id := r.Change.ID
+		old, seen := kept[id]
+		if !seen {
+			order = append(order, id)
+		}
+		if !seen || len(old.Missed()) == 0 && (len(r.Missed()) > 0 || old.Status == NotJudged || old.Status == Failed) {
+			kept[id] = r
+		}
+	}
+	out := make([]Result, len(order))
+	for i, id := range order {
+		out[i] = kept[id]
+	}
+	return out
+}
+
+// Sum adds settled results up. list is the ids of the committed list, in order.
+func Sum(list []string, results []Result) Summary {
+	groups := []Group{{Name: "all"}, {Name: "library or start-up"}, {Name: "library"}, {Name: "start-up"}, {Name: "other"}}
+	verdict := map[string]bool{}
+	tried := map[string]bool{}
+	for _, r := range results {
+		tried[r.Change.ID] = true
+		verdict[r.Change.ID] = r.Status != NotJudged && r.Status != Failed || r.Counted()
+		early := r.Library || r.Startup
+		for i, in := range []bool{true, early, r.Library, r.Startup, !early} {
+			if in {
 				groups[i].add(r)
 			}
 		}
 	}
 	for i := range groups {
-		groups[i].Upper = stats.Upper(groups[i].WrongChanges, groups[i].BrokeSkipping, 0.95)
+		groups[i].Upper = stats.Upper(groups[i].Missed, groups[i].Counted, 0.95)
 	}
-	return Summary{Listed: listed, Reached: len(seen), Groups: groups}
-}
-
-func share(n, of int) float64 {
-	if of == 0 {
-		return 0
-	}
-	return 100 * float64(n) / float64(of)
-}
-
-// Text is the report for people.
-func Text(header string, s Summary, results []Result) string {
-	var b strings.Builder
-	b.WriteString(header)
-	fmt.Fprintf(&b, "\n%d of %d changes in the list were judged.\n", s.Reached, s.Listed)
-	b.WriteString(fresh)
-	b.WriteString("group\tcompiled\tno compile\terrors\tran every test\tbroke a test\tbroke and skipped some\tbroken tests\twrong skips (changes/tests)\ttests selected\n")
-	for _, g := range s.Groups {
-		fmt.Fprintf(&b, "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d/%d\t%.0f%%\n", g.Name, g.Judged, g.NoCompile, g.Errors,
-			g.RanAll, g.Broke, g.BrokeSkipping, g.BrokenTests, g.WrongChanges, g.WrongTests, share(g.Selected, g.Possible))
-	}
-	b.WriteString("\nA change can be in more than one of library, start-up and test code.\n\n")
-	for _, g := range s.Groups[:3] {
-		fmt.Fprintf(&b, "%s: %d of %d changes that broke a test and skipped a test had a wrong skip, so the true rate can still be up to %.1f%% for this mix of changes (95%%, one-sided).\n",
-			g.Name, g.WrongChanges, g.BrokeSkipping, 100*g.Upper)
-	}
-	all := s.Groups[0]
-	fmt.Fprintf(&b, "\nChanges with a wrong skip: %d with the deciding recordings, %d with the other order's, %d with both orders as the settings ask.\n",
-		all.WrongChanges, all.WrongChangesB, all.WrongChangesBoth)
-	fmt.Fprintf(&b, "Tests selected: %.0f%%, %.0f%%, %.0f%%.\n", share(all.Selected, all.Possible), share(all.SelectedB, all.Possible), share(all.SelectedBoth, all.Possible))
-	lists(&b, results)
-	b.WriteString(notCovered)
-	return b.String()
-}
-
-func lists(b *strings.Builder, results []Result) {
-	each := func(title string, line func(Result) string) {
-		fmt.Fprintf(b, "\n%s\n", title)
-		for _, r := range results {
-			if l := line(r); l != "" {
-				fmt.Fprintf(b, "  %s  %s  %s\n      %s\n", r.Change.ID, r.Change.Kind, r.Change.Where, l)
-			}
+	s := Summary{Listed: len(list), Groups: groups}
+	last := -1
+	for i, id := range list {
+		if tried[id] {
+			last = i
 		}
 	}
-	some := func(tests []string) string {
-		if len(tests) > 8 {
-			return fmt.Sprintf("%d tests: %s ...", len(tests), strings.Join(tests[:8], " "))
+	for _, id := range list[:last+1] {
+		if !verdict[id] {
+			s.Unfinished = append(s.Unfinished, id)
 		}
-		return strings.Join(tests, " ")
 	}
-	each("Every change, tests selected out of all:", func(r Result) string {
-		if r.Status != "ok" {
-			return ""
-		}
-		return fmt.Sprintf("selected %d of %d, broke %d, wrong skips %d", len(r.Selected), r.Tests, len(r.Broken), len(r.Wrong))
-	})
-	each("Wrong skips:", func(r Result) string {
-		var out []string
-		for _, w := range r.Wrong {
-			out = append(out, fmt.Sprintf("%s (skipped by other order too: %t, by both orders together: %t)", w.Test, w.SkippedByB, w.SkippedByBoth))
-		}
-		return strings.Join(out, "; ")
-	})
-	each("The plan gave no answer or ran everything:", func(r Result) string {
-		if a := r.Plans.A; a.NoAnswer != "" || len(a.Everything) > 0 {
-			return tail(a.NoAnswer+" "+strings.Join(a.Everything, "; "), 200)
-		}
-		return ""
-	})
-	each("Broke a test:", func(r Result) string { return some(r.Broken) })
-	each("Failed once, then passed (unstable):", func(r Result) string {
-		var out []string
-		for _, t := range r.Unstable {
-			if !slices.Contains(r.Selected, t) {
-				t += " (skipped by the plan)"
-			}
-			out = append(out, t)
-		}
-		return some(out)
-	})
-	each("Failed once, selected, not run again:", func(r Result) string { return some(r.Unconfirmed) })
-	each("Fails without the change too:", func(r Result) string { return some(r.WithoutToo) })
-	each("Not run, time over:", func(r Result) string { return some(r.NotRun) })
-	each("Errors and changes that did not compile:", func(r Result) string {
-		if r.Status == "ok" {
-			return ""
-		}
-		return r.Status + ": " + tail(r.Error, 200)
-	})
-}
-
-func tail(s string, n int) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > n {
-		return s[len(s)-n:]
-	}
+	s.NotTried = len(list) - last - 1
 	return s
 }
-
-// fresh stands next to the numbers: they only hold where tests do not share servers.
-const fresh = `Every test got fresh servers, Redis included, as in the recordings; the cluster stayed the
-same one. A CI whose tests share servers can only skip all of them or none.
-
-`
-
-const notCovered = `
-To read by hand: the settings declare that protobuf hashes its own program file
-(internal/detrand). The hash decides about a space and the order of two fields in protobuf text.
-A wrong skip whose test fails only over that (logs/ID/second-TEST.log) is caused by the
-exception, and counts.
-Not covered:
-- Only the 55 tests of slice-list.tsv, on ARM. Not the other tests of Argo CD.
-- No change of environment variables, of the build command, of tools or of the cluster.
-- Data files only under testdata folders. Module files only in Go code and embedded files.
-- A test that no planted bug broke says nothing about that test.
-- The recordings are of one commit. Real commits change more than one place.
-- A change that a test would only notice some of the time may show as unstable or not at all.
-`

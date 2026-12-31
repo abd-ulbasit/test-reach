@@ -15,19 +15,25 @@ on:
         description: round number, part of the seed
         default: ''
       changes:
-        description: how many changes the list holds
+        description: how many changes a new list holds
+        default: ''
+      make_list:
+        description: true only makes the list of changes, which is then committed before the round
+        default: ''
+      list:
+        description: folder of the committed list that is judged
         default: ''
       parts:
-        description: how many jobs share the list
+        description: how many jobs share what is left of the list
         default: ''
-      jobs:
-        description: how many of the parts run at the same time
+      earlier:
+        description: ids of earlier runs of this round, whose changes are done
         default: ''
       limit:
         description: at most so many changes in a job, 0 for all
         default: ''
       minutes:
-        description: no change is started that would end after so many minutes
+        description: a job stops after so many minutes
         default: ''
       sabotage:
         description: true plants a mistake in the judge's input, every plan skips every test
@@ -56,7 +62,6 @@ jobs:
     outputs:
       run: ${{ steps.read.outputs.run }}
       parts: ${{ steps.read.outputs.parts }}
-      jobs: ${{ steps.read.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,23 +71,26 @@ jobs:
           IN_RECORDINGS: ${{ inputs.recordings }}
           IN_ROUND: ${{ inputs.round }}
           IN_CHANGES: ${{ inputs.changes }}
+          IN_MAKE_LIST: ${{ inputs.make_list }}
+          IN_LIST: ${{ inputs.list }}
           IN_PARTS: ${{ inputs.parts }}
-          IN_JOBS: ${{ inputs.jobs }}
+          IN_EARLIER: ${{ inputs.earlier }}
           IN_LIMIT: ${{ inputs.limit }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_SABOTAGE: ${{ inputs.sabotage }}
         run: |
           . study/argocd/plant-run.env
-          for name in RECORDINGS ROUND CHANGES PARTS JOBS LIMIT MINUTES SABOTAGE; do
+          for name in RECORDINGS ROUND CHANGES MAKE_LIST LIST PARTS EARLIER LIMIT MINUTES SABOTAGE; do
             given="IN_$name"
             [ -z "${!given}" ] || printf -v "$name" '%s' "${!given}"
           done
-          echo "run=$(jq -nc --arg r "$RECORDINGS" --arg o "$ROUND" --arg c "$CHANGES" --arg p "$PARTS" --arg l "$LIMIT" --arg m "$MINUTES" --arg s "$SABOTAGE" \
-            '{recordings:$r, round:$o, changes:$c, parts:$p, limit:$l, minutes:$m, sabotage:$s}')" | tee -a "$GITHUB_OUTPUT"
+          echo "run=$(jq -nc --arg recordings "$RECORDINGS" --arg round "$ROUND" --arg changes "$CHANGES" \
+            --arg make_list "$MAKE_LIST" --arg list "$LIST" --arg parts "$PARTS" --arg earlier "$EARLIER" \
+            --arg limit "$LIMIT" --arg minutes "$MINUTES" --arg sabotage "$SABOTAGE" '$ARGS.named')" | tee -a "$GITHUB_OUTPUT"
           echo "parts=$(jq -nc --argjson n "$PARTS" '[range(1; $n + 1)]')" | tee -a "$GITHUB_OUTPUT"
-          echo "jobs=$JOBS" | tee -a "$GITHUB_OUTPUT"
   list:
     needs: settings
+    if: ${{ fromJSON(needs.settings.outputs.run).make_list == 'true' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     steps:
@@ -117,10 +125,10 @@ jobs:
           retention-days: 30
   judge:
     name: part ${{ matrix.part }}
-    needs: [settings, list]
+    needs: settings
+    if: ${{ fromJSON(needs.settings.outputs.run).make_list != 'true' }}
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(needs.settings.outputs.jobs) }}
       matrix:
         part: ${{ fromJSON(needs.settings.outputs.parts) }}
     runs-on: ubuntu-24.04-arm
@@ -140,13 +148,17 @@ jobs:
       - run: |
           GOCACHE=/tmp/setup-gocache GOMODCACHE=/tmp/setup-gomod study/argocd/run/setup.sh
           sudo rm -rf /tmp/setup-gocache /tmp/setup-gomod
-      - name: fetch the recordings and the list
+      - name: fetch the recordings and the earlier results
         env:
           GH_TOKEN: ${{ github.token }}
           RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
+          EARLIER: ${{ fromJSON(needs.settings.outputs.run).earlier }}
         run: |
           study/argocd/plant.sh recordings "$RECORDINGS" /opt/reach-study/rec
-          gh run download -R "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" -n list -D /opt/reach-study/list
+          mkdir -p /opt/reach-study/earlier
+          for run in $EARLIER; do
+            gh run download -R "$GITHUB_REPOSITORY" "$run" -p 'judged-*' -D "/opt/reach-study/earlier/$run"
+          done
       - name: judge
         timeout-minutes: 135
         env:
@@ -154,10 +166,12 @@ jobs:
           OF: ${{ fromJSON(needs.settings.outputs.run).parts }}
           LIMIT: ${{ fromJSON(needs.settings.outputs.run).limit }}
           MINUTES: ${{ fromJSON(needs.settings.outputs.run).minutes }}
+          LIST: ${{ fromJSON(needs.settings.outputs.run).list }}
+          RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
           SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
         run: |
-          "$PLANT" judge -repo . -reach "$REACH" -recs /opt/reach-study/rec -list /opt/reach-study/list \
-            -out /opt/reach-study/out -part "$PART/$OF" -limit "$LIMIT" -minutes "$MINUTES" -sabotage="$SABOTAGE"
+          "$PLANT" judge -repo . -reach "$REACH" -recs /opt/reach-study/rec -list "$LIST" \
+            -earlier /opt/reach-study/earlier -out /opt/reach-study/out -part "$PART/$OF" -limit "$LIMIT" -minutes "$MINUTES" -sabotage="$SABOTAGE"
       - run: df -h /; du -sh /opt/reach-study/* 2>/dev/null || true
         if: always()
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -167,8 +181,8 @@ jobs:
           path: /opt/reach-study/out
           retention-days: 30
   merge:
-    needs: [list, judge]
-    if: ${{ always() && needs.list.result == 'success' }}
+    needs: [settings, judge]
+    if: ${{ always() && needs.judge.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -185,10 +199,15 @@ jobs:
           GOMODCACHE: ''
           GOCACHE: ''
           GOFLAGS: ''
+          EARLIER: ${{ fromJSON(needs.settings.outputs.run).earlier }}
+          LIST: ${{ fromJSON(needs.settings.outputs.run).list }}
         run: |
-          gh run download -R "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" -n list -D list
-          gh run download -R "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" -p 'judged-*' -D parts
-          go run ./bench/cmd/plant merge -list list -out report parts/judged-*
+          dirs=()
+          for run in $EARLIER "$GITHUB_RUN_ID"; do
+            gh run download -R "$GITHUB_REPOSITORY" "$run" -p 'judged-*' -D "parts/$run"
+            dirs+=("parts/$run")
+          done
+          go run ./bench/cmd/plant merge -list "$LIST" -out report "${dirs[@]}"
           cat report/report.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
