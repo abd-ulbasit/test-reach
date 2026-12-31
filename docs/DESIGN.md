@@ -45,12 +45,13 @@ For a test, *touched* means: hit during the test, still running when it began, o
 | Data, types, embedded files, by variable name | Those that touched a function that can reach it through data |
 | A type that changed, came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends), and those that went through the list of all types |
 | The list of tests in a test program | None because of the list: every test runs alone, chosen by name. The list of examples is data, as it says what they should print |
+| A program under test, read as a file | Those in which that happened. The reason says whether the program read itself or another one did, so that an exception for the one does not cover the other |
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
 | Module list or `-X` value | Those that can reach it. The runtime itself looks in every program whether the list is one byte long, which it never is, to keep the linker from dropping it: that look does not count. Builds for tests need fixed commit and date stamps, or everything runs |
-| File: content, size, executable bit, existence, link target | Those that opened it, looked at it, or found it missing. Only a test that could see what changed counts as a reader for the row on files nobody read |
+| File: content, size, executable bit, existence, link target | Those that opened it, looked at it, or found it missing. Whoever opened it may have asked for its executable bit too. A file that gets a second name (a hard link, or a rename) counts as opened there and then, because the new name does not say where it came from. Only a test that could see what changed counts as a reader for the row on files nobody read |
 | A link outside the source tree on the way from a path in it | Those that followed it, unless everything outside is fixed by the image: where it leads now cannot be asked again |
-| Folder: names in it | Those that listed it |
+| Folder: names in it, and whether each is a file, a folder or a link | Those that listed it |
 | Environment variable | Those that asked for it, whatever value they saw, if it is not now what the recording began with. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables. A variable that the snapshot says nothing about counts as changed |
 | Go version, build flags, base image, the set of programs, `reach` itself or its settings | All |
 | A changed file that nothing compiled and nothing recorded touched | All, unless it is on a written list of harmless paths, each with a reason. "Nobody we watched read it" is not enough: a container or the CI system may have |
@@ -98,6 +99,7 @@ Clock, random numbers, thread timing, and what an earlier test left behind in a 
 What the recorder does not see. An independent review (31 December) found 29 ways to use an input that left no entry and no warning. 25 are repaired. These are left, and each has a test that shows it (`knownGaps` in `internal/trace/silent_test.go`) or is written down here only:
 
 - **Anybody who is not recorded and takes part:** a client that asks a recorded server for something, a program that changes a file which the run made, one that hands over an open file. So everything that takes part in a test must run under the recorder. A server that is contacted, a pipe as the command's standard input and a folder that is watched do give an entry or a warning. The command gets standard input, output and error, and no other open file of whoever calls `reach record`: GitHub's runner leaves a pipe of its own open in every step, and with it no test could ever be skipped. A command that needs another open file fails while it is recorded, and that is seen.
+- The size and the date of a program under test, for somebody who only looks at its file and does not open it. Every shell and every Go program does that before it starts another one, so counting it would run every test after every change. A test that checks how big a program is can be skipped wrongly.
 - Assembly that is entered past its first instruction is not listed as entered. A change in it counts as changed data, for everyone who can reach it.
 - `/proc`, `/sys` and `/dev` are not recorded, apart from `/dev/shm`, the environment in `/proc`, and files reached through them.
 - A program built with a profile (`-pgo`, or a `default.pgo`): `reach arm` refuses it. The recorder reads the arguments of a few functions, such as `syscall.Getenv`, and with a profile the compiler can copy those into their callers. Build with `-pgo=off` for the tests.
