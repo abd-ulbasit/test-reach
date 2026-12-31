@@ -5,7 +5,7 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || exec sudo -E env "PATH=$PATH" "HOME=$HOME" bash "$0" "$@"
 . "$(dirname "$0")/env.sh"
-fresh=0; if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
+fresh=0 down=0; if [ "${1:-}" = --fresh ]; then fresh=1; shift; fi
 LIST=${1:-$RUN_DIR/slice-list.tsv}
 OUT=${2:-$WORK/slice.tsv}
 mkdir -p "$WORK/logs/tests"
@@ -15,8 +15,12 @@ while IFS=$'\t' read -r file name; do
   if [ "$fresh" = 1 ]; then
     "$RUN_DIR/down.sh" < /dev/null
     if ! "$RUN_DIR/up.sh" > "$WORK/logs/tests/$name.up.log" 2>&1 < /dev/null; then
-      printf '%s\t%s\tsetup-failed\t0\n' "$file" "$name" >> "$OUT"; continue
+      printf '%s\t%s\tsetup-failed\t0\n' "$file" "$name" | tee -a "$OUT"
+      down=$((down + 1))
+      if [ "$down" = 3 ]; then echo "servers did not start three times in a row"; tail -40 "$WORK/logs/tests/$name.up.log"; exit 1; fi
+      continue
     fi
+    down=0
   fi
   t0=$(date +%s.%N); rc=0
   timeout 8m "$RUN_DIR/run-one.sh" "$name" > "$log" 2>&1 < /dev/null || rc=$?

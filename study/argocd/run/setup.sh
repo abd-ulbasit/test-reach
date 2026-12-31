@@ -16,6 +16,9 @@ for p in helm kustomize git-lfs; do
 done
 GOBIN="$BIN" go install github.com/mattn/goreman@v0.3.17
 
+# Argo CD's image has these two on the path. As links, a change to them is seen in the source tree.
+ln -sf "$SRC/hack/gpg-wrapper.sh" "$SRC/hack/git-verify-wrapper.sh" /usr/local/bin/
+
 # the registry binary, from the image CI's test container uses
 REG=registry:3.1@sha256:85347ed2ecde64161c7a4788a4d7d3dcc9d6f86f7be95834022e3c6a423a945a
 cid=$(docker create "$REG"); docker cp "$cid:/bin/registry" "$BIN/registry"; docker rm "$cid" >/dev/null
