@@ -6,7 +6,15 @@
 // All changes are compiled into one test program, each behind a switch, so there is one build and
 // then one short run per change. The source folder is never touched.
 //
-//	go run scripts/mutate.go -pkg internal/rule [-par 4] [-run REGEXP] [-allow scripts/mutate-allowed.txt]
+//	go run scripts/mutate.go -pkg internal/rule [-files a.go,b.go] [-par 4] [-run REGEXP] [-list]
+//
+// Every change runs the chosen tests once, so for a package whose tests compile programs pick
+// the files that decide something and the tests that are fast:
+//
+//	go run scripts/mutate.go -pkg internal/objects -files diff.go,query.go,program.go,link.go,linker.go \
+//	  -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'
+//	go run scripts/mutate.go -pkg internal/snap -files report.go,tree.go \
+//	  -run 'Report|ExecutableBit|Tree|EditWhileCompiling'
 package main
 
 import (
@@ -84,11 +92,17 @@ func main() {
 	par := flag.Int("par", 4, "changes tested at the same time")
 	run := flag.String("run", "", "only these tests, as for go test -run")
 	allow := flag.String("allow", "scripts/mutate-allowed.txt", "changes that are known to be harmless, one per line, with a reason after a tab")
+	only := flag.String("files", "", "change only these files of the package, comma separated; empty for all")
+	list := flag.Bool("list", false, "only build the changes and print them, run nothing")
 	flag.Parse()
 	dir, err := os.MkdirTemp("", "mutate")
 	must(err)
 	defer os.RemoveAll(dir)
-	changes, program := build(*pkg, dir)
+	changes, program := build(*pkg, dir, *only)
+	if *list {
+		fmt.Printf("%s\n%d changes\n", strings.Join(changes, "\n"), len(changes))
+		return
+	}
 	start := time.Now()
 	if v, out := try(*pkg, program, *run, 0, 5*time.Minute); v != passed {
 		fmt.Printf("the tests do not pass without any change:\n%s", out)
@@ -163,13 +177,22 @@ func try(pkg, program, run string, n int, limit time.Duration) (verdict, string)
 }
 
 // build compiles the tests with all changes in them.
-func build(pkg, dir string) ([]string, string) {
+func build(pkg, dir, only string) ([]string, string) {
 	files, err := filepath.Glob(filepath.Join(pkg, "*.go"))
 	must(err)
 	f := &finder{}
 	replace := map[string]string{}
 	name := ""
+	wanted := strings.FieldsFunc(only, func(r rune) bool { return r == ',' })
+	for _, w := range wanted {
+		if !slices.Contains(files, filepath.Join(pkg, w)) || strings.HasSuffix(w, "_test.go") {
+			must(fmt.Errorf("-files: %s has no source file %q", pkg, w))
+		}
+	}
 	for i, path := range files {
+		if len(wanted) > 0 && !slices.Contains(wanted, filepath.Base(path)) {
+			continue
+		}
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
@@ -179,6 +202,9 @@ func build(pkg, dir string) ([]string, string) {
 		text, pkgName := f.file(path)
 		must(os.WriteFile(changed, text, 0o644))
 		replace[abs], name = changed, pkgName
+	}
+	if name == "" {
+		must(fmt.Errorf("no source files in %s", pkg))
 	}
 	abs, err := filepath.Abs(filepath.Join(pkg, "mutant_switch.go"))
 	must(err)
