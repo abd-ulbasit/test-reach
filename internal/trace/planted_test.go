@@ -35,7 +35,7 @@ var mistakes = []planted{
 	{"no warning if a name can not be read", "syscalls.go", `sp.proc.Stick("%s: %v", c.name, err)`, "_ = err"},
 	{"no warning if a thread does not stop for a mark", "mark.go", `th.sp.proc.Stick("thread %d did not stop for a mark: what it was running is unknown", th.tid)`, "_ = th"},
 	{"no warning if a file changes while it is hashed", "hash.go", "err == nil && (e != nil ||", "false && (e != nil ||"},
-	{"no warning for a file over 64 MB", "files.go", `return failed(fmt.Errorf("%s is over %d MB and was not hashed", f.Real, maxHashed>>20))`, "return nil"},
+	{"no warning for a file that is too big to hash", "files.go", `return failed(fmt.Errorf("%s is over %d MB and was not hashed", f.Real, maxHashed>>20))`, "return nil"},
 	{"no warning if a hash fails", "book/book.go", "warn[err.Error()] = true", "_ = err"},
 	{"no warning if a program dies of a trap", "events.go", `t.lost(th, "the program died of SIGTRAP")`, "_ = th"},
 	{"no warning for a program written during the run", "exec.go", "if t.written[exe] {", "if false {"},
@@ -137,8 +137,11 @@ func copyOf(t *testing.T) string {
 	if out, err := exec.Command("cp", "-r", "../..", root).CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
-	os.Remove(root + "/internal/trace/silent_test.go")
-	os.Remove(root + "/internal/trace/planted_test.go")
+	for _, name := range []string{"silent", "silent_files", "silent_other", "planted"} {
+		if err := os.Remove(root + "/internal/trace/" + name + "_test.go"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return root
 }
 

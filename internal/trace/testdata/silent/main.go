@@ -245,6 +245,6 @@ func main() {
 	ways := map[string]func(string) string{"keepalive": keepalive, "reopen": reopen, "root": viaRoot, "cwd": viaCwd,
 		"inroot": inRoot, "freeport": freePort, "exclusive": exclusive, "lockfile": lockFile, "rewritten": rewritten,
 		"hidden": hidden, "passed": passed, "asked": asked, "heldlink": heldLink, "read": read, "chmod": chmod,
-		"queue": queue, "escape": escape, "suspended": suspended}
+		"queue": queue, "escape": escape, "suspended": suspended, "told": told, "toldlater": toldLater, "replaced": replaced}
 	fmt.Println("result", ways[os.Args[1]](os.Args[2]))
 }
