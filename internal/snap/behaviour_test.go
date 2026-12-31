@@ -161,7 +161,7 @@ func TestTestBinary(t *testing.T) {
 			// Library code and data come and go with any test. Only the project's own code, the
 			// generated main and the lists matter here.
 			got = slices.DeleteFunc(got, func(s string) bool {
-				return !(strings.Contains(s, "example.com/") || strings.HasPrefix(s, "code func main.") || strings.Contains(s, " testlist "))
+				return !(strings.Contains(s, "example.com/") || strings.HasPrefix(s, "code func main.") || strings.Contains(s, " testlist ") || strings.HasSuffix(s, " main.examples"))
 			})
 			check(t, got, v.want)
 		})
