@@ -60,6 +60,11 @@ def both(want, column):
 
 
 print(f"\npassed in both runs: plain {both('pass', 0)}, recorded {both('pass', 1)}; skipped by the test itself in both: {both('skip', 0)}")
+print("\nstop rule 3: tests that pass plain and fail recorded, of all that pass plain")
+for run in (1, 2):
+    plain = [t for t, r in results.items() if run in r and r[run][0] == "pass"]
+    failed = sorted(t for t in plain if results[t][run][1] != "pass")
+    print(f"  recording {run}: {len(failed)} of {len(plain)} ({len(failed) / len(plain):.1%}): {', '.join(failed)}")
 print("\ntests that did not pass or skip alike every time")
 for t, r in sorted(results.items()):
     if {v for v in r.values()} not in ({("pass", "pass")}, {("skip", "skip")}):

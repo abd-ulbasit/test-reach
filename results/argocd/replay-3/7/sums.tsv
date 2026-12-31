@@ -1,0 +1,14 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+4436f30cb1	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+56f24595d6	code	55	0	263.2	0.0	0	0.0	skip	run	0	0	0	0		0	0.0
+1960bd72ff	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+3557129be4	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	unread-file: test/e2e/multiarch-container/Dockerfile changed, and nobody knows who reads it	0	0.0
+d9fdc1d66f	code	55	49	263.2	236.7	0	0.0	run	run	49	0	50	1		49	236.7
+f8f27ce1c9	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+56d47706c3	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+772842f1ff	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+6f993e5407	code	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+f2fee2ba2b	code	55	9	263.2	22.5	0	0.0	run	run	9	0	10	1		9	22.5
+95df4678b7	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: manifests/ha/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install.yaml changed, and nobody knows who reads it; unread-file: manifests/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/install.yaml changed, and nobody knows who reads it	0	0.0
+5ef42aab04	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+5db2d4ac16	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0

@@ -10,7 +10,10 @@ entered by none. None of the three is a limit: older code may have called a func
 versions have, and a recording of the newest version does not show that. So each can be too high.
 How far off "fitted" is can only be measured with recordings of older versions.
 "shared servers" is "fitted" for a CI in which all these tests share servers: if one runs, all
-run. The two columns for Go's own cache are upper ends: they leave out that a file
+run. "protobuf counts" is "fitted" without the exception for programs that hash their own file when
+they start: every test uses both programs, so nothing is skipped once one of them differs. Without
+any exception at all it would be 0%, because every test talks to the Kubernetes API, which is not
+recorded. The two columns for Go's own cache are upper ends: they leave out that a file
 read by a test may have changed, and the first one would even be wrong when only a server changed.
 """
 import collections, csv, gzip, sys
@@ -35,7 +38,7 @@ assert len(shas) == len(set(shas)), "a commit is there twice"
 kinds = ["code", "library", *sorted({r["kind"] for r in sums} - {"code", "library"})]
 print(f"commits: {len(sums)}, tests in each: {', '.join(sorted({r['tests'] for r in sums}))}\n")
 print("share of the test time that could be skipped, all commits of a kind together")
-print(f"{'kind':14}{'commits':>8}{'fitted':>9}{'as it is':>10}{'at best':>9}{'shared servers':>16}{'Go, test program':>18}{'Go, all programs':>18}{'nothing skipped':>17}{'all skipped':>13}")
+print(f"{'kind':14}{'commits':>8}{'fitted':>9}{'as it is':>10}{'at best':>9}{'protobuf counts':>17}{'shared servers':>16}{'Go, test program':>18}{'Go, all programs':>18}{'nothing skipped':>17}{'all skipped':>13}")
 for kind in kinds + ["all"]:
     of = [r for r in sums if kind in (r["kind"], "all")]
     total = sum(float(r["seconds"]) for r in of)
@@ -43,7 +46,7 @@ for kind in kinds + ["all"]:
     def share(f):
         return f"{sum(f(r) for r in of) / total:.1%}"
 
-    print(f"{kind:14}{len(of):8}{share(lambda r: float(r['skipped_s'])):>9}{share(lambda r: float(r['asis_s'])):>10}{share(lambda r: float(r['best_s'])):>9}{share(lambda r: float(r['seconds']) * (r['skipped'] == r['tests'])):>16}"
+    print(f"{kind:14}{len(of):8}{share(lambda r: float(r['skipped_s'])):>9}{share(lambda r: float(r['asis_s'])):>10}{share(lambda r: float(r['best_s'])):>9}{share(lambda r: float(r['skipped_s']) * (r['wholecache'] == 'skip')):>17}{share(lambda r: float(r['seconds']) * (r['skipped'] == r['tests'])):>16}"
           f"{share(gocache):>18}{share(lambda r: float(r['seconds']) * (r['wholecache'] == 'skip')):>18}"
           f"{sum(r['skipped'] == '0' for r in of):>17}{sum(r['skipped'] == r['tests'] for r in of):>13}")
 

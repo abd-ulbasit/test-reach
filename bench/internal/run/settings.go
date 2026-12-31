@@ -1,6 +1,10 @@
 package run
 
 import (
+	"bytes"
+	"fmt"
+	"os"
+
 	"testreach/bench/internal/change"
 	"testreach/bench/internal/reach"
 )
@@ -15,6 +19,21 @@ func (c Config) toolFor(ch change.Change) reach.Tool {
 		t.Config = c.Strict
 	}
 	return t
+}
+
+// strictHere writes the strict settings for this slot. They excuse a few folders that the driver of
+// the benchmark empties before each test, and SLOT stands for the folder of the slot there: without
+// that every test runs for them alone, and no trap with these settings can fail.
+func (s *slot) strictHere() error {
+	if s.cfg.Strict == "" {
+		return nil
+	}
+	data, err := os.ReadFile(s.cfg.Strict)
+	if err != nil {
+		return fmt.Errorf("read the strict settings: %w", err)
+	}
+	s.cfg.Strict = s.path("strict.settings.json")
+	return os.WriteFile(s.cfg.Strict, bytes.ReplaceAll(data, []byte("SLOT"), []byte(s.dir)), 0o644)
 }
 
 // settingsKinds are the base snapshots to make: one per settings file.

@@ -16,6 +16,10 @@ recording 2: 312 tests
 
 passed in both runs: plain 281, recorded 281; skipped by the test itself in both: 27
 
+stop rule 3: tests that pass plain and fail recorded, of all that pass plain
+  recording 1: 1 of 282 (0.4%): e2e/TestEtcdHealthyWithTinySnapshotCatchupEntries
+  recording 2: 2 of 282 (0.7%): e2e/TestCtlV3WatchInteractivePeerTLS, e2e/TestEtcdHealthyWithTinySnapshotCatchupEntries
+
 tests that did not pass or skip alike every time
   e2e/TestCtlV3WatchInteractivePeerTLS: recording 1 plain pass, recorded pass; recording 2 plain pass, recorded fail-1
   e2e/TestEtcdExampleConfig: recording 1 plain fail-1, recorded fail-1; recording 2 plain fail-1, recorded fail-1

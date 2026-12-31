@@ -17,6 +17,7 @@ import (
 type Shared struct {
 	Failed            []string `json:",omitempty"` // failed both times
 	Unconfirmed       []string `json:",omitempty"` // failed once
+	NoAnswer          string   `json:",omitempty"` // "reach plan" gave an error, so all tests are selected
 	Selected          int
 	Missed            []string          `json:",omitempty"` // failed and not selected: wrong skips
 	MissedUnconfirmed []string          `json:",omitempty"`
@@ -40,8 +41,11 @@ func (s *slot) shared(raw, bin string, tests []drive.Test, c change.Change, r *R
 	if err != nil {
 		return err
 	}
+	r.Shared = &Shared{}
 	selected, plan, _, err := ask(tool, "")
-	if err != nil && !errors.As(err, &reach.NoAnswer{}) {
+	if errors.As(err, &reach.NoAnswer{}) {
+		r.Shared.NoAnswer, plan = err.Error(), []byte(err.Error())
+	} else if err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(raw, "plan-shared.json"), plan, 0o644); err != nil {
@@ -51,8 +55,8 @@ func (s *slot) shared(raw, bin string, tests []drive.Test, c change.Change, r *R
 	if err != nil {
 		return err
 	}
-	r.Shared = &Shared{Failed: failed, Unconfirmed: once, Selected: len(selected), Outputs: output,
-		Missed: missing(failed, selected), MissedUnconfirmed: missing(once, selected)}
+	r.Shared.Failed, r.Shared.Unconfirmed, r.Shared.Outputs = failed, once, output
+	r.Shared.Selected, r.Shared.Missed, r.Shared.MissedUnconfirmed = len(selected), missing(failed, selected), missing(once, selected)
 	if len(failed) == 0 {
 		return nil
 	}

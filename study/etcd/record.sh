@@ -4,6 +4,9 @@
 #
 #   record.sh PART/PARTS OUT_DIR     (REACH: the reach program, SRC: a clone of etcd)
 #
+# Before every run, plain and recorded, the clone is put back: all that git does not track goes,
+# apart from bin/. So no test finds what another one left in the source tree.
+#
 # Each test runs plain once and recorded once. results.tsv holds: package, test, plain result and
 # time, recorded result and time. A test that is skipped or fails keeps no recording.
 #
@@ -42,11 +45,15 @@ run() { # $1 package, $2 test, $3 folder of programs, $4 log, rest: what to put 
 	(cd "$SRC/tests/$pkg" && timeout -k 10 "$limit" env -i $(cat "$here/start-env.txt") "$@" "$bin/$pkg.test" -test.v -test.run "^$name\$" -bin-dir "$bin") < /dev/null > "$log" 2>&1 || code=$?
 	if [ $code -ne 0 ]; then echo "fail-$code"; elif grep -q "^--- SKIP: $name " "$log"; then echo skip; else echo pass; fi
 }
+# Some tests start etcd without --data-dir, which leaves a data folder in the source tree.
+clean() { git -C "$SRC" clean -ffdxq -e /bin; }
 while IFS=$'\t' read -r pkg name; do
+	clean
 	t0=$(date +%s%N)
 	a=$(run "$pkg" "$name" "$plain" "$out/logs/$pkg.$name.plain.log")
 	t1=$(date +%s%N)
 	rec=$out/rec/$pkg.$name
+	clean
 	b=$(run "$pkg" "$name" "$armed" "$out/logs/$pkg.$name.recorded.log" "$REACH" record -o "$rec" -C "$SRC" -name "$pkg/$name" --)
 	t2=$(date +%s%N)
 	[ "$b" = pass ] || rm -rf "${rec:?}"

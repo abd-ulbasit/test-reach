@@ -54,3 +54,27 @@ func TestSharedTrap(t *testing.T) {
 		}
 	}
 }
+
+// Without an answer all tests run and nothing can be missed. Such a change must be named, and it
+// must not make the rate of misses look better, here and in the ledger.
+func TestNoAnswerDoesNotCount(t *testing.T) {
+	r := result("k-1", []string{"A"}, nil)
+	r.NoAnswer = "it crashed"
+	r.Shared = &run.Shared{Failed: []string{"A"}, Selected: 4, NoAnswer: "it crashed again"}
+	rep := Build(nil, []run.Result{r})
+	for _, row := range rep.Random {
+		if row.Broke != 0 || row.Shared.Broke != 0 {
+			t.Errorf("%s: %d and %d changes count as broken and caught", row.Kind, row.Broke, row.Shared.Broke)
+		}
+	}
+	if out := text(rep); !strings.Contains(out, "it crashed\n") || !strings.Contains(out, "shared servers: it crashed again") {
+		t.Errorf("the report does not say it:\n%s", out)
+	}
+	path := filepath.Join(t.TempDir(), "ledger")
+	if err := Add(path, Key{Seed: "1"}, "today", r); err != nil {
+		t.Fatal(err)
+	}
+	if sum, err := ReadLedger(path); err != nil || sum.Broke != 0 || sum.Changes != 1 {
+		t.Errorf("ledger %+v, %v", sum, err)
+	}
+}

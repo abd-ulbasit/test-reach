@@ -24,6 +24,6 @@
   {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/e2e.test, read as a file by itself", "Why": "as above"},
   {"Row": "file", "What": "the program go.etcd.io/etcd/tests/v3/common.test, read as a file by itself", "Why": "as above"}
  ],
- "Isolated": "each test starts its own servers and stops them, their data goes into folders of the test's own, and the tests run one after the other. One exception, in tests/e2e: TestBootstrapDefragFlag and TestSnapshotCatchupEntriesFlag start etcd without --data-dir and share the folder default.etcd (TestConnectionRejectMessage leaves etcd1.etcd and nobody else opens it). In the recordings of ebc79446e both find that folder there, a folder that no recorded program made, so all three run after every change: the two that share it are never skipped",
+ "Isolated": "each test starts its own servers and stops them, their data goes into folders of the test's own, the tests run one after the other, and study/etcd/record.sh puts the clone back before every run, plain and recorded (git clean -ffdxq -e /bin), so that each test gets a clean source folder. A CI that wants to skip single tests has to do that too. etcd's own CI does not, as far as we know",
  "MinRecordings": 2
 }

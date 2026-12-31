@@ -3,6 +3,55 @@
 The same questions as for Argo CD, asked of a second project where every test starts its own
 servers. Practice: it decides none of the stop rules.
 
+## The numbers
+
+A first number: the recordings (run 53036475232) were made before the latest repairs of the
+recorder, and before `record.sh` cleaned the clone between runs.
+
+Share of the test time that could be skipped, over the 39 commits that change code or libraries
+("fitted", with the declared exceptions; `headline.py` over `results/etcd/replay-1`):
+
+| Commits | The rule | Go's cache, test program | Go's cache, all programs |
+|---|---|---|---|
+| code and library (39) | 29.2% | 32.7% | 28.2% |
+| code (28) | 40.7% | 41.9% | 35.7% |
+| with library changes (11) | 0.0% | 9.1% | 9.1% |
+| all (60) | 52.5% | 56.2% | 53.3% |
+
+- **On code commits the rule skips no more than Go's cache does at best.** Go's two columns are
+  upper ends: they leave out that a test reads files, and the first one that a server changed.
+- **All 11 commits with library changes run everything.**
+- With no exception at all the rule skips 0.1% over the 39 and 0.3% over all 60.
+- The other 21 of the 60 touch neither code nor libraries. Any list of paths would skip those, so
+  the number over all 60 does not lead.
+- The numbers take each test to start in a clean source folder. `record.sh` now sees to that. A CI
+  that wants to skip single tests has to do it too, and etcd's own CI does not, as far as we know.
+- "fitted" is not a limit: older code may have called a function that both versions have.
+
+## Tests that fail while recorded
+
+For stop rule 3 (tests that pass plain and fail recorded, of all that pass plain): 1 of 282
+(0.4%) in recording 1, 2 of 282 (0.7%) in recording 2. See `results/etcd/recording/check.txt`.
+
+- `TestEtcdHealthyWithTinySnapshotCatchupEntries`, both recordings: **too slow.** The test gives
+  1000 puts, each by a new etcdctl process, 30 seconds. Plain, the whole test takes 7 to 9
+  seconds. Recorded, it ends with "context deadline exceeded" and no other error.
+- `TestCtlV3WatchInteractivePeerTLS`, recording 2 only: **perhaps a fault of the recorder, not
+  settled.** Every check of the test body passed. Then the server took 7.0 seconds to stop (0.007
+  plain), and the leak check found the test still reading the terminal of a process it had sent
+  SIGTERM. So something held that terminal, and probably a connection to the server, for more than
+  8 seconds. Slowness does not explain that as far as the log shows. It could be a signal that was
+  lost or a child that was left stopped; the log does not say. The same test passed recorded in
+  recording 1.
+
+## A limit of the tool: Go workspaces
+
+etcd is one workspace (`go.work`) of several modules. `reach snap` lists the root `go.sum` as
+compiled, not the `go.sum` of the other modules, and it lists their `go.mod` only for modules that a
+described program uses. A change in one of the others counts as a file that nobody read, and every
+test runs. In commit `37e763164b` (the bbolt update) `etcdutl/go.sum` and `server/go.sum` are such
+files; in `f85a0b355c` also `cache/go.mod`. This is not excused by any setting.
+
 ## The commits
 
 `select.py` says how they were chosen: the newest 60 changes on main up to the recorded version,
@@ -46,5 +95,6 @@ takes one set of tags, so `snapshots.sh` calls it twice and `merge` joins the tw
 
 - etcd's CI builds with failpoints (`make gofail-enable`) and fetches the last release for the
   upgrade tests. `record.sh` does neither, and tests that need either skip themselves.
-- `record.sh` runs each test plain and then recorded in one folder. What a plain run leaves in
-  the source tree is found there by the recorded run.
+- `record.sh` puts the clone back before every run. The recordings of run 53036475232 were made
+  before it did: in them three tests find a data folder that the plain run left in the source tree,
+  and run after every change.
