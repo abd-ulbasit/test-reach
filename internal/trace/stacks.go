@@ -22,6 +22,7 @@ type goroutine struct {
 	lo, hi, m, sp, pc, lr, syssp, syspc uint64
 	status                              uint32
 	threadSP                            []uint64
+	interrupted                         bool // a thread is just now being taken away from it
 }
 
 // stackScan collects the functions that are still running in one stopped process.
@@ -111,12 +112,22 @@ func (s *stackScan) thread(tid int, gs []*goroutine) {
 	}
 	c := toCPU(&r)
 	s.code(c.PC)
+	interrupted := s.interrupting(c.PC)
 	if lr, ok := linkRegister(&c); ok {
 		s.code(lr)
+		interrupted = interrupted || s.interrupting(lr)
+	}
+	if interrupted {
+		// The place to go back to may be in a register only, just after the start of
+		// asyncPreempt and just before its end.
+		for _, v := range c.R {
+			s.code(v)
+		}
 	}
 	for _, g := range gs {
 		if c.SP >= g.lo && c.SP < g.hi {
 			g.threadSP = append(g.threadSP, c.SP)
+			g.interrupted = g.interrupted || interrupted
 			return
 		}
 	}
@@ -144,7 +155,18 @@ func (s *stackScan) goroutine(g *goroutine) {
 	if low == g.hi || moving {
 		low = g.lo
 	}
-	s.stack(low, g.hi, moving)
+	s.stack(low, g.hi, moving || g.interrupted || s.interrupting(g.pc) || s.interrupting(g.lr))
+}
+
+// interrupting tells whether an address is in a function that the runtime put into the middle of
+// another one. Then the stack below it holds an address that follows no call.
+func (s *stackScan) interrupting(a uint64) bool {
+	ix := s.sp.prog.ix
+	if a < s.sp.bias {
+		return false
+	}
+	i := ix.At(a - s.sp.bias)
+	return i >= 0 && interrupts(ix.Funcs[i].Names[0])
 }
 
 // code notes the function that holds an address.
