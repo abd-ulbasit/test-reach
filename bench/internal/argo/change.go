@@ -25,6 +25,9 @@ func (m *Machine) Apply(c change.Change) error {
 		return fmt.Errorf("change %s alters the environment or the build, which this study does not do", c.ID)
 	}
 	paths := touched(c.Edits)
+	if err := writable(m.Root, paths); err != nil {
+		return err
+	}
 	tmp, err := os.MkdirTemp("", "diff")
 	if err != nil {
 		return err
@@ -59,6 +62,25 @@ func touched(edits []change.Edit) []string {
 		}
 	}
 	return out
+}
+
+// writable lets the owner write the files: Go leaves those of the module cache read-only, also
+// with -modcacherw, which only keeps the folders open.
+func writable(root string, paths []string) error {
+	for _, p := range paths {
+		path := filepath.Join(root, p)
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) || err == nil && !info.Mode().IsRegular() {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := os.Chmod(path, info.Mode().Perm()|0o200); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // keep copies what exists of the paths into dir.
