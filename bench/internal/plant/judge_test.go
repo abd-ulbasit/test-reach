@@ -134,14 +134,15 @@ func TestSumCountsChangesAndTheNamedGapApart(t *testing.T) {
 			Wrong: []Wrong{{Test: "A", Alone: "fails", SkippedByB: true}, {Test: "B", Alone: "passes"}}},
 		{Change: change.Change{ID: "2"}, Status: "ok", Tests: 3, Selected: []string{"A"}, Broken: []string{"A"}},
 		{Change: change.Change{ID: "3"}, Status: "ok", Tests: 3},
+		{Change: change.Change{ID: "4"}, Status: "ok", Tests: 1, Selected: []string{"A"}, Broken: []string{"A"}},
 	}
 	g := Sum(5, results).Groups
-	if g[0].Broke != 2 || g[0].WrongChanges != 1 || g[0].WrongTests != 1 || g[0].LeftTests != 1 ||
-		g[0].WrongChangesB != 1 || g[0].WrongChangesBoth != 0 || g[1].Broke != 1 || g[4].Judged != 2 {
+	if g[0].Broke != 3 || g[0].BrokeSkipping != 2 || g[0].RanAll != 1 || g[0].WrongChanges != 1 || g[0].WrongTests != 1 || g[0].LeftTests != 1 ||
+		g[0].WrongChangesB != 1 || g[0].WrongChangesBoth != 0 || g[1].Broke != 1 || g[4].Judged != 3 {
 		t.Fatalf("%+v", g)
 	}
 	text := Text("h\n", Sum(5, results), results)
-	for _, want := range []string{"3 of 5 changes", "1 of 2 changes that broke a test had a wrong skip", "A (alone: fails"} {
+	for _, want := range []string{"4 of 5 changes", "1 of 2 changes that broke a test and skipped a test had a wrong skip", "selected 1 of 1", "A (alone: fails"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report does not say %q:\n%s", want, text)
 		}

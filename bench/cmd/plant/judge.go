@@ -141,8 +141,8 @@ func judgeAll(j *plant.Judge, changes []change.Change, path string, limit int, e
 		if _, err := f.Write(append(line, '\n')); err != nil {
 			return err
 		}
-		fmt.Printf("%s %s %s: %s, %d selected, %d broke, %d skipped and broken, %.0f s %v\n", c.ID, c.Kind, c.Where,
-			r.Status, len(r.Selected), len(r.Broken), len(r.Wrong), time.Since(start).Seconds(), r.Seconds)
+		fmt.Printf("%s %s %s: %s, selected %d of %d, %d broke, %d skipped and broken, %.0f s %v\n", c.ID, c.Kind, c.Where,
+			r.Status, len(r.Selected), r.Tests, len(r.Broken), len(r.Wrong), time.Since(start).Seconds(), r.Seconds)
 	}
 	return f.Close()
 }

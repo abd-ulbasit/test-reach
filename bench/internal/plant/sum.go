@@ -10,9 +10,12 @@ import (
 
 // Group counts the changes of one sort.
 type Group struct {
-	Name                              string
-	Judged, NoCompile, Errors         int
-	Broke, BrokenTests                int
+	Name                      string
+	Judged, NoCompile, Errors int
+	Broke, BrokenTests        int
+	// A change whose plan runs every test says nothing about skipping. The upper limit is over
+	// the changes that broke a test and had at least one test skipped.
+	RanAll, BrokeSkipping             int
 	WrongChanges, WrongTests          int // the test breaks by itself too
 	LeftChanges, LeftTests            int // only after an earlier test: the named gap
 	WrongChangesB, WrongChangesBoth   int
@@ -33,9 +36,12 @@ func (g *Group) add(r Result) {
 	g.Judged++
 	g.Selected, g.Possible = g.Selected+len(r.Selected), g.Possible+r.Tests
 	g.SelectedB, g.SelectedBoth = g.SelectedB+r.SelectedB, g.SelectedBoth+r.SelectedBoth
+	skipping := len(r.Selected) < r.Tests
+	g.RanAll += one(!skipping)
 	if len(r.Broken) == 0 {
 		return
 	}
+	g.BrokeSkipping += one(skipping)
 	g.Broke, g.BrokenTests = g.Broke+1, g.BrokenTests+len(r.Broken)
 	wrong, left, b, both := 0, 0, false, false
 	for _, w := range r.Wrong {
@@ -79,7 +85,7 @@ func Sum(listed int, results []Result) Summary {
 		}
 	}
 	for i := range groups {
-		groups[i].Upper = stats.Upper(groups[i].WrongChanges, groups[i].Broke, 0.95)
+		groups[i].Upper = stats.Upper(groups[i].WrongChanges, groups[i].BrokeSkipping, 0.95)
 	}
 	return Summary{Listed: listed, Reached: len(seen), Groups: groups}
 }
@@ -96,15 +102,15 @@ func Text(header string, s Summary, results []Result) string {
 	var b strings.Builder
 	b.WriteString(header)
 	fmt.Fprintf(&b, "\n%d of %d changes in the list were judged.\n\n", s.Reached, s.Listed)
-	b.WriteString("group\tcompiled\tno compile\terrors\tbroke a test\tbroken tests\twrong skips (changes/tests)\tonly after an earlier test (changes/tests)\ttests selected\n")
+	b.WriteString("group\tcompiled\tno compile\terrors\tran every test\tbroke a test\tbroke and skipped some\tbroken tests\twrong skips (changes/tests)\tonly after an earlier test (changes/tests)\ttests selected\n")
 	for _, g := range s.Groups {
-		fmt.Fprintf(&b, "%s\t%d\t%d\t%d\t%d\t%d\t%d/%d\t%d/%d\t%.0f%%\n", g.Name, g.Judged, g.NoCompile, g.Errors,
-			g.Broke, g.BrokenTests, g.WrongChanges, g.WrongTests, g.LeftChanges, g.LeftTests, share(g.Selected, g.Possible))
+		fmt.Fprintf(&b, "%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d/%d\t%d/%d\t%.0f%%\n", g.Name, g.Judged, g.NoCompile, g.Errors,
+			g.RanAll, g.Broke, g.BrokeSkipping, g.BrokenTests, g.WrongChanges, g.WrongTests, g.LeftChanges, g.LeftTests, share(g.Selected, g.Possible))
 	}
 	b.WriteString("\nA change can be in more than one of library, start-up and test code.\n\n")
 	for _, g := range s.Groups[:3] {
-		fmt.Fprintf(&b, "%s: %d of %d changes that broke a test had a wrong skip, so the true rate can still be up to %.1f%% for this mix of changes (95%%, one-sided).\n",
-			g.Name, g.WrongChanges, g.Broke, 100*g.Upper)
+		fmt.Fprintf(&b, "%s: %d of %d changes that broke a test and skipped a test had a wrong skip, so the true rate can still be up to %.1f%% for this mix of changes (95%%, one-sided).\n",
+			g.Name, g.WrongChanges, g.BrokeSkipping, 100*g.Upper)
 	}
 	all := s.Groups[0]
 	fmt.Fprintf(&b, "\nChanges with a wrong skip: %d with the deciding recordings, %d with the other order's, %d with both orders as the settings ask.\n",
@@ -130,6 +136,12 @@ func lists(b *strings.Builder, results []Result) {
 		}
 		return strings.Join(tests, " ")
 	}
+	each("Every change, tests selected out of all:", func(r Result) string {
+		if r.Status != "ok" {
+			return ""
+		}
+		return fmt.Sprintf("selected %d of %d, broke %d, wrong skips %d", len(r.Selected), r.Tests, len(r.Broken), len(r.Wrong))
+	})
 	each("Wrong skips (and tests that broke only after an earlier test):", func(r Result) string {
 		var out []string
 		for _, w := range r.Wrong {
@@ -174,6 +186,10 @@ func tail(s string, n int) string {
 }
 
 const notCovered = `
+To read by hand: the settings declare that protobuf hashes its own program file
+(internal/detrand). The hash decides about a space and the order of two fields in protobuf text.
+A wrong skip whose test fails only over that (logs/ID/alone-TEST.log) is caused by the
+exception, and counts.
 Not covered:
 - Only the 55 tests of slice-list.tsv, on ARM. Not the other tests of Argo CD.
 - No change of environment variables, of the build command, of tools or of the cluster.
