@@ -2,7 +2,6 @@ package rule
 
 import (
 	"fmt"
-	"sort"
 
 	"testreach/internal/record"
 )
@@ -18,9 +17,9 @@ type touched struct {
 	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
 	builds   map[string]map[string]bool // program -> TextID of the recorded build
 	selfRead map[string]bool            // programs that were read as a file, not only started
-	files    map[fileUse]bool
-	env      map[record.EnvRead]bool
-	conns    map[record.Conn]bool
+	files    map[fileUse]struct{}
+	env      map[record.EnvRead]struct{}
+	conns    map[record.Conn]struct{}
 	doubts   []Reason // reasons to run that need no comparison
 }
 
@@ -36,7 +35,7 @@ type fileUse struct {
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]bool{}, files: map[fileUse]bool{}, env: map[record.EnvRead]bool{}, conns: map[record.Conn]bool{},
+		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[record.EnvRead]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
@@ -49,10 +48,10 @@ func (t *touched) addFile(f record.File, programs map[string]string) {
 		return
 	}
 	if f.Op != record.Write {
-		t.files[fileUse{f.Op, f.Path, f.Real, f.Missing, f.Made, f.SHA256}] = true
+		t.files[fileUse{f.Op, f.Path, f.Real, f.Missing, f.Made, f.SHA256}] = struct{}{}
 	}
 	for _, l := range f.Links {
-		t.files[fileUse{op: record.Readlink, path: l.Path, real: l.Path, made: f.Made}] = true
+		t.files[fileUse{op: record.Readlink, path: l.Path, real: l.Path, made: f.Made}] = struct{}{}
 	}
 }
 
@@ -67,10 +66,7 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc) {
 	}
 	if p.Program != "" {
 		prog := rec.Programs[p.Program]
-		main := prog.Main
-		if main == "" {
-			t.doubt(RowUnknown, "program %q of %s has no main package", p.Program, rec.Name)
-		}
+		main := prog.Main // one without a name is in no snapshot, so its users run
 		addAll(t.builds, main, []string{prog.TextID})
 		addAll(t.noTrap, main, prog.NoTrap)
 		addAll(t.funcs, main, p.Hit, p.Live)
@@ -81,10 +77,10 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc) {
 		t.addFile(f, paths)
 	}
 	for _, e := range p.Env {
-		t.env[e] = true
+		t.env[e] = struct{}{}
 	}
 	for _, c := range p.Conns {
-		t.conns[c] = true
+		t.conns[c] = struct{}{}
 	}
 }
 
@@ -134,13 +130,8 @@ func collect(recs []*record.Record, carry bool) ([]*touched, error) {
 	if err != nil {
 		return nil, err
 	}
-	ids := make([]string, 0, len(runs))
-	for id := range runs {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
 	byName := map[string]*touched{}
-	for _, id := range ids {
+	for _, id := range keysOf(runs) {
 		g := runs[id]
 		for _, r := range g.tests {
 			t := byName[r.Name]
@@ -152,11 +143,11 @@ func collect(recs []*record.Record, carry bool) ([]*touched, error) {
 		}
 	}
 	out := make([]*touched, 0, len(byName))
-	for _, t := range byName {
+	for _, name := range keysOf(byName) {
+		t := byName[name]
 		t.millis /= int64(t.runs)
 		out = append(out, t)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
 	return out, nil
 }
 

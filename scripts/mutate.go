@@ -1,13 +1,18 @@
 //go:build ignore
 
-// Mutate checks the tests of a package: it changes one small thing at a time in a private copy
-// and runs the tests. A change that no test notices is printed, and needs a test or a reason.
+// Mutate checks the tests of a package: it changes one small thing at a time and runs the tests.
+// A change that no test notices is printed, and needs a test or a written reason.
 //
-//	go run scripts/mutate.go -pkg internal/rule [-par 4] [-allow scripts/mutate-allowed.txt]
+// All changes are compiled into one test program, each behind a switch, so there is one build and
+// then one short run per change. The source folder is never touched.
+//
+//	go run scripts/mutate.go -pkg internal/rule [-par 4] [-run REGEXP] [-allow scripts/mutate-allowed.txt]
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -16,179 +21,338 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 )
 
-type change struct {
-	file       string
-	start, end int
-	text, what string
+// The switch and its helpers, added to the package under test. Change number 0 is no change.
+const helpers = `
+import (
+	"cmp"
+	"os"
+	"strconv"
+)
+
+var mutantNumber, _ = strconv.Atoi(os.Getenv("MUTANT"))
+
+func mutantOn(n int) bool { return n == mutantNumber }
+
+func mutantLess[T cmp.Ordered](n int, a, b T) bool      { return a < b || mutantOn(n) && a == b }
+func mutantLessEqual[T cmp.Ordered](n int, a, b T) bool { return a < b || !mutantOn(n) && a == b }
+
+func mutantAnd(n int, a bool, b func() bool) bool {
+	if mutantOn(n) {
+		return a || b()
+	}
+	return a && b()
 }
 
-var swaps = map[token.Token]string{
-	token.EQL: "!=", token.NEQ: "==", token.LAND: "||", token.LOR: "&&",
-	token.LSS: "<=", token.LEQ: "<", token.GTR: ">=", token.GEQ: ">", token.ADD: "-", token.SUB: "+",
+func mutantOr(n int, a bool, b func() bool) bool {
+	if mutantOn(n) {
+		return a && b()
+	}
+	return a || b()
+}
+
+func mutantAdd[T int | int64](n int, a, b T) T {
+	if mutantOn(n) {
+		return a - b
+	}
+	return a + b
+}
+`
+
+// insertions are texts to put into a file. At one place, ends come before beginnings, inner ends
+// before outer ends, and outer beginnings before inner ones.
+type insertions struct {
+	begin, end map[int]string
+	replace    map[int]string // start of an operator -> text instead of it
+	length     map[int]int
+}
+
+type finder struct {
+	changes []string // change number n is changes[n-1]
+	fset    *token.FileSet
+	src     []byte
+	in      insertions
 }
 
 func main() {
 	pkg := flag.String("pkg", "internal/rule", "package folder")
 	par := flag.Int("par", 4, "changes tested at the same time")
+	run := flag.String("run", "", "only these tests, as for go test -run")
 	allow := flag.String("allow", "scripts/mutate-allowed.txt", "changes that are known to be harmless, one per line, with a reason after a tab")
 	flag.Parse()
-	changes := find(*pkg)
-	allowed := readAllowed(*allow)
-	jobs := make(chan change)
-	var mu sync.Mutex
+	dir, err := os.MkdirTemp("", "mutate")
+	must(err)
+	defer os.RemoveAll(dir)
+	changes, program := build(*pkg, dir)
+	start := time.Now()
+	if v, out := try(*pkg, program, *run, 0, 5*time.Minute); v != passed {
+		fmt.Printf("the tests do not pass without any change:\n%s", out)
+		os.Exit(1)
+	}
+	limit := max(20*time.Second, 20*time.Since(start))
+	verdicts := make([]verdict, len(changes)+1)
+	jobs := make(chan int)
 	var wg sync.WaitGroup
-	survived := 0
 	for range *par {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for c := range jobs {
-				if caught(*pkg, c) {
-					continue
-				}
-				mu.Lock()
-				if why := allowed[c.what]; why != "" {
-					fmt.Printf("allowed   %s (%s)\n", c.what, why)
-				} else {
-					fmt.Printf("SURVIVED  %s\n", c.what)
-					survived++
-				}
-				mu.Unlock()
+			for n := range jobs {
+				verdicts[n], _ = try(*pkg, program, *run, n, limit)
 			}
 		}()
 	}
-	for _, c := range changes {
-		jobs <- c
+	for n := range changes {
+		jobs <- n + 1
 	}
 	close(jobs)
 	wg.Wait()
-	fmt.Printf("%d changes, %d survived\n", len(changes), survived)
-	if survived > 0 || len(changes) == 0 {
+	if !report(changes, verdicts, readAllowed(*allow)) {
+		os.RemoveAll(dir)
 		os.Exit(1)
 	}
 }
 
-func readAllowed(path string) map[string]string {
-	out := map[string]string{}
-	b, err := os.ReadFile(path)
-	if err != nil {
-		return out
-	}
-	for _, l := range strings.Split(string(b), "\n") {
-		if what, why, ok := strings.Cut(l, "\t"); ok {
-			out[what] = why
+func report(changes []string, verdicts []verdict, allowed map[string]string) bool {
+	count := map[verdict]int{}
+	survived := 0
+	for i, what := range changes {
+		v := verdicts[i+1]
+		count[v]++
+		switch {
+		case v == hung:
+			fmt.Printf("HUNG      %s\n", what)
+		case v == passed && allowed[what] != "":
+			fmt.Printf("allowed   %s (%s)\n", what, allowed[what])
+		case v == passed:
+			fmt.Printf("SURVIVED  %s\n", what)
+			survived++
 		}
 	}
-	return out
+	fmt.Printf("%d changes: %d caught, %d ran into the time limit, %d allowed, %d survived\n", len(changes), count[caught], count[hung], count[passed]-survived, survived)
+	return survived == 0 && len(changes) > 0
 }
 
-func find(pkg string) []change {
-	files, _ := filepath.Glob(filepath.Join(pkg, "*.go"))
-	var out []change
-	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") {
+type verdict int
+
+const (
+	caught verdict = iota
+	passed
+	hung // no answer: listed by name, because a slow machine looks the same as an endless loop
+)
+
+func try(pkg, program, run string, n int, limit time.Duration) (verdict, string) {
+	ctx, stop := context.WithTimeout(context.Background(), limit)
+	defer stop()
+	cmd := exec.CommandContext(ctx, program, "-test.run", run, "-test.failfast")
+	cmd.Dir = pkg
+	cmd.Env = append(os.Environ(), fmt.Sprintf("MUTANT=%d", n))
+	out, err := cmd.CombinedOutput()
+	switch {
+	case ctx.Err() != nil:
+		return hung, string(out)
+	case err == nil:
+		return passed, string(out)
+	}
+	return caught, string(out)
+}
+
+// build compiles the tests with all changes in them.
+func build(pkg, dir string) ([]string, string) {
+	files, err := filepath.Glob(filepath.Join(pkg, "*.go"))
+	must(err)
+	f := &finder{}
+	replace := map[string]string{}
+	name := ""
+	for i, path := range files {
+		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
-		src, err := os.ReadFile(f)
-		if err != nil {
-			panic(err)
-		}
-		fset := token.NewFileSet()
-		file, err := parser.ParseFile(fset, f, src, 0)
-		if err != nil {
-			panic(err)
-		}
-		add := func(from, to token.Pos, text string) {
-			p, q := fset.Position(from), fset.Position(to)
-			line := strings.TrimSpace(strings.Split(string(src), "\n")[p.Line-1])
-			what := fmt.Sprintf("%s: `%s`: `%s` in column %d became `%s`", filepath.Base(f), line, short(string(src[p.Offset:q.Offset])), p.Column, text)
-			out = append(out, change{f, p.Offset, q.Offset, text, what})
-		}
-		ast.Inspect(file, func(n ast.Node) bool { visit(n, add); return true })
+		abs, err := filepath.Abs(path)
+		must(err)
+		changed := filepath.Join(dir, fmt.Sprintf("f%d.go", i))
+		text, pkgName := f.file(path)
+		must(os.WriteFile(changed, text, 0o644))
+		replace[abs], name = changed, pkgName
 	}
-	return out
+	abs, err := filepath.Abs(filepath.Join(pkg, "mutant_switch.go"))
+	must(err)
+	replace[abs] = filepath.Join(dir, "switch.go")
+	must(os.WriteFile(replace[abs], []byte("package "+name+"\n"+helpers), 0o644))
+	overlay, err := json.Marshal(map[string]any{"Replace": replace})
+	must(err)
+	must(os.WriteFile(filepath.Join(dir, "overlay.json"), overlay, 0o644))
+	program := filepath.Join(dir, "tests")
+	out, err := exec.Command("go", "test", "-c", "-vet=off", "-overlay", filepath.Join(dir, "overlay.json"), "-o", program, "./"+pkg).CombinedOutput()
+	if err != nil {
+		fmt.Printf("the tests with all changes in them do not compile:\n%s", out)
+		os.Exit(1)
+	}
+	return f.changes, program
 }
 
-func short(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	return s[:min(len(s), 60)]
+func (f *finder) file(path string) ([]byte, string) {
+	var err error
+	f.src, err = os.ReadFile(path)
+	must(err)
+	f.fset = token.NewFileSet()
+	f.in = insertions{map[int]string{}, map[int]string{}, map[int]string{}, map[int]int{}}
+	file, err := parser.ParseFile(f.fset, path, f.src, 0)
+	must(err)
+	ast.Inspect(file, func(n ast.Node) bool {
+		if d, ok := n.(*ast.GenDecl); ok && d.Tok != token.VAR {
+			return false // constants and types cannot hold a switch
+		}
+		f.visit(n)
+		return true
+	})
+	return f.render(), file.Name.Name
 }
 
-// visit offers the changes for one piece of syntax.
-func visit(n ast.Node, add func(from, to token.Pos, text string)) {
+func (f *finder) render() []byte {
+	var out bytes.Buffer
+	for i := 0; i <= len(f.src); i++ {
+		out.WriteString(f.in.end[i])
+		out.WriteString(f.in.begin[i])
+		if t, ok := f.in.replace[i]; ok {
+			out.WriteString(t)
+			i += f.in.length[i] - 1
+			continue
+		}
+		if i < len(f.src) {
+			out.WriteByte(f.src[i])
+		}
+	}
+	return out.Bytes()
+}
+
+// add notes one change and gives its number.
+func (f *finder) add(from, to token.Pos, became string) int {
+	p, q := f.fset.Position(from), f.fset.Position(to)
+	line := strings.TrimSpace(strings.Split(string(f.src), "\n")[p.Line-1])
+	was := strings.Join(strings.Fields(string(f.src[p.Offset:q.Offset])), " ")
+	f.changes = append(f.changes, fmt.Sprintf("%s: `%s`: `%s` in column %d became `%s`", filepath.Base(p.Filename), line, was[:min(len(was), 60)], p.Column, became))
+	return len(f.changes)
+}
+
+// wrap puts text around a piece of source. The walk goes from outer to inner pieces.
+func (f *finder) wrap(from, to token.Pos, begin, end string) {
+	a, b := f.fset.Position(from).Offset, f.fset.Position(to).Offset
+	f.in.begin[a] += begin
+	f.in.end[b] = end + f.in.end[b]
+}
+
+func (f *finder) visit(n ast.Node) {
 	switch x := n.(type) {
 	case *ast.BinaryExpr:
-		if s, ok := swaps[x.Op]; ok {
-			add(x.OpPos, x.OpPos+token.Pos(len(x.Op.String())), s)
-		}
+		f.binary(x)
 	case *ast.Ident:
-		if x.Name == "true" {
-			add(x.Pos(), x.End(), "false")
-		} else if x.Name == "false" {
-			add(x.Pos(), x.End(), "true")
+		if x.Name == "true" || x.Name == "false" {
+			f.flip(x, x.Pos(), x.End(), map[string]string{"true": "false", "false": "true"}[x.Name])
 		}
 	case *ast.UnaryExpr:
 		if x.Op == token.NOT {
-			add(x.OpPos, x.OpPos+1, "")
+			f.flip(x, x.OpPos, x.OpPos+1, "")
 		}
 	case *ast.BlockStmt:
 		for _, s := range x.List {
-			removal(s, add)
+			f.removal(s)
 		}
 	case *ast.CaseClause:
 		for _, s := range x.Body {
-			removal(s, add)
+			f.removal(s)
 		}
 	}
 }
 
-func removal(s ast.Stmt, add func(from, to token.Pos, text string)) {
+func (f *finder) flip(x ast.Expr, from, to token.Pos, became string) {
+	f.wrap(x.Pos(), x.End(), "((", fmt.Sprintf(") != mutantOn(%d))", f.add(from, to, became)))
+}
+
+var calls = map[token.Token][2]string{ // operator -> what it becomes, helper
+	token.LSS: {"<=", "mutantLess"}, token.LEQ: {"<", "mutantLessEqual"},
+	token.LAND: {"||", "mutantAnd"}, token.LOR: {"&&", "mutantOr"}, token.ADD: {"-", "mutantAdd"},
+}
+
+func (f *finder) binary(x *ast.BinaryExpr) {
+	end := x.OpPos + token.Pos(len(x.Op.String()))
+	switch x.Op {
+	case token.EQL:
+		f.flip(x, x.OpPos, end, "!=")
+	case token.NEQ:
+		f.flip(x, x.OpPos, end, "==")
+	case token.GTR: // a > b is not a <= b
+		n := f.add(x.OpPos, end, ">=")
+		f.call(x, fmt.Sprintf("!mutantLessEqual(%d, ", n), "", ")")
+	case token.GEQ:
+		n := f.add(x.OpPos, end, ">")
+		f.call(x, fmt.Sprintf("!mutantLess(%d, ", n), "", ")")
+	case token.LSS, token.LEQ:
+		n := f.add(x.OpPos, end, calls[x.Op][0])
+		f.call(x, fmt.Sprintf("%s(%d, ", calls[x.Op][1], n), "", ")")
+	case token.LAND, token.LOR:
+		n := f.add(x.OpPos, end, calls[x.Op][0])
+		f.call(x, fmt.Sprintf("%s(%d, ", calls[x.Op][1], n), "func() bool { return (", ") })")
+	case token.ADD:
+		if isInt(x.X) || isInt(x.Y) { // without types, a literal is the sure sign of a number
+			n := f.add(x.OpPos, end, "-")
+			f.call(x, fmt.Sprintf("mutantAdd(%d, ", n), "", ")")
+		}
+	}
+}
+
+func isInt(x ast.Expr) bool {
+	l, ok := x.(*ast.BasicLit)
+	return ok && l.Kind == token.INT
+}
+
+// call turns "A op B" into "begin A , middle B end".
+func (f *finder) call(x *ast.BinaryExpr, begin, middle, end string) {
+	f.wrap(x.Pos(), x.End(), begin, end)
+	op := f.fset.Position(x.OpPos).Offset
+	f.in.replace[op], f.in.length[op] = ",", len(x.Op.String())
+	f.in.begin[f.fset.Position(x.Y.Pos()).Offset] += middle
+}
+
+func (f *finder) removal(s ast.Stmt) {
 	switch s := s.(type) {
 	case *ast.ExprStmt, *ast.IncDecStmt:
-		add(s.Pos(), s.End(), "")
 	case *ast.AssignStmt:
-		if s.Tok != token.DEFINE {
-			add(s.Pos(), s.End(), "")
+		if s.Tok == token.DEFINE {
+			return
 		}
 	case *ast.BranchStmt:
-		if s.Tok == token.CONTINUE {
-			add(s.Pos(), s.End(), "")
+		if s.Tok != token.CONTINUE {
+			return
 		}
+	default:
+		return
 	}
+	f.wrap(s.Pos(), s.End(), fmt.Sprintf("if !mutantOn(%d) { ", f.add(s.Pos(), s.End(), "")), " }")
 }
 
-// caught applies one change in an overlay, so the source folder is never touched.
-func caught(pkg string, c change) bool {
-	dir, err := os.MkdirTemp("", "mutate")
-	if err != nil {
-		panic(err)
+func readAllowed(path string) map[string]string {
+	b, err := os.ReadFile(path)
+	must(err)
+	out := map[string]string{}
+	for _, l := range slices.DeleteFunc(strings.Split(string(b), "\n"), func(l string) bool { return l == "" }) {
+		what, why, ok := strings.Cut(l, "\t")
+		if !ok || why == "" {
+			must(fmt.Errorf("%s: no reason after a tab in %q", path, l))
+		}
+		out[what] = why
 	}
-	defer os.RemoveAll(dir)
-	src, err := os.ReadFile(c.file)
-	if err != nil {
-		panic(err)
-	}
-	abs, err := filepath.Abs(c.file)
-	if err != nil {
-		panic(err)
-	}
-	changed := filepath.Join(dir, "x.go")
-	overlay := filepath.Join(dir, "overlay.json")
-	must(os.WriteFile(changed, []byte(string(src[:c.start])+c.text+string(src[c.end:])), 0o644))
-	must(os.WriteFile(overlay, fmt.Appendf(nil, `{"Replace":{%q:%q}}`, abs, changed), 0o644))
-	ctx, stop := context.WithTimeout(context.Background(), 60*time.Second)
-	defer stop()
-	cmd := exec.CommandContext(ctx, "go", "test", "-p", "1", "-count=1", "-timeout=20s", "-vet=off", "-overlay", overlay, "./"+pkg)
-	return cmd.Run() != nil
+	return out
 }
 
 func must(err error) {
 	if err != nil {
-		panic(err)
+		fmt.Fprintln(os.Stderr, "mutate:", err)
+		os.Exit(1)
 	}
 }

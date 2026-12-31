@@ -33,20 +33,20 @@ Record what each end-to-end test makes real server processes run and read. After
 
 ## The rule
 
-For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. With two or more recordings, made in different orders, all of them together.
+For a test, *touched* means: hit during the test, still running when it began, or hit while any server it used was starting. With two or more recordings, made in different orders, all of them together. A function that cannot get a trap counts as touched by every user of its program.
 
 | Difference between the versions | Tests that run |
 |---|---|
 | Function (code, frame data, names of inlined functions) | Those that touched it |
 | Data, types, embedded files, by variable name | Those that touched a function that can reach it through data |
-| A type that came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends) |
+| A type that changed, came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends) |
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
 | Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |
 | File: content, mode, existence, link target | Those that opened it, looked at it, or found it missing |
 | Folder: names in it | Those that listed it |
-| Environment variable | Those that asked for it. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables |
-| Go version, build flags, base image, `reach` itself or its settings | All |
+| Environment variable | Those that asked for it, whatever value they saw. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables |
+| Go version, build flags, base image, the set of programs, `reach` itself or its settings | All |
 | A changed file that nothing compiled and nothing recorded touched | All, unless it is on a written list of harmless paths, each with a reason. "Nobody we watched read it" is not enough: a container or the CI system may have |
 | Anything else: unknown name, unreadable object, C code, bytes we cannot explain | All that used that program |
 

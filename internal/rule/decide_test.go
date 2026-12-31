@@ -141,6 +141,10 @@ func TestRow(t *testing.T) {
 		{"function of the server start", RowFunc, func(w *world) { w.replace(fn("shop.start", "2")) }},
 		{"function it never entered", "", func(w *world) { w.replace(fn("shop.other", "2", "shop.unused")) }},
 		{"entered function is gone", RowFunc, func(w *world) { delete(w.new.Programs[server].Symbols, "shop.handle") }},
+		{"function it entered under the name in the symbol table", RowFunc, func(w *world) {
+			w.procs()[0].Hit = append(w.procs()[0].Hit, "shop.never.abi0")
+			w.replace(fn("shop.never", "2"))
+		}},
 		{"frame data of an entered function", RowFunc, func(w *world) {
 			s := fn("shop.handle", "1", "shop.prices")
 			s.Frame = hash("other")
@@ -312,6 +316,132 @@ func TestRow(t *testing.T) {
 			w.cfg.Servers = []Server{{"10.0.0.9:443", "k8s", "the test cluster", []string{"cluster.yaml"}}}
 			w.entry("cluster.yaml", snap.Entry{Type: "file", Hash: "c"})
 		}},
+		{"tool that ran in the set-up only", RowFunc, func(w *world) {
+			for _, i := range []int{0, 2} {
+				w.recs[i].Procs = append(w.recs[i].Procs, record.Proc{ID: 5, Program: "s", Ended: true, Hit: []string{"shop.never"}})
+			}
+			w.replace(fn("shop.never", "2"))
+		}},
+		{"record of a server's start is missing", RowUnknown, func(w *world) { w.recs = append(w.recs[1:2], w.recs[2:]...) }},
+		{"program without a name", RowUnknown, func(w *world) {
+			w.recs[1].Programs = map[string]record.Program{"s": w.recs[1].Programs["s"], "x": {Path: "/bin/x"}}
+			w.recs[1].Procs = append(w.recs[1].Procs, record.Proc{ID: 9, Program: "x", Born: 1})
+		}},
+		{"program that only one version has", RowBuild, func(w *world) { w.new.Programs["shop/cmd/new"] = program() }},
+		{"program that no version has", RowUnknown, func(w *world) { delete(w.old.Programs, server); delete(w.new.Programs, server) }},
+		{"GODEBUG", RowBuild, func(w *world) { w.new.Programs[server].GoDebug = "x=1" }},
+		{"Go version of one program", RowBuild, func(w *world) { w.new.Programs[server].GoVersion = "go1.27.6" }},
+		{"changed function that an entered one may jump into", RowData, func(w *world) {
+			for _, v := range []*snap.Snapshot{w.old, w.new} {
+				v.Programs[server].Symbols["shop.handle"] = []objects.Symbol{fn("shop.handle", "1", "shop.other")}
+			}
+			w.replace(fn("shop.other", "2", "shop.unused"))
+		}},
+		{"changed data behind a function that cannot be watched", RowData, func(w *world) {
+			for _, v := range []*snap.Snapshot{w.old, w.new} {
+				v.Programs[server].Symbols["shop.tiny"] = []objects.Symbol{fn("shop.tiny", "1", "shop.unused")}
+			}
+			w.replace(data("shop.unused", "1"))
+		}},
+		{"type that an entered function uses", RowData, func(w *world) {
+			s := data("shop.prices", "11", "shop.names")
+			s.Kind = objects.Type
+			w.replace(s)
+		}},
+		{"symbol of a new kind", RowUnknown, func(w *world) {
+			s := data("shop.unused", "1")
+			s.Kind = 99
+			w.replace(s)
+		}},
+		{"-X value of a variable we cannot find", RowBuildInfo, func(w *world) { w.new.Programs[server].LinkVars["shop.typo"] = "2" }},
+		{"-X value nobody looked at", "", func(w *world) { w.new.Programs[server].LinkVars["shop.version"] = "2" }},
+		{"-X value, in a program that was read as a file", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/bin/server", Real: "/bin/server"})
+			w.new.Programs[server].LinkVars["shop.version"] = "2"
+		}},
+		{"modules, in a program that was read as a file", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/bin/server", Real: "/bin/server"})
+			w.new.Programs[server].Modules = []string{"lib v2"}
+		}},
+		{"its own program read as a file, nothing changed", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/bin/server", Real: "/bin/server"})
+		}},
+		{"its own program only started and looked at", "", func(w *world) {
+			w.reads(record.File{Op: record.Exec, Path: "/bin/server", Real: "/bin/server"})
+			w.reads(record.File{Op: record.Stat, Path: "/bin/server", Real: "/bin/server"})
+			w.replace(fn("shop.never", "2"))
+		}},
+		{"file it opened stays the same", "", func(w *world) {
+			w.reads(open("data/a.txt", "a"))
+			w.entry("docs/new.md", snap.Entry{Type: "file", Size: 9, Hash: "n2"})
+		}},
+		{"empty folder it asked about becomes an empty file", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: file("e"), Real: file("e")})
+			w.old.Tree["e"] = snap.Entry{Type: "dir"}
+			w.entry("e", snap.Entry{Type: "file"})
+		}},
+		{"executable bit of a file nobody read", RowUnread, func(w *world) {
+			w.entry("untouched.json", snap.Entry{Type: "file", Size: 9, Hash: "json", Exec: true})
+		}},
+		{"new folder with nothing that counts", "", func(w *world) {
+			w.entry("pkg", snap.Entry{Type: "dir", Names: []string{"x_test.go"}})
+			w.entry("pkg/x_test.go", snap.Entry{Type: "file", Size: 9, Hash: "n2"})
+		}},
+		{"missing file in the tree is still missing", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: file("data/c.txt"), Missing: true})
+		}},
+		{"missing file outside the tree is still missing", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/none", Missing: true})
+		}},
+		{"missing file outside the tree is there now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/none", Missing: true})
+			w.in.Outside = func(string) (string, bool) { return "one", true }
+		}},
+		{"folder above the tree is looked at", "", func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: "/src", Real: "/src"})
+			w.in.Outside = func(string) (string, bool) { return "", true }
+		}},
+		{"outside program that was started is different now", RowFile, func(w *world) {
+			w.reads(record.File{Op: record.Exec, Path: "/bin/git", Real: "/bin/git", SHA256: "one"})
+			w.in.Outside = func(string) (string, bool) { return "two", true }
+		}},
+		{"outside file that was only looked at", "", func(w *world) {
+			w.reads(record.File{Op: record.Stat, Path: "/bin/git", Real: "/bin/git", SHA256: "one"})
+			w.in.Outside = func(string) (string, bool) { return "two", true }
+		}},
+		{"outside files are fixed by the image", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/etc/shop.conf", Real: "/etc/shop.conf", SHA256: "one"})
+			w.cfg.Outside = "the image is part of the build description"
+		}},
+		{"file that a recorded process made", "", func(w *world) {
+			w.reads(record.File{Op: record.Open, Path: "/tmp/made", Real: "/tmp/made", SHA256: "one", Made: true})
+		}},
+		{"changed type that was looked up by name", RowData, func(w *world) {
+			for _, p := range w.procs() {
+				p.Types = []string{"[]shop.Tea"}
+			}
+			for i, v := range []*snap.Snapshot{w.old, w.new} {
+				s := data("type:[]shop.Tea", []string{"t1", "t2"}[i])
+				s.Kind, s.Str = objects.Type, "[]shop.Tea"
+				v.Programs[server].Symbols[s.Key] = []objects.Symbol{s}
+			}
+		}},
+		{"type that is gone and was looked up by name", RowData, func(w *world) {
+			for _, p := range w.procs() {
+				p.Types = []string{"[]shop.Tea"}
+			}
+			s := data("type:[]shop.Tea", "t")
+			s.Kind, s.Str = objects.Type, "[]shop.Tea"
+			w.old.Programs[server].Symbols[s.Key] = []objects.Symbol{s}
+		}},
+		{"other type than the one that was looked up by name", "", func(w *world) {
+			for _, p := range w.procs() {
+				p.Types = []string{"[]shop.Tea"}
+			}
+			s := data("type:[]shop.Milk", "t")
+			s.Kind, s.Str = objects.Type, "[]shop.Milk"
+			w.replace(s)
+		}},
 		{"warning in one recording", RowWarning, func(w *world) { w.recs[3].Warnings = []string{"lost a process"} }},
 		{"warning in the set-up", RowWarning, func(w *world) { w.recs[2].Warnings = []string{"lost a process"} }},
 		{"failed when recorded", RowLastResult, func(w *world) { w.recs[1].Status = record.Fail }},
@@ -395,6 +525,60 @@ func TestPlanIsCompleteAndSorted(t *testing.T) {
 	}
 }
 
+// Libraries ask for the module list while they start. The rule must name who asked, so that one of
+// them can be excused, and must not go quiet when it cannot name anyone.
+func TestWhoAskedForTheModuleList(t *testing.T) {
+	asks := fn("shop.asks", "1")
+	asks.Calls = []string{readBuildInfo}
+	info := fn(readBuildInfo, "1")
+	info.Calls = []string{modinfo}
+	table := data("shop.table", "1")
+	table.Calls = []string{readBuildInfo}
+	for _, c := range []struct {
+		name    string
+		symbols []objects.Symbol
+		hit     []string
+		want    []Reason
+	}{
+		{"named", nil, []string{"shop.asks", readBuildInfo, modinfo}, []Reason{{RowBuildInfo, "shop.asks"}}},
+		{"asked, but by nobody we know", nil, []string{readBuildInfo, modinfo}, []Reason{{RowBuildInfo, "someone we cannot name"}}},
+		{"only the inner one was seen", nil, []string{modinfo}, []Reason{{RowBuildInfo, "someone we cannot name"}}},
+		{"the caller ran, but did not ask", nil, []string{"shop.asks"}, nil},
+		{"a pointer in a table that nobody owns", []objects.Symbol{table}, nil, []Reason{{RowBuildInfo, "someone we cannot name asks for the module list of " + server}}},
+	} {
+		w := newWorld()
+		for _, v := range []*snap.Snapshot{w.old, w.new} {
+			for _, s := range append(c.symbols, asks, info, fn(modinfo, "1", "runtime.modinfo")) {
+				v.Programs[server].Symbols[s.Key] = []objects.Symbol{s}
+			}
+		}
+		for _, p := range w.procs() {
+			p.Hit = append(p.Hit, c.hit...)
+		}
+		w.new.Programs[server].Modules = []string{"lib v2"}
+		if got := w.decide(t).Tests[0].Reasons; !slices.Equal(got, c.want) {
+			t.Errorf("%s: reasons are %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
+func TestTimeIsTheMeanOfTheRecordings(t *testing.T) {
+	w := newWorld()
+	w.recs[1].Millis, w.recs[3].Millis = 100, 300
+	if got := w.decide(t).Tests[0].Millis; got != 200 {
+		t.Errorf("TestA takes %d ms, want 200", got)
+	}
+}
+
+func TestTwoRecordsWithOneNumber(t *testing.T) {
+	w := newWorld()
+	w.recs = append(w.recs, w.recs[1])
+	w.in.Old, w.in.New, w.in.Records, w.in.Config = w.old, w.new, w.recs, w.cfg
+	if _, err := Decide(&w.in); err == nil {
+		t.Error("one record given twice was accepted")
+	}
+}
+
 // A server started in the middle of the run counts its start for later tests too.
 func TestStartOfALaterServerCounts(t *testing.T) {
 	w := newWorld()
@@ -409,6 +593,11 @@ func TestStartOfALaterServerCounts(t *testing.T) {
 	p := w.decide(t)
 	if !p.Tests[1].Run {
 		t.Fatal("TestB used a server whose start code changed, and was skipped")
+	}
+	w.new = version()
+	w.recs[1].Warnings = []string{"lost a process"}
+	if !w.decide(t).Tests[1].Run {
+		t.Fatal("the record in which the server of TestB started has a warning, and TestB was skipped")
 	}
 }
 

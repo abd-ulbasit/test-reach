@@ -98,7 +98,7 @@ func (d *decider) keep(in []Reason) []Reason {
 }
 
 func (d *decider) dropped(r Reason) bool {
-	if r.Row == d.in.Without {
+	if d.in.Without != "" && r.Row == d.in.Without {
 		return true
 	}
 	for _, e := range d.in.Config.Ignore {
@@ -161,16 +161,14 @@ func (d *decider) envReasons(t *touched) []Reason {
 	var out []Reason
 	old, now := d.in.Old.Env, d.in.New.Env
 	for e := range t.env {
+		names := []string{e.Name}
 		if e.Name == "*" {
-			for _, k := range keysOf(old, now) {
-				if differs(old, now, k) {
-					out = append(out, Reason{RowEnv, k})
-				}
-			}
-			continue
+			names = keysOf(old, now)
 		}
-		if differs(old, now, e.Name) {
-			out = append(out, Reason{RowEnv, e.Name})
+		for _, name := range names {
+			if differs(old, now, name) {
+				out = append(out, Reason{RowEnv, name})
+			}
 		}
 	}
 	return out

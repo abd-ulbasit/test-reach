@@ -12,8 +12,8 @@ type programDiff struct {
 	funcs    map[string]bool // functions whose code or frame data changed, came or went
 	lines    map[string]bool
 	data     map[string]string   // key of changed data -> name to print
-	types    map[string]string   // type that came or went, as reflect prints it -> name to print
-	anyType  string              // a type that came or went and whose printed form we cannot tell
+	types    map[string]string   // changed type, as reflect prints it -> name to print
+	anyType  string              // a changed type whose printed form we cannot tell
 	reach    map[string][]string // function -> changed data it can reach
 	askers   map[string]bool     // functions that ask for the module list, set only when it changed
 	differs  bool
@@ -27,10 +27,10 @@ const (
 
 func (d *decider) comparePrograms() {
 	d.programs = map[string]*programDiff{}
-	for main, n := range d.in.New.Programs {
-		o := d.in.Old.Programs[main]
-		if o == nil {
-			d.note(RowUnknown, main, "a new program: no recorded test can have used it")
+	for _, main := range keysOf(d.in.Old.Programs, d.in.New.Programs) {
+		o, n := d.in.Old.Programs[main], d.in.New.Programs[main]
+		if o == nil || n == nil {
+			d.everyone(RowBuild, "the program %s is in one version only", main)
 			continue
 		}
 		d.programs[main] = compareProgram(main, o, n)
@@ -65,7 +65,6 @@ func compareProgram(main string, o, n *objects.Program) *programDiff {
 
 func (p *programDiff) user(row Row, what string) {
 	p.users = append(p.users, Reason{row, what})
-	p.differs = true
 }
 
 // modules deals with a changed module list. Libraries ask for it while they start, so the rule
@@ -117,9 +116,7 @@ func (p *programDiff) symbol(c objects.Change) {
 		p.data[c.Key] = c.Name // it may be entered in the middle, see Symbol.Refs
 	case objects.Type:
 		p.data[c.Key] = c.Name
-		if c.How == objects.Added || c.How == objects.Removed {
-			p.typeSet(c.Name)
-		}
+		p.byName(c.Name)
 	case objects.Data:
 		p.data[c.Key] = c.Name
 	default:
@@ -127,14 +124,19 @@ func (p *programDiff) symbol(c objects.Change) {
 	}
 }
 
-// typeSet notes a type that exists in one version only. A program can find it by its printed name,
-// without any pointer from the code that asks (reflect.StructOf does).
-func (p *programDiff) typeSet(name string) {
-	if s, ok := objects.TypeString(name); ok {
-		p.types[s] = name
-		return
+// byName notes a changed type under its printed name. A program can find it by that name, without
+// any pointer from the code that asks (reflect.StructOf does).
+func (p *programDiff) byName(name string) {
+	known := false
+	for _, prog := range []*objects.Program{p.old, p.new} {
+		if s, ok := prog.TypeString(name); ok {
+			p.types[s] = name
+			known = true
+		}
 	}
-	p.anyType = name
+	if !known {
+		p.anyType = name
+	}
 }
 
 func keySet(m map[string]string) map[string]bool {
@@ -189,7 +191,7 @@ func (d *decider) programReasons(t *touched) []Reason {
 }
 
 // buildReasons checks that the recording fits the old version, counts functions the recorder could
-// not watch, and names who asked for a changed module list.
+// not watch as entered, and names who asked for a changed module list.
 func (p *programDiff) buildReasons(t *touched, otherBuild bool) []Reason {
 	var out []Reason
 	for id := range t.builds[p.main] {
@@ -198,8 +200,8 @@ func (p *programDiff) buildReasons(t *touched, otherBuild bool) []Reason {
 		}
 	}
 	for f := range t.noTrap[p.main] {
-		if p.funcs[objects.PlainName(f)] {
-			out = append(out, Reason{RowFunc, f + " (cannot be watched)"})
+		for _, r := range p.funcReasons(f) {
+			out = append(out, Reason{r.Row, r.What + ", through " + f + ", which cannot be watched"})
 		}
 	}
 	if p.askers == nil || !t.funcs[p.main][readBuildInfo] && !t.funcs[p.main][modinfo] {
