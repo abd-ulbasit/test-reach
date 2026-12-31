@@ -1,0 +1,1590 @@
+{
+ "Header": {
+  "arch": "arm64",
+  "benchmark": "8ceaffbeeb15",
+  "ledger": "/home/runner/work/test-reach/test-reach/bench/ledger.jsonl",
+  "mode": "quick",
+  "only": "",
+  "part": "all 4 merged",
+  "projects": "shop",
+  "seed": "4713502898950048607 (from 132 Go files of the tool, the benchmark and the settings, round 1)",
+  "seed number": "4713502898950048607",
+  "started": "2026-12-31T18:55:45Z",
+  "tool": "6645098c376a"
+ },
+ "Ledger": {
+  "Versions": 1,
+  "Changes": 40,
+  "Broke": 32,
+  "Missed": 0,
+  "Upper": 0.08936819898626476
+ },
+ "Gaps": [
+  {
+   "ID": "trap-leftover-state",
+   "Kind": "trap",
+   "Where": "",
+   "Desc": "a test leaves something in the server that breaks a later test",
+   "Tests": [
+    "TestGuestBGreeted"
+   ],
+   "Output": "--- FAIL: TestGuestBGreeted (0.00s)\n    kept_test.go:33: /guest/greet: got \"go away\", want \"welcome\"\nFAIL\n\nexit status 1"
+  }
+ ],
+ "Hidden": null,
+ "Random": [
+  {
+   "Kind": "shop: TOTAL",
+   "Changes": 40,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 32,
+   "WrongSkips": 0,
+   "Failed": 52,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 1565,
+   "Tests": 3280,
+   "Upper": 0.08936819898626476
+  },
+  {
+   "Kind": "shop: changed constant",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 0,
+   "WrongSkips": 0,
+   "Failed": 0,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 82,
+   "Tests": 82,
+   "Upper": 1
+  },
+  {
+   "Kind": "shop: changed variable",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 1,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 3,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: data file added",
+   "Changes": 5,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 2,
+   "WrongSkips": 0,
+   "Failed": 2,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 251,
+   "Tests": 410,
+   "Upper": 0.776393202250021
+  },
+  {
+   "Kind": "shop: data file changed",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 1,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 3,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: data file deleted",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 1,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 82,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: data file renamed",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 2,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 82,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: embedded file added",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 1,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 87,
+   "Tests": 164,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: environment value",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 2,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 82,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: file behind a link",
+   "Changes": 5,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 5,
+   "WrongSkips": 0,
+   "Failed": 10,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 20,
+   "Tests": 410,
+   "Upper": 0.4507197283469411
+  },
+  {
+   "Kind": "shop: function body",
+   "Changes": 3,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 3,
+   "WrongSkips": 0,
+   "Failed": 4,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 88,
+   "Tests": 246,
+   "Upper": 0.6315968501359613
+  },
+  {
+   "Kind": "shop: link retargeted",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 2,
+   "WrongSkips": 0,
+   "Failed": 3,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 9,
+   "Tests": 164,
+   "Upper": 0.776393202250021
+  },
+  {
+   "Kind": "shop: new init()",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 2,
+   "WrongSkips": 0,
+   "Failed": 2,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 164,
+   "Tests": 164,
+   "Upper": 0.776393202250021
+  },
+  {
+   "Kind": "shop: new method",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 2,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 82,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: new start-up variable",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 1,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 164,
+   "Tests": 164,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: new test start-up",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 2,
+   "WrongSkips": 0,
+   "Failed": 4,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 164,
+   "Tests": 164,
+   "Upper": 0.776393202250021
+  },
+  {
+   "Kind": "shop: start-up order",
+   "Changes": 2,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 0,
+   "WrongSkips": 0,
+   "Failed": 0,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 164,
+   "Tests": 164,
+   "Upper": 1
+  },
+  {
+   "Kind": "shop: struct tag",
+   "Changes": 1,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 1,
+   "WrongSkips": 0,
+   "Failed": 3,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 8,
+   "Tests": 82,
+   "Upper": 0.9500000000000001
+  },
+  {
+   "Kind": "shop: two variables swap values",
+   "Changes": 7,
+   "NoCompile": 0,
+   "Errors": 0,
+   "Broke": 7,
+   "WrongSkips": 0,
+   "Failed": 13,
+   "Missed": 0,
+   "NoAnswer": 0,
+   "Selected": 30,
+   "Tests": 574,
+   "Upper": 0.3481636551311608
+  }
+ ],
+ "Traps": [
+  {
+   "ID": "trap-rare-handler",
+   "Row": "function",
+   "Desc": "a handler that few tests use",
+   "Expected": [
+    "TestCourierTable",
+    "TestCouriers"
+   ],
+   "Broke": [
+    "TestCourierTable",
+    "TestCouriers"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-loop-only",
+   "Row": "function",
+   "Desc": "function that only the old loop runs",
+   "Expected": [
+    "TestStats"
+   ],
+   "Broke": [
+    "TestStats"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-constant",
+   "Row": "function",
+   "Desc": "constant in a comparison",
+   "Expected": [
+    "TestWeightLimit"
+   ],
+   "Broke": [
+    "TestWeightLimit"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-inlined-helper",
+   "Row": "function",
+   "Desc": "a helper that is inlined changes the name runtime.Caller(2) gives",
+   "Expected": [
+    "TestAuditName"
+   ],
+   "Broke": [
+    "TestAuditName"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-variable",
+   "Row": "data",
+   "Desc": "a package variable gets another value",
+   "Expected": [
+    "TestStandardFee"
+   ],
+   "Broke": [
+    "TestStandardFee"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-swap-facts",
+   "Row": "data",
+   "Desc": "two variables of another package swap",
+   "Expected": [
+    "TestOutside"
+   ],
+   "Broke": [
+    "TestOutside"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-library-variable",
+   "Row": "data",
+   "Desc": "library package data",
+   "Expected": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Broke": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-embed-pattern-change",
+   "Row": "data",
+   "Desc": "file of an embedded pattern changes",
+   "Expected": [
+    "TestHelpTopic"
+   ],
+   "Broke": [
+    "TestHelpTopic"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-order-import",
+   "Row": "start-up",
+   "Desc": "one new import turns the start-up order around",
+   "Expected": [
+    "TestFirstStage",
+    "TestPipeline"
+   ],
+   "Broke": [
+    "TestFirstStage",
+    "TestPipeline"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-test-main",
+   "Row": "start-up",
+   "Desc": "new TestMain",
+   "Expected": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Broke": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-data-changed",
+   "Row": "file",
+   "Desc": "file of a listed folder changes",
+   "Expected": [
+    "TestFeatured",
+    "TestProductJSON"
+   ],
+   "Broke": [
+    "TestFeatured",
+    "TestProductJSON"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-template-changed",
+   "Row": "file",
+   "Desc": "template changes",
+   "Expected": [
+    "TestWelcomePage"
+   ],
+   "Broke": [
+    "TestWelcomePage"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-behind-source-link",
+   "Row": "file",
+   "Desc": "file behind a link in the source tree",
+   "Expected": [
+    "TestThemeColor"
+   ],
+   "Broke": [
+    "TestThemeColor"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-mode",
+   "Row": "file",
+   "Desc": "executable bit removed",
+   "Expected": [
+    "TestReport",
+    "TestReportTitle"
+   ],
+   "Broke": [
+    "TestReport",
+    "TestReportTitle"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-built-program",
+   "Row": "warning",
+   "Desc": "a program that a test script builds during the run",
+   "Expected": [
+    "TestBuiltByScript"
+   ],
+   "Broke": [
+    "TestBuiltByScript"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-build-tag",
+   "Row": "build",
+   "Desc": "build tag switched on",
+   "Expected": [
+    "TestBuildFlags",
+    "TestNoPromotion"
+   ],
+   "Broke": [
+    "TestBuildFlags",
+    "TestNoPromotion"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-line-shift-inside",
+   "Row": "line",
+   "Desc": "a comment inside an earlier function moves the line",
+   "Expected": [
+    "TestErrorOrigin"
+   ],
+   "Broke": [
+    "TestErrorOrigin"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-outside-config",
+   "Row": "outside-server",
+   "Desc": "settings of a service that is not recorded",
+   "Expected": [
+    "TestPayment"
+   ],
+   "Broke": [
+    "TestPayment"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-comment",
+   "Row": "",
+   "Desc": "comment in a file without runtime.Caller",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-new-test",
+   "Row": "",
+   "Desc": "a new test that passes",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-library-body",
+   "Row": "function",
+   "Desc": "library function body",
+   "Expected": [
+    "TestDiscount"
+   ],
+   "Broke": [
+    "TestDiscount"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-timer-only",
+   "Row": "function",
+   "Desc": "function that only a timer runs",
+   "Expected": [
+    "TestReminder"
+   ],
+   "Broke": [
+    "TestReminder"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-struct-tag",
+   "Row": "data",
+   "Desc": "struct tag read by encoding/json",
+   "Expected": [
+    "TestProductJSON"
+   ],
+   "Broke": [
+    "TestProductJSON"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-struct-of",
+   "Row": "unknown",
+   "Desc": "an unused function mentions a type that reflect.StructOf builds",
+   "Expected": [
+    "TestShape"
+   ],
+   "Broke": [
+    "TestShape"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-swap-ints",
+   "Row": "data",
+   "Desc": "two int variables swap values",
+   "Expected": [
+    "TestExpressFee",
+    "TestStandardFee"
+   ],
+   "Broke": [
+    "TestExpressFee",
+    "TestStandardFee"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-map-entry",
+   "Row": "data",
+   "Desc": "one entry of a package map",
+   "Expected": [
+    "TestStock"
+   ],
+   "Broke": [
+    "TestStock"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-library-embed",
+   "Row": "data",
+   "Desc": "data file embedded by a library",
+   "Expected": [
+    "TestTaxUK"
+   ],
+   "Broke": [
+    "TestTaxUK"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-new-init",
+   "Row": "start-up",
+   "Desc": "new init() in the server",
+   "Expected": [
+    "TestStandardFee"
+   ],
+   "Broke": [
+    "TestStandardFee"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-order-rename",
+   "Row": "start-up",
+   "Desc": "a renamed file turns the start-up order around",
+   "Expected": [
+    "TestStartSteps"
+   ],
+   "Broke": [
+    "TestStartSteps"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-test-init",
+   "Row": "start-up",
+   "Desc": "init() in a test file",
+   "Expected": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Broke": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-data-new",
+   "Row": "folder",
+   "Desc": "new file in a listed folder",
+   "Expected": [
+    "TestListProducts",
+    "TestProductCount"
+   ],
+   "Broke": [
+    "TestListProducts",
+    "TestProductCount"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-template-new",
+   "Row": "folder",
+   "Desc": "new template in a folder that is listed",
+   "Expected": [
+    "TestPageIndex"
+   ],
+   "Broke": [
+    "TestPageIndex"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-retarget-folder",
+   "Row": "link",
+   "Desc": "link to a folder points elsewhere",
+   "Expected": [
+    "TestThemeColor",
+    "TestThemeName"
+   ],
+   "Broke": [
+    "TestThemeColor",
+    "TestThemeName"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-script",
+   "Row": "file",
+   "Desc": "child shell script changes",
+   "Expected": [
+    "TestReport"
+   ],
+   "Broke": [
+    "TestReport"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-x-value",
+   "Row": "build-info",
+   "Desc": "the -X value",
+   "Expected": [
+    "TestVersion"
+   ],
+   "Broke": [
+    "TestVersion"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-env-server",
+   "Row": "environment",
+   "Desc": "variable that the server reads by name",
+   "Expected": [
+    "TestGreeting",
+    "TestRegion"
+   ],
+   "Broke": [
+    "TestGreeting",
+    "TestRegion"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-caller-file",
+   "Row": "line",
+   "Desc": "renamed source file changes the name in an answer",
+   "Expected": [
+    "TestErrorOrigin"
+   ],
+   "Broke": [
+    "TestErrorOrigin"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-outside-only-file",
+   "Row": "unread-file",
+   "Desc": "a file that only an unrecorded program reads",
+   "Expected": [
+    "TestDoorSign"
+   ],
+   "Broke": [
+    "TestDoorSign"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-comment-shifting-log",
+   "Row": "",
+   "Desc": "comment above a function that logs its line, which no test reads",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-unused-fixture",
+   "Row": "",
+   "Desc": "a file in a folder that nothing lists",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-client-body",
+   "Row": "function",
+   "Desc": "function of the client, a process per call",
+   "Expected": [
+    "TestCourierTable"
+   ],
+   "Broke": [
+    "TestCourierTable"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-generic-body",
+   "Row": "function",
+   "Desc": "generic function",
+   "Expected": [
+    "TestProductCount"
+   ],
+   "Broke": [
+    "TestProductCount"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-reflect-method",
+   "Row": "data",
+   "Desc": "new method seen by reflection",
+   "Expected": [
+    "TestActions"
+   ],
+   "Broke": [
+    "TestActions"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-kept-loader",
+   "Row": "function",
+   "Desc": "loader of a value that the server keeps",
+   "Expected": [
+    "TestKeptTitleFirst",
+    "TestKeptTitleLater"
+   ],
+   "Broke": [
+    "TestKeptTitleFirst",
+    "TestKeptTitleLater"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-swap-strings",
+   "Row": "data",
+   "Desc": "two string variables swap values",
+   "Expected": [
+    "TestCacheNames"
+   ],
+   "Broke": [
+    "TestCacheNames"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-slice-order",
+   "Row": "data",
+   "Desc": "order of a package slice",
+   "Expected": [
+    "TestCourierTable",
+    "TestCouriers"
+   ],
+   "Broke": [
+    "TestCourierTable",
+    "TestCouriers"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-embedded",
+   "Row": "data",
+   "Desc": "embedded string",
+   "Expected": [
+    "TestBanner",
+    "TestBannerWidth"
+   ],
+   "Broke": [
+    "TestBanner",
+    "TestBannerWidth"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-new-start-variable",
+   "Row": "start-up",
+   "Desc": "new variable with start-up code",
+   "Expected": [
+    "TestHours"
+   ],
+   "Broke": [
+    "TestHours"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-init-gone",
+   "Row": "start-up",
+   "Desc": "init() no longer runs",
+   "Expected": [
+    "TestPipeline"
+   ],
+   "Broke": [
+    "TestPipeline"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-test-start-variable",
+   "Row": "start-up",
+   "Desc": "new start-up variable in a test file",
+   "Expected": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Broke": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-data-deleted",
+   "Row": "folder",
+   "Desc": "file deleted from a listed folder",
+   "Expected": [
+    "TestListProducts",
+    "TestProductCount",
+    "TestSearch"
+   ],
+   "Broke": [
+    "TestListProducts",
+    "TestProductCount",
+    "TestSearch"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-behind-own-link",
+   "Row": "file",
+   "Desc": "file behind a link the test made",
+   "Expected": [
+    "TestImportSpring"
+   ],
+   "Broke": [
+    "TestImportSpring"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-retarget-file",
+   "Row": "link",
+   "Desc": "link to a file points elsewhere",
+   "Expected": [
+    "TestFeatured"
+   ],
+   "Broke": [
+    "TestFeatured"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-open-at-start",
+   "Row": "file",
+   "Desc": "a file that the server opens at start and reads later",
+   "Expected": [
+    "TestNotice"
+   ],
+   "Broke": [
+    "TestNotice"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-module-version",
+   "Row": "build-info",
+   "Desc": "library version in the module list",
+   "Expected": [
+    "TestModuleVersion"
+   ],
+   "Broke": [
+    "TestModuleVersion"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-env-test",
+   "Row": "environment",
+   "Desc": "variable that the test reads too",
+   "Expected": [
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Broke": [
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-new-test",
+   "Row": "new-test",
+   "Desc": "a new test that fails",
+   "Expected": [
+    "TestZzNewWrong"
+   ],
+   "Broke": [
+    "TestZzNewWrong"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-leftover-state",
+   "Row": "",
+   "Desc": "a test leaves something in the server that breaks a later test",
+   "Expected": [
+    "TestGuestBGreeted"
+   ],
+   "Broke": [
+    "TestGuestBGreeted"
+   ],
+   "Missed": [
+    "TestGuestBGreeted"
+   ],
+   "AsWritten": true,
+   "Gap": true
+  },
+  {
+   "ID": "trap-control-docs",
+   "Row": "",
+   "Desc": "a file for people",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-rare-handler-same",
+   "Row": "",
+   "Desc": "a rare handler rewritten with the same answer",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-worker-body",
+   "Row": "function",
+   "Desc": "function of the worker",
+   "Expected": [
+    "TestWorkerResize"
+   ],
+   "Broke": [
+    "TestWorkerResize"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-assembly-body",
+   "Row": "function",
+   "Desc": "assembly body",
+   "Expected": [
+    "TestChecksum",
+    "TestParcelCode"
+   ],
+   "Broke": [
+    "TestChecksum",
+    "TestParcelCode"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-interface-method",
+   "Row": "data",
+   "Desc": "new method satisfies an interface",
+   "Expected": [
+    "TestShipPost"
+   ],
+   "Broke": [
+    "TestShipPost"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-cached-type",
+   "Row": "data",
+   "Desc": "struct tag of a type that encoding/json has cached",
+   "Expected": [
+    "TestBadgeFirst",
+    "TestBadgeLater"
+   ],
+   "Broke": [
+    "TestBadgeFirst",
+    "TestBadgeLater"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-value-of-another",
+   "Row": "data",
+   "Desc": "a variable takes the value another one has",
+   "Expected": [
+    "TestExpressFee"
+   ],
+   "Broke": [
+    "TestExpressFee"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-start-variable",
+   "Row": "data",
+   "Desc": "value made by start-up code",
+   "Expected": [
+    "TestZone"
+   ],
+   "Broke": [
+    "TestZone"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-embed-pattern-new",
+   "Row": "data",
+   "Desc": "new file matches an embedded pattern",
+   "Expected": [
+    "TestHelpIndex"
+   ],
+   "Broke": [
+    "TestHelpIndex"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-library-init",
+   "Row": "start-up",
+   "Desc": "new init() in a library",
+   "Expected": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Broke": [
+    "TestCurrencySymbol",
+    "TestExpectedCurrency",
+    "TestReceiptPage"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-set-up-config",
+   "Row": "file",
+   "Desc": "file that the server reads once, before any test",
+   "Expected": [
+    "TestMotto"
+   ],
+   "Broke": [
+    "TestMotto"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-test-helper",
+   "Row": "function",
+   "Desc": "helper function of the tests changes",
+   "Expected": [
+    "TestCourierTable"
+   ],
+   "Broke": [
+    "TestCourierTable"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-data-renamed",
+   "Row": "folder",
+   "Desc": "file renamed in a listed folder",
+   "Expected": [
+    "TestListProducts",
+    "TestSearch"
+   ],
+   "Broke": [
+    "TestListProducts",
+    "TestSearch"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-new-behind-own-link",
+   "Row": "folder",
+   "Desc": "new file behind a link the test made",
+   "Expected": [
+    "TestImportSummer"
+   ],
+   "Broke": [
+    "TestImportSummer"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-optional-file",
+   "Row": "file",
+   "Desc": "a file that was looked for now exists",
+   "Expected": [
+    "TestFreeShippingLimit"
+   ],
+   "Broke": [
+    "TestFreeShippingLimit"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-open-folder",
+   "Row": "folder",
+   "Desc": "a folder that one test opens and a later one reads",
+   "Expected": [
+    "TestNotesFirst",
+    "TestNotesLater"
+   ],
+   "Broke": [
+    "TestNotesFirst",
+    "TestNotesLater"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-build-flag",
+   "Row": "build",
+   "Desc": "linker flag that strips the symbol table the server reads",
+   "Expected": [
+    "TestSymbols"
+   ],
+   "Broke": [
+    "TestSymbols"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-line-shift",
+   "Row": "line",
+   "Desc": "a comment line moves a runtime.Caller line",
+   "Expected": [
+    "TestErrorOrigin"
+   ],
+   "Broke": [
+    "TestErrorOrigin"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-outside-server",
+   "Row": "outside-server",
+   "Desc": "a service that is not recorded changes",
+   "Expected": [
+    "TestPayment"
+   ],
+   "Broke": [
+    "TestPayment"
+   ],
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-unused-function",
+   "Row": "",
+   "Desc": "a function that nothing calls",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  },
+  {
+   "ID": "trap-control-new-docs",
+   "Row": "",
+   "Desc": "a new file that nothing reads",
+   "Expected": null,
+   "Broke": null,
+   "Missed": null,
+   "AsWritten": true,
+   "Gap": false
+  }
+ ],
+ "Teeth": [
+  {
+   "Row": "function",
+   "Changes": [
+    "trap-rare-handler",
+    "trap-loop-only",
+    "trap-constant",
+    "trap-library-variable",
+    "trap-library-body",
+    "trap-timer-only",
+    "trap-map-entry",
+    "trap-order-rename",
+    "shop-48607-0022",
+    "shop-48607-0034",
+    "trap-generic-body",
+    "trap-kept-loader",
+    "shop-48607-0003",
+    "trap-start-variable",
+    "trap-test-helper"
+   ]
+  },
+  {
+   "Row": "data",
+   "Changes": [
+    "trap-variable",
+    "trap-swap-facts",
+    "trap-embed-pattern-change",
+    "shop-48607-0013",
+    "shop-48607-0017",
+    "trap-struct-tag",
+    "trap-struct-of",
+    "trap-swap-ints",
+    "trap-library-embed",
+    "shop-48607-0014",
+    "shop-48607-0026",
+    "trap-reflect-method",
+    "trap-swap-strings",
+    "trap-slice-order",
+    "trap-embedded",
+    "shop-48607-0011",
+    "shop-48607-0039",
+    "trap-interface-method",
+    "trap-cached-type",
+    "trap-value-of-another",
+    "trap-embed-pattern-new",
+    "shop-48607-0000",
+    "shop-48607-0004",
+    "shop-48607-0016",
+    "shop-48607-0020",
+    "shop-48607-0032"
+   ]
+  },
+  {
+   "Row": "start-up",
+   "Changes": [
+    "trap-order-import",
+    "shop-48607-0005",
+    "shop-48607-0029",
+    "trap-new-init",
+    "trap-test-init",
+    "shop-48607-0006",
+    "trap-new-start-variable",
+    "trap-test-start-variable",
+    "shop-48607-0035",
+    "trap-library-init"
+   ]
+  },
+  {
+   "Row": "line",
+   "Changes": [
+    "trap-line-shift-inside",
+    "trap-caller-file",
+    "trap-line-shift"
+   ]
+  },
+  {
+   "Row": "build-info",
+   "Changes": [
+    "trap-module-version"
+   ]
+  },
+  {
+   "Row": "file",
+   "Changes": [
+    "trap-data-changed",
+    "trap-template-changed",
+    "trap-behind-source-link",
+    "trap-mode",
+    "shop-48607-0021",
+    "trap-script",
+    "shop-48607-0002",
+    "shop-48607-0018",
+    "shop-48607-0038",
+    "trap-behind-own-link",
+    "trap-open-at-start",
+    "shop-48607-0023",
+    "trap-set-up-config",
+    "trap-optional-file",
+    "shop-48607-0012",
+    "shop-48607-0028"
+   ]
+  },
+  {
+   "Row": "folder",
+   "Changes": null
+  },
+  {
+   "Row": "link",
+   "Changes": [
+    "trap-retarget-folder",
+    "shop-48607-0031"
+   ]
+  },
+  {
+   "Row": "environment",
+   "Changes": [
+    "shop-48607-0025",
+    "trap-env-server",
+    "trap-env-test"
+   ]
+  },
+  {
+   "Row": "build",
+   "Changes": null
+  },
+  {
+   "Row": "unread-file",
+   "Changes": null
+  },
+  {
+   "Row": "unknown",
+   "Changes": null
+  },
+  {
+   "Row": "new-test",
+   "Changes": [
+    "trap-new-test"
+   ]
+  },
+  {
+   "Row": "last-result",
+   "Changes": null
+  },
+  {
+   "Row": "outside-server",
+   "Changes": null
+  },
+  {
+   "Row": "warning",
+   "Changes": null
+  }
+ ],
+ "WrongSkips": null,
+ "Unconfirmed": null,
+ "Errors": null,
+ "NoAnswers": null,
+ "Answered": 119
+}

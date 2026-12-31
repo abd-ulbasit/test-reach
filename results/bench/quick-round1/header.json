@@ -1,0 +1,13 @@
+{
+ "arch": "arm64",
+ "benchmark": "8ceaffbeeb15",
+ "ledger": "/home/runner/work/test-reach/test-reach/bench/ledger.jsonl",
+ "mode": "quick",
+ "only": "",
+ "part": "all 4 merged",
+ "projects": "shop",
+ "seed": "4713502898950048607 (from 132 Go files of the tool, the benchmark and the settings, round 1)",
+ "seed number": "4713502898950048607",
+ "started": "2026-12-31T18:55:45Z",
+ "tool": "6645098c376a"
+}
