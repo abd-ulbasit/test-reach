@@ -108,6 +108,19 @@ func TestStillRunning(t *testing.T) {
 	}
 }
 
+// The runtime interrupts a function without calls by making it look as if it had called
+// asyncPreempt. For a moment only a register, or a word on the stack that follows no call, says
+// where it was.
+func TestInterruptedAnywhere(t *testing.T) {
+	r := newRun(t)
+	r.record(nil, r.armed("preempt"))
+	r.noWarnings()
+	for _, rec := range r.recs[1:101] {
+		want(t, rec.Name+" live", r.one(rec, "preempt").Live, "main.leaf0", "main.leaf1", "main.leaf2", "main.leaf3",
+			"main.leaf4", "main.leaf5", "main.leaf6", "main.leaf7")
+	}
+}
+
 func TestTimer(t *testing.T) {
 	r := newRun(t)
 	r.record(nil, r.armed("timer"))

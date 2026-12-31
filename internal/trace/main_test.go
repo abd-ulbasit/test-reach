@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-var testPrograms = []string{"straight", "race", "child", "forker", "server", "timer", "env", "lines", "files",
+var testPrograms = []string{"straight", "race", "child", "forker", "server", "preempt", "timer", "env", "lines", "files",
 	"conn", "asm", "sig", "reexec", "held", "types", "srv", "restarts"}
 
 func TestMain(m *testing.M) {

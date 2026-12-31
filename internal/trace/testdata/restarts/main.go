@@ -5,6 +5,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
@@ -44,6 +45,10 @@ func main() {
 		n, err := net.Dial("tcp", "127.0.0.1:18765")
 		if err != nil {
 			panic(err)
+		}
+		// The server closes the connection. Before that it may not have come to serve yet.
+		if b, err := io.ReadAll(n); err != nil || len(b) > 0 {
+			panic(fmt.Sprint("the server answered ", b, err))
 		}
 		n.Close()
 		c.Process.Kill()
