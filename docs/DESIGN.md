@@ -125,6 +125,15 @@ What the recorder does not see. An independent review (31 December) found 29 way
 - The number of the first set is reported too, as the one the tool was repaired on.
 - "Fitted" is an estimate, and it can be too high: older code may have called a function that both versions have, and a recording of the newest version does not show that. A second review found this (1 January). So it gets checked, on the first set: the tests are also recorded at two older versions, the parents of the 50th and of the 100th commit, chosen by their place in the list. For the ten commits next to each, the answers from those recordings are held against "fitted". The report gives the difference in the share of the time, and how many skips of "fitted" the nearer recording refuses.
 
+**What is frozen, and since when.** The table is filled in before the second set is replayed.
+
+| Part | Frozen at | When |
+|---|---|---|
+| The recorder (`internal/trace`, `internal/record`, `cmd/reach`, without their tests) | `303e815` | 1 January 2027, before the recordings that decide |
+| The rule, the description of programs and the settings | not yet | |
+
+The recorder changes after this only for a fault that can cause a wrong skip. Then the tests are recorded again, and the report says so. A known fault that stays: on a machine without the system call `kcmp`, a process that is started in one rare way (`vfork` without shared memory) can keep the recorder waiting for ever. That is a run that does not end, not a wrong skip. The machines of the study have the call.
+
 The attack on this design (31 December) changed it in nine places, and its author expects 25 to 40% on Argo CD, with about a one in ten chance of 50%. That was written down before any measurement.
 
 Order of work: Argo CD under the recorder comes before anything pretty, because rules 2 to 4 are the likely ends.
