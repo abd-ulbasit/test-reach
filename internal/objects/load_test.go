@@ -79,6 +79,10 @@ func TestLoad(t *testing.T) {
 	if p, err = Load(in); err != nil || p.Symbols["main.tests<0>"][0].Kind != TestList {
 		t.Error("in a test binary main.tests is the list of tests", err)
 	}
+	// What an example should print, and whether in this order, stands in the list itself.
+	if got := kindOf(true, "main", &rawSym{Name: "main.examples"}); got != Data {
+		t.Errorf("the list of examples is of kind %d, want data", got)
+	}
 	// Our link must be the program that was built.
 	in.Symbols = smallProgram(t, "1, 2, 3").Program
 	in.LdFlags = nil

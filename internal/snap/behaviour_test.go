@@ -152,6 +152,8 @@ func TestTestBinary(t *testing.T) {
 			"added func example.com/probe/t.TestMain", "code func main.main"}},
 		{name: "new test", edits: appendTo("t/t_test.go", "t.Fatal(\"no\")\n\t}\n}\n", "\nfunc TestTwo(t *testing.T) { t.Log(F()) }\n"), want: []string{
 			"added data example.com/probe/t.TestTwo·f", "added func example.com/probe/t.TestTwo", "code testlist main.tests"}},
+		{name: "an example may print in any order", base: []edit{{"t/ex_test.go", "", "package t\n\nimport \"fmt\"\n\nfunc Example() {\n\tfmt.Println(1)\n\tfmt.Println(2)\n\t// Unordered output:\n\t// 2\n\t// 1\n}\n"}},
+			edits: change("t/ex_test.go", "Unordered output", "Output"), want: []string{"code data main.examples"}},
 	} {
 		t.Run(v.name, func(t *testing.T) {
 			t.Parallel()

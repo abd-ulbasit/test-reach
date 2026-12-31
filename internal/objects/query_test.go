@@ -35,6 +35,22 @@ func TestReach(t *testing.T) {
 	}
 }
 
+// Every test runs alone, chosen by name, so a new test in the list is no input of the others. What
+// the list points at still counts for those who point at it themselves.
+func TestReachDoesNotGoThroughTheListOfTests(t *testing.T) {
+	p := program(
+		Symbol{Key: "main.main", Kind: Func, Refs: []string{"main.tests<0>"}},
+		Symbol{Key: "main.tests<0>", Kind: TestList, Refs: []string{"go:string.\"TestNew\"", "TestNew·f"}},
+		Symbol{Key: "says", Kind: Func, Refs: []string{"go:string.\"TestNew\""}},
+		Symbol{Key: "go:string.\"TestNew\"", Kind: Data},
+		Symbol{Key: "TestNew·f", Kind: Data},
+	)
+	got := p.Reach(map[string]bool{"go:string.\"TestNew\"": true, "TestNew·f": true})
+	if len(got["main.main"]) != 0 || !slices.Equal(got["says"], []string{"go:string.\"TestNew\""}) {
+		t.Errorf("reach: %v", got)
+	}
+}
+
 func TestReachKeepsTheSmallestFew(t *testing.T) {
 	changed := map[string]bool{}
 	symbols := []Symbol{{Key: "f", Kind: Func, Refs: []string{"v0"}}}

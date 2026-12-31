@@ -40,6 +40,7 @@ For a test, *touched* means: hit during the test, still running when it began, o
 | Function (code, frame data, names of inlined functions) | Those that touched it |
 | Data, types, embedded files, by variable name | Those that touched a function that can reach it through data |
 | A type that changed, came or went | Also those that asked for a type by that name while running (`reflect.StructOf` and friends) |
+| The list of tests in a test program | None because of the list: every test runs alone, chosen by name. The list of examples is data, as it says what they should print |
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
 | Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |

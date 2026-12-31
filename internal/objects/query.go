@@ -84,6 +84,9 @@ func (p *Program) Reach(changed map[string]bool) map[string][]string {
 	users := map[string][]string{} // key -> keys that point at it
 	for key, l := range p.Symbols {
 		for i := range l {
+			if l[i].Kind == TestList {
+				continue // a test runs alone, chosen by name: the others in the list are no input
+			}
 			for _, r := range l[i].Refs {
 				users[r] = append(users[r], key)
 			}

@@ -212,7 +212,9 @@ func (a *assembler) link(p *Program, todo []wantRefs) {
 	}
 }
 
-var testLists = map[string]bool{"main.tests": true, "main.benchmarks": true, "main.fuzzTargets": true, "main.examples": true}
+// testLists are pairs of a name and a function. The list of examples also says what each should
+// print, so that one is data.
+var testLists = map[string]bool{"main.tests": true, "main.benchmarks": true, "main.fuzzTargets": true}
 
 // kindOf names the rule that applies. test says that the program was asked for as a test
 // binary: only there are these variables of package main the generated lists.
