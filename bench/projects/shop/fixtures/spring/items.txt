@@ -1,0 +1,6 @@
+tulip
+daffodil
+crocus 3
+hyacinth 5
+iris
+violet 2

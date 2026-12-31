@@ -1,0 +1,6 @@
+melon
+peach
+plum 4
+cherry 6
+fig
+mango 8
