@@ -4,6 +4,7 @@
 package trace
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"os/exec"
@@ -151,6 +152,31 @@ func TestOnlyWhatLeadsNowhereElseIsIgnored(t *testing.T) {
 		if got := tr.ignored(record.File{Path: c.path, Real: c.real}); got != c.want {
 			t.Errorf("%s -> %s: ignored %v", c.path, c.real, got)
 		}
+	}
+}
+
+// "/proc/self/fd/3" is no name of the file behind it: the record must have the real one.
+func TestAFileAskedForByAHandleKeepsItsOwnName(t *testing.T) {
+	p, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Create(p + "/f")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	_, got, err := (&tracer{made: made{}}).look(os.Getpid(), record.Open, fmt.Sprintf("/proc/self/fd/%d", f.Fd()), true)
+	if err != nil || got.Path != p+"/f" || got.Real != p+"/f" {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// /proc/mounts is a link of the kernel's own. It is not one of the links that somebody made.
+func TestLinksOfTheKernelAreNotNoted(t *testing.T) {
+	_, got, err := (&tracer{made: made{}}).look(os.Getpid(), record.Open, "/proc/mounts", true)
+	if err != nil || len(got.Links) != 0 {
+		t.Errorf("%+v %v", got, err)
 	}
 }
 

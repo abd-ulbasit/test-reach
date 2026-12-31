@@ -77,6 +77,38 @@ func exchange(p string) string {
 	return fmt.Sprint(e)
 }
 
+// exclusive wants to make a file and finds that it is there.
+func exclusive(p string) string {
+	_, err := syscall.Open(p, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_EXCL, 0o644)
+	if err != syscall.EEXIST {
+		panic(err)
+	}
+	return "ok"
+}
+
+//go:noinline
+func work() { done++ }
+
+var done int
+
+// forkRuns enters a function, and then a copy of this process enters it again in the next part.
+func forkRuns(string) string {
+	work()
+	mk.Mark("setup", true)
+	pid, _, e := syscall.RawSyscall6(syscall.SYS_CLONE, uintptr(syscall.SIGCHLD), 0, 0, 0, 0, 0)
+	if e != 0 {
+		panic(e)
+	}
+	if pid == 0 {
+		work()
+		syscall.RawSyscall(syscall.SYS_EXIT_GROUP, 0, 0, 0)
+	}
+	_, err := syscall.Wait4(int(pid), nil, 0, nil)
+	must(err)
+	mk.Mark("one", false)
+	return "ok"
+}
+
 // held keeps p open over two marks while change takes its name away, and then reads it.
 func held(p string, change func()) string {
 	mk.Mark("setup", true)
@@ -298,7 +330,7 @@ func main() {
 		"overmade": overMade, "oldover": oldOver, "remade": remade, "readwrite": readWrite, "watchfork": watchFork,
 		"watchexec": watchExec, "sleep": sleep, "stuck": stuck, "dies": dies, "ring": ring, "statmount": statmount,
 		"afterexec": afterExec, "marks": marks, "udp": udp, "faraway": farAway, "unanswered": unanswered,
-		"nosocket": noSocket, "relsocket": relativeSocket, "calls": calls, "untraced": untraced}
+		"nosocket": noSocket, "relsocket": relativeSocket, "calls": calls, "exclusive": exclusive, "forkrun": forkRuns, "untraced": untraced}
 	fmt.Println("result", ways[os.Args[1]](os.Args[2]))
 }
 

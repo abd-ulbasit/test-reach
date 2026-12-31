@@ -112,6 +112,23 @@ func TestARefusedCreateMakesNothing(t *testing.T) {
 	has(t, r.named("n"), p, input)
 }
 
+func TestARefusedExclusiveOpenIsALookAtTheFile(t *testing.T) {
+	r, p := prepared(t, "exclusive", "")
+	has(t, r.named("n"), p, stat)
+}
+
+// A trap that was taken out before a fork is missing in the copy too, and is written again.
+func TestAForkedChildIsWatchedLikeItsParent(t *testing.T) {
+	r := does(t, "forkrun", "")
+	for _, p := range procs(r.named("one"), "entries") {
+		if p.Parent != 0 {
+			want(t, "entered in the child", p.Hit, "main.work")
+			return
+		}
+	}
+	t.Errorf("no child: %+v", r.named("one").Procs)
+}
+
 func TestExchangedNamesAreAWarning(t *testing.T) {
 	r, _ := prepared(t, "exchange", "", ".other")
 	warned(t, r.named("n"), "exchanged")
