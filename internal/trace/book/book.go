@@ -52,7 +52,7 @@ type Proc struct {
 // Book is the recording in progress.
 type Book struct {
 	run      string
-	env      map[string]string
+	begin    Begin
 	seq      int
 	nextID   int
 	procs    []*Proc
@@ -61,9 +61,15 @@ type Book struct {
 	warnings set
 }
 
-// New starts an empty book. env is what the recorded command begins with, see record.Record.
-func New(run string, env map[string]string) *Book {
-	return &Book{run: run, env: env, programs: map[string]record.Program{}, progWarn: map[string]set{}, warnings: set{}}
+// Begin is what is known before the command starts, see the fields of record.Record.
+type Begin struct {
+	Env          map[string]string
+	Commit, Root string
+}
+
+// New starts an empty book.
+func New(run string, begin Begin) *Book {
+	return &Book{run: run, begin: begin, programs: map[string]record.Program{}, progWarn: map[string]set{}, warnings: set{}}
 }
 
 // Seq is the number of the record being collected.
@@ -195,7 +201,8 @@ func (p *Proc) Conn(c record.Conn) {
 
 // Cut ends the record being collected and begins the next one.
 func (b *Book) Cut(name string, status record.Status, setup bool, millis int64) *record.Record {
-	rec := &record.Record{Name: name, Status: status, Setup: setup, Seq: b.seq, Run: b.run, Millis: millis, Env: b.env,
+	rec := &record.Record{Name: name, Status: status, Setup: setup, Seq: b.seq, Run: b.run, Millis: millis,
+		Env: b.begin.Env, Commit: b.begin.Commit, Root: b.begin.Root,
 		Programs: map[string]record.Program{}}
 	warn := set{}
 	for w := range b.warnings {

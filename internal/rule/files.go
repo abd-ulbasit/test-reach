@@ -15,7 +15,9 @@ func (d *decider) compareTree(tests []*touched) {
 	for _, t := range tests {
 		for f := range t.files {
 			for _, p := range d.inside(f) {
-				d.read[p] = true
+				if !sameEntry(d.in.Old, d.in.New, p, viewOf(f.op)) {
+					d.noticed[p] = true
+				}
 			}
 		}
 	}
@@ -39,8 +41,9 @@ func (d *decider) account(p string) {
 	switch {
 	case d.compiled(p):
 		d.note(RowFunc, p, "compiled into a recorded program, compared symbol by symbol")
-	case d.read[p]:
-		// the tests that read it get their reason in fileReasons
+	case d.noticed[p]:
+		// The tests that saw what changed get their reason in fileReasons. A test that only
+		// looked at the size of a file does not speak for whoever may have read it.
 	case strings.HasSuffix(p, "_test.go"):
 		d.note(RowUnread, p, "a Go test file that the Go tool left out of every recorded program, and nobody read it")
 	default:
@@ -169,23 +172,35 @@ func (d *decider) fileReasons(t *touched) []Reason {
 				out = append(out, Reason{row, p})
 			}
 		}
-		if r, ok := d.unexplained(f); ok {
+		out = append(out, d.unexplained(f)...)
+	}
+	return out
+}
+
+// unexplained deals with what the comparison of the trees cannot speak for. Both ends count: a
+// link in the tree says nothing about the file behind it, and a path outside the tree may lead to
+// another file in it now.
+func (d *decider) unexplained(f fileUse) []Reason {
+	if f.made {
+		return nil // a recorded process wrote it, so it follows from what that one used
+	}
+	var out []Reason
+	led, inside := d.relative(f.real)
+	if inside {
+		if r, ok := d.recordedOtherwise(f, led); ok {
+			out = append(out, r)
+		}
+	}
+	if _, asked := d.relative(f.path); !inside || !asked {
+		if r, ok := d.outside(f); ok {
 			out = append(out, r)
 		}
 	}
 	return out
 }
 
-// unexplained deals with what the comparison of the trees cannot speak for. What counts is the
-// place where a path led: a link in the tree says nothing about the file behind it.
-func (d *decider) unexplained(f fileUse) (Reason, bool) {
-	if f.made {
-		return Reason{}, false // a recorded process wrote it, so it follows from what that one used
-	}
-	p, ok := d.relative(f.real)
-	if !ok {
-		return d.outside(f)
-	}
+// recordedOtherwise finds what the recording saw at p and the old snapshot does not have there.
+func (d *decider) recordedOtherwise(f fileUse, p string) (Reason, bool) {
 	old, known := d.in.Old.Tree[p]
 	switch {
 	case f.missing:
@@ -199,8 +214,11 @@ func (d *decider) unexplained(f fileUse) (Reason, bool) {
 }
 
 // exists tells whether a path of the source tree is there now. The tree leaves out what git
-// ignores, but the lists of names in its folders do not.
+// ignores, but the lists of names in its folders do not. Neither shows git's own folder.
 func (d *decider) exists(p string) bool {
+	if slices.Contains(strings.Split(p, "/"), ".git") {
+		return true // nobody can say, so it counts as there
+	}
 	tree := d.in.New.Tree
 	if _, ok := tree[p]; ok {
 		return true
@@ -218,12 +236,19 @@ func (d *decider) exists(p string) bool {
 // outside compares a file that is not in the source tree. The path as it was asked for is what
 // counts, because a link on the way may lead to another file now.
 func (d *decider) outside(f fileUse) (Reason, bool) {
-	if d.in.Config.Outside != "" || f.op == onTheWay {
+	if d.in.Config.Outside != "" {
 		return Reason{}, false
 	}
 	p := f.path
-	if _, inside := d.relative(p); inside {
-		p = f.real // the links in the tree have been compared
+	_, fromTree := d.relative(p)
+	if f.op == onTheWay {
+		// Where it leads is not recorded in a form that can be asked for again. If the path
+		// asked for is outside too, following that one again covers its links.
+		_, fromTree = d.relative(f.via)
+		return Reason{RowUnknown, p + " (a link outside the source tree) may lead elsewhere now"}, fromTree
+	}
+	if fromTree {
+		p = f.real // the links in the tree have been compared, for others see above
 	}
 	sha, there := d.in.Outside(p)
 	switch {

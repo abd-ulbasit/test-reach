@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"testreach/internal/objects"
+	"testreach/internal/record"
 )
 
 // Options says what to describe and how the caller builds it.
@@ -68,6 +69,11 @@ func Take(o Options) (*Snapshot, error) {
 	s := &Snapshot{Version: version, Root: t.root, Programs: map[string]*objects.Program{}, Compiled: map[string][]string{}, Env: map[string]string{}}
 	if s.Commit, err = t.git("rev-parse", "HEAD"); err != nil {
 		return nil, err
+	}
+	if edits, err := t.git("status", "--porcelain"); err != nil {
+		return nil, err
+	} else if edits != "" {
+		s.Commit += record.Edited
 	}
 	if err := t.build(s); err != nil {
 		return nil, err

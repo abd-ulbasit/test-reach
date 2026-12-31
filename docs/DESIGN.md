@@ -43,17 +43,18 @@ For a test, *touched* means: hit during the test, still running when it began, o
 | Start-up order, or a package's start-up list | All that used that program |
 | Line numbers | Those that looked up the position of that function |
 | Module list or `-X` value | Those that can reach it. Builds for tests need fixed commit and date stamps, or everything runs |
-| File: content, mode, existence, link target | Those that opened it, looked at it, or found it missing |
+| File: content, size, executable bit, existence, link target | Those that opened it, looked at it, or found it missing. Only a test that could see what changed counts as a reader for the row on files nobody read |
+| A link outside the source tree on the way from a path in it | Those that followed it, unless everything outside is fixed by the image: where it leads now cannot be asked again |
 | Folder: names in it | Those that listed it |
 | Environment variable | Those that asked for it, whatever value they saw, if it is not now what the recording began with. A program we do not look inside "asks for" all of them, so tests need a fixed list of variables. A variable that the snapshot says nothing about counts as changed |
 | Go version, build flags, base image, the set of programs, `reach` itself or its settings | All |
 | A changed file that nothing compiled and nothing recorded touched | All, unless it is on a written list of harmless paths, each with a reason. "Nobody we watched read it" is not enough: a container or the CI system may have |
 | Anything else: unknown name, unreadable object, C code, bytes we cannot explain | All that used that program |
-| The program differs, build ids apart, and the comparison found nothing | All that used that program. This is the net under the comparison |
+| The program differs, build ids apart, and the comparison found nothing | All that used that program. This is a thin net under the comparison: an edit that moves a line gives a difference, and then this row says nothing |
 
 A test also runs if it is new, failed or was skipped last time, contacted a server that was neither recorded nor declared (with its version and the files it reads), started a program that was built during the run, or if its recording has a warning. Two unknowns are never equal.
 
-A recording belongs to a version when the SHA-256 of the recorded program is that of the program which the old snapshot describes. The snapshot makes that program with the real `go build` or `go test -c`; a recording of any other build counts as a recording of something else. Files are held against the old snapshot too: a file with other content than it has there was recorded in another state.
+A recording belongs to a version when the SHA-256 of the recorded program is that of the program which the old snapshot describes. The snapshot makes that program with the real `go build` or `go test -c`; a recording of any other build counts as a recording of something else. Files are held against the old snapshot too: a file with other content than it has there was recorded in another state. What a listing, a look at a file or a link gave is not in the record, so the recorder also notes the commit and the folder of the source (`reach record -C`), and both must be those of the old snapshot. A tree with changes that nobody committed equals no version.
 
 **Exceptions** (for example "line numbers used only for log lines") live in one file, each with a reason. The default is none. Reports show numbers with and without them.
 
@@ -71,7 +72,7 @@ A recording belongs to a version when the SHA-256 of the recorded program is tha
 
 ## Known gaps, stated in every report
 
-Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis or in the cluster. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach` counts everything a server ran since it started, which saves much less.
+Clock, random numbers, thread timing, and what an earlier test left behind in a shared server, in Redis, in the cluster or in a file. A changed file mode beyond the executable bit is not seen, as git does not keep it. Skipping a test also removes what it would have left behind. If servers were not restarted, `reach` counts everything a server ran since it started, which saves much less.
 
 ## Stop rules (fixed before any result)
 

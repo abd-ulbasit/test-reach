@@ -17,6 +17,7 @@ type touched struct {
 	noTrap   map[string]map[string]bool // functions the recorder could not watch: they count as entered
 	builds   map[string]map[string]bool // program -> SHA-256 of the recorded build
 	selfRead map[string]bool            // programs that were read as a file, not only started
+	sources  map[source]bool            // the versions of the source that its recordings saw
 	files    map[fileUse]struct{}
 	env      map[string]struct{} // variables it asked for, "*" for all of them
 	starts   []map[string]string // what each recording began with, see record.Record.Env
@@ -28,46 +29,65 @@ type touched struct {
 type fileUse struct {
 	op         record.Op
 	path, real string
+	via        string // for a link on the way: the path that was asked for
 	missing    bool
 	made       bool
 	sha        string
 }
 
+// source is the version of the source tree that a recording saw.
+type source struct{ commit, root string }
+
 func newTouched(name string) *touched {
 	return &touched{
 		name: name, funcs: map[string]map[string]bool{}, lines: map[string]map[string]bool{}, types: map[string]map[string]bool{}, noTrap: map[string]map[string]bool{}, builds: map[string]map[string]bool{},
-		selfRead: map[string]bool{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
+		selfRead: map[string]bool{}, sources: map[source]bool{}, files: map[fileUse]struct{}{}, env: map[string]struct{}{}, conns: map[record.Conn]struct{}{},
 	}
 }
 
 // onTheWay is a link that was followed to reach something else.
 const onTheWay record.Op = "link on the way"
 
-// links are kept apart: a link is an input of its own.
-func (t *touched) addFile(f record.File, programs map[string]string) {
-	if main, ok := programs[f.Real]; ok {
-		if f.Op != record.Exec && f.Op != record.Stat {
-			t.selfRead[main] = true
+// addFile keeps links apart: a link is an input of its own.
+func (t *touched) addFile(f record.File, programs mains) {
+	for _, l := range f.Links {
+		t.files[fileUse{op: onTheWay, path: l.Path, real: l.Path, via: f.Path, made: l.Made}] = struct{}{}
+	}
+	if list := programs[f.Real]; len(list) > 0 {
+		for main := range list {
+			if f.Op != record.Exec && f.Op != record.Stat {
+				t.selfRead[main] = true
+			}
 		}
 		return
 	}
 	if f.Op != record.Write {
-		t.files[fileUse{f.Op, f.Path, f.Real, f.Missing, f.Made, f.SHA256}] = struct{}{}
+		t.files[fileUse{op: f.Op, path: f.Path, real: f.Real, missing: f.Missing, made: f.Made, sha: f.SHA256}] = struct{}{}
 	}
-	for _, l := range f.Links {
-		t.files[fileUse{op: onTheWay, path: l.Path, real: l.Path, made: l.Made}] = struct{}{}
+}
+
+// mains tells for the path of a recorded program which one it is. It holds the programs of all
+// records together: a test may read a program that only another test starts.
+type mains map[string]map[string]bool
+
+func mainsOf(recs []*record.Record) mains {
+	out := mains{}
+	for _, r := range recs {
+		for _, p := range r.Programs {
+			if out[p.Path] == nil {
+				out[p.Path] = map[string]bool{}
+			}
+			out[p.Path][p.Main] = true
+		}
 	}
+	return out
 }
 
 func (t *touched) doubt(row Row, format string, args ...any) {
 	t.doubts = append(t.doubts, Reason{row, fmt.Sprintf(format, args...)})
 }
 
-func (t *touched) addProc(rec *record.Record, p *record.Proc) {
-	paths := map[string]string{}
-	for _, q := range rec.Programs {
-		paths[q.Path] = q.Main
-	}
+func (t *touched) addProc(rec *record.Record, p *record.Proc, programs mains) {
 	if p.Program != "" {
 		prog := rec.Programs[p.Program]
 		main := prog.Main // one without a name is in no snapshot, so its users run
@@ -80,7 +100,7 @@ func (t *touched) addProc(rec *record.Record, p *record.Proc) {
 		t.env["*"] = struct{}{} // nobody watched what a program that is not Go asked for
 	}
 	for _, f := range p.Files {
-		t.addFile(f, paths)
+		t.addFile(f, programs)
 	}
 	for _, e := range p.Env {
 		t.env[e.Name] = struct{}{}
@@ -103,17 +123,18 @@ func addAll(m map[string]map[string]bool, key string, lists ...[]string) {
 
 // run is one run of the recorder, in order.
 type run struct {
-	bySeq map[int]*record.Record
-	setup []*record.Record
-	tests []*record.Record
+	programs mains
+	bySeq    map[int]*record.Record
+	setup    []*record.Record
+	tests    []*record.Record
 }
 
 func groupRuns(recs []*record.Record) (map[string]*run, error) {
-	runs := map[string]*run{}
+	runs, programs := map[string]*run{}, mainsOf(recs)
 	for _, r := range recs {
 		g := runs[r.Run]
 		if g == nil {
-			g = &run{bySeq: map[int]*record.Record{}}
+			g = &run{programs: programs, bySeq: map[int]*record.Record{}}
 			runs[r.Run] = g
 		}
 		if old := g.bySeq[r.Seq]; old != nil {
@@ -161,6 +182,7 @@ func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 	t.runs++
 	t.millis += r.Millis
 	t.starts = append(t.starts, r.Env)
+	t.sources[source{r.Commit, r.Root}] = true
 	if r.Status != record.Pass {
 		t.doubt(RowLastResult, "it ended with %q when recorded", r.Status)
 	}
@@ -169,7 +191,7 @@ func (t *touched) addRecord(g *run, r *record.Record, carry bool) {
 			t.doubt(RowWarning, "%s", w)
 		}
 		for i := range s.Procs {
-			t.addProc(s, &s.Procs[i])
+			t.addProc(s, &s.Procs[i], g.programs)
 		}
 	}
 	for i := range r.Procs {
@@ -192,7 +214,7 @@ func (t *touched) addPast(g *run, r *record.Record, p *record.Proc, carry bool) 
 			t.doubt(RowUnknown, "record %d, where process %d (%s) was running, is missing", seq, p.ID, p.Exe)
 			return
 		}
-		t.addProc(past, q)
+		t.addProc(past, q, g.programs)
 		for _, w := range past.Warnings {
 			t.doubt(RowWarning, "%s", w)
 		}

@@ -15,6 +15,7 @@ type Options struct {
 	Indexes []string // index files, or folders of them, besides PROGRAM.reach
 	Name    string   // name of the only record, if the command never marks
 	Argv    []string
+	Source  string // a folder of the source tree that the tests see; "" if there is none
 }
 
 // SockEnv is how a program under the recorder finds it.

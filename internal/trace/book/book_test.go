@@ -15,7 +15,7 @@ func TestCutMergesShortProcesses(t *testing.T) {
 	rng := rand.New(rand.NewSource(seed))
 	var want *record.Record
 	for round := range 50 {
-		b := New("r", nil)
+		b := New("r", Begin{})
 		id := b.Program(record.Program{Path: "/x", SHA256: "s"})
 		long := b.Start(id, "/x", "s", nil)
 		names := []string{"a", "b", "c", "d"}
@@ -46,7 +46,7 @@ func TestCutMergesShortProcesses(t *testing.T) {
 }
 
 func TestStickyWarnings(t *testing.T) {
-	b := New("r", nil)
+	b := New("r", Begin{})
 	p := b.Start("", "/x", "", nil)
 	p.Stick("used io_uring")
 	b.Warn("once")

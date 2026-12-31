@@ -70,10 +70,10 @@ func recording() []*record.Record {
 	var out []*record.Record
 	for _, id := range []string{"r1", "r2"} {
 		progs := map[string]record.Program{"s": {Path: "/bin/server", Main: server, SHA256: "build 1", NoTrap: []string{"shop.tiny"}}}
-		setup := &record.Record{Version: 1, Setup: true, Seq: 0, Run: id, Status: record.Pass, Programs: progs,
+		setup := &record.Record{Version: 1, Setup: true, Seq: 0, Run: id, Status: record.Pass, Programs: progs, Commit: "old", Root: root,
 			Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
 			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.start", "shop.loop"}}}}
-		first := &record.Record{Version: 1, Name: "TestA", Seq: 1, Run: id, Status: record.Pass, Millis: 100, Programs: progs,
+		first := &record.Record{Version: 1, Name: "TestA", Seq: 1, Run: id, Status: record.Pass, Millis: 100, Programs: progs, Commit: "old", Root: root,
 			Env:   map[string]string{"SHOP_MODE": "x", "OTHER": "y"},
 			Procs: []record.Proc{{ID: 1, Program: "s", Exe: "/bin/server", Born: 0, Hit: []string{"shop.handle"}, Live: []string{"shop.loop"}}}}
 		out = append(out, setup, first)
@@ -150,11 +150,7 @@ func (w *world) entry(p string, e snap.Entry) { w.new.Tree[p] = e }
 // TestRow has one case per way a change can reach TestA (want is the row that must catch it), and
 // one per change that cannot (want is empty).
 func TestRow(t *testing.T) {
-	cases := []struct {
-		name string
-		want Row
-		edit func(w *world)
-	}{
+	judge(t, []rowCase{
 		{"nothing changed", "", func(w *world) {}},
 		{"function it entered", RowFunc, func(w *world) { w.replace(fn("shop.handle", "2", "shop.prices")) }},
 		{"function that was running before", RowFunc, func(w *world) { w.replace(fn("shop.loop", "2")) }},
@@ -220,8 +216,14 @@ func TestRow(t *testing.T) {
 			w.reads(open("data/a.txt", "a"))
 			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
 		}},
-		{"file it only asked the size of, same size", "", func(w *world) {
+		{"file it only asked the size of, same size, and another test reads it", "", func(w *world) {
 			w.reads(record.File{Op: record.Stat, Path: file("data/a.txt"), Real: file("data/a.txt")})
+			for _, i := range []int{1, 3} {
+				other := *w.recs[i]
+				other.Name, other.Seq = "TestB", 2
+				other.Procs = []record.Proc{{ID: 9, Exe: "/bin/cat", Born: 2, Files: []record.File{{Op: record.Open, Path: file("data/a.txt"), Real: file("data/a.txt"), SHA256: "a"}}}}
+				w.recs = append(w.recs, &other)
+			}
 			w.entry("data/a.txt", snap.Entry{Type: "file", Size: 1, Hash: "A"})
 		}},
 		{"executable bit of a file it asked about", RowFile, func(w *world) {
@@ -559,7 +561,18 @@ func TestRow(t *testing.T) {
 		{"warning in the set-up", RowWarning, func(w *world) { w.recs[2].Warnings = []string{"lost a process"} }},
 		{"failed when recorded", RowLastResult, func(w *world) { w.recs[1].Status = record.Fail }},
 		{"recorded once", RowNew, func(w *world) { w.recs = w.recs[:2] }},
-	}
+	})
+}
+
+// rowCase is one change and the row that must make TestA run, or "" if it must be skipped.
+type rowCase struct {
+	name string
+	want Row
+	edit func(w *world)
+}
+
+func judge(t *testing.T, cases []rowCase) {
+	t.Helper()
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld()

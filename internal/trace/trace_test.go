@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -46,6 +47,43 @@ func TestStraight(t *testing.T) {
 }
 
 func sum(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
+
+// The rule trusts a recording only if it knows which source the test saw.
+func TestSourceVersion(t *testing.T) {
+	tree, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	git := func(args ...string) string {
+		args = append([]string{"-C", tree, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
+		out, err := exec.Command("git", args...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %q: %v\n%s", args, err, out)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	commit := git("rev-parse", "HEAD")
+	below := filepath.Join(tree, "a", "b")
+	if err := os.MkdirAll(below, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	see := func(wantRoot, wantCommit string, flags ...string) {
+		t.Helper()
+		r := newRun(t)
+		r.record(append(flags, "-name", "n"), r.armed("straight"))
+		if got := r.named("n"); got.Root != wantRoot || got.Commit != wantCommit {
+			t.Errorf("flags %q: source %q at %q, want %q at %q", flags, got.Root, got.Commit, wantRoot, wantCommit)
+		}
+	}
+	see("", "")
+	see(tree, commit, "-C", below)
+	if err := os.WriteFile(filepath.Join(below, "new"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	see(tree, commit+record.Edited, "-C", tree)
+}
 
 // The rule compares what the recording began with, so our own variable must not be in it, and no
 // value may be readable.

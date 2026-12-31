@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -60,7 +61,13 @@ func prepare(o Options) (*tracer, func(), error) {
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, nil, err
 	}
-	t := &tracer{opts: o, sock: filepath.Join(tmp, "s"), book: book.New(hex.EncodeToString(id[:]), hashes(os.Environ())),
+	begin := book.Begin{Env: hashes(os.Environ())}
+	if o.Source != "" {
+		if begin.Root, begin.Commit, err = version(o.Source); err != nil {
+			return nil, nil, err
+		}
+	}
+	t := &tracer{opts: o, sock: filepath.Join(tmp, "s"), book: book.New(hex.EncodeToString(id[:]), begin),
 		threads: map[int]*thread{}, early: map[int]syscall.WaitStatus{}, programs: map[string]*program{},
 		files: newFiles(), made: made{}, written: made{}, net: &network{}}
 	self, err := os.Executable()
@@ -71,6 +78,22 @@ func prepare(o Options) (*tracer, func(), error) {
 		return nil, nil, err
 	}
 	return t, func() { os.RemoveAll(tmp) }, nil
+}
+
+// version says which source tree the tests will see. A snapshot names its version the same way.
+func version(dir string) (root, commit string, err error) {
+	git := func(args ...string) string {
+		out, failed := exec.Command("git", append([]string{"-C", dir}, args...)...).Output()
+		if failed != nil && err == nil {
+			err = fmt.Errorf("finding the version of the source in %s: git %s: %w", dir, args[0], failed)
+		}
+		return strings.TrimSuffix(string(out), "\n")
+	}
+	root, commit = git("rev-parse", "--show-toplevel"), git("rev-parse", "HEAD")
+	if git("status", "--porcelain") != "" {
+		commit += record.Edited
+	}
+	return root, commit, err
 }
 
 // hashes keeps no values: a recording may be published, and an environment may hold secrets.

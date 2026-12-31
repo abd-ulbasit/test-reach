@@ -24,6 +24,10 @@ const (
 	Unknown Status = "unknown"
 )
 
+// Edited stands behind the commit of a source tree with changes that are not committed. Two such
+// trees are never the same version.
+const Edited = "+edited"
+
 // Record is everything seen between two marks.
 type Record struct {
 	Version int
@@ -37,6 +41,10 @@ type Record struct {
 	// Env is what the recorded command began with: the SHA-256 of each variable's value. All
 	// later values follow from it and from programs and scripts, which are recorded themselves.
 	Env map[string]string
+
+	// Commit and Root say which source tree the tests saw: the commit, with Edited behind it if
+	// something was changed, and the folder. Empty means that nobody knows.
+	Commit, Root string
 
 	Programs map[string]Program // by id used in Proc.Program
 	Procs    []Proc

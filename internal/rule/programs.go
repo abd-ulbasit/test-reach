@@ -190,9 +190,6 @@ func (d *decider) programReasons(t *touched) []Reason {
 		}
 		out = append(out, p.users...)
 		out = append(out, p.buildReasons(t, d.in.OtherBuild)...)
-		if t.selfRead[main] && p.differs {
-			out = append(out, Reason{RowFile, "the program " + main + ", read as a file"})
-		}
 		for f := range t.funcs[main] {
 			out = append(out, p.funcReasons(f)...)
 		}
@@ -208,6 +205,17 @@ func (d *decider) programReasons(t *touched) []Reason {
 			if p.lines[f] {
 				out = append(out, Reason{RowLine, f})
 			}
+		}
+	}
+	return out
+}
+
+// selfReadReasons is about programs under test that were read as files, by themselves or by others.
+func (d *decider) selfReadReasons(t *touched) []Reason {
+	var out []Reason
+	for main := range t.selfRead {
+		if p := d.programs[main]; p == nil || p.differs {
+			out = append(out, Reason{RowFile, "the program " + main + ", read as a file"})
 		}
 	}
 	return out
@@ -245,6 +253,9 @@ func (p *programDiff) buildReasons(t *touched, otherBuild bool) []Reason {
 
 func (p *programDiff) funcReasons(f string) []Reason {
 	f = objects.PlainName(f)
+	if p.old.LinkerMade(f) {
+		return nil // nothing to compare; if the new program lacks it, compareProgram says so
+	}
 	if !p.old.Has(f) {
 		return []Reason{{RowUnknown, "function " + f + " was recorded but is not in the old snapshot"}}
 	}

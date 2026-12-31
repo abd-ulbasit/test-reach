@@ -34,7 +34,7 @@ type Input struct {
 type decider struct {
 	in       *Input
 	programs map[string]*programDiff
-	read     map[string]bool // paths in the source tree that some test used
+	noticed  map[string]bool // changed paths in the source tree of which some test saw what changed
 	all      []Reason
 	notes    []Difference
 	hits     map[Difference]int // Row and What only
@@ -49,7 +49,7 @@ func Decide(in *Input) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &decider{in: in, read: map[string]bool{}, hits: map[Difference]int{}}
+	d := &decider{in: in, noticed: map[string]bool{}, hits: map[Difference]int{}}
 	d.build()
 	d.comparePrograms()
 	d.compareTree(tests)
@@ -85,10 +85,27 @@ func (d *decider) reasons(t *touched) []Reason {
 	if t.runs < d.in.Config.MinRecordings {
 		r = append(r, Reason{RowNew, fmt.Sprintf("recorded %d times, %d wanted", t.runs, d.in.Config.MinRecordings)})
 	}
+	r = append(r, d.sourceReasons(t)...)
 	r = append(r, d.programReasons(t)...)
+	r = append(r, d.selfReadReasons(t)...)
 	r = append(r, d.fileReasons(t)...)
 	r = append(r, d.envReasons(t)...)
 	return append(r, d.connReasons(t)...)
+}
+
+// sourceReasons checks that the recording saw the source tree that the old snapshot describes. What
+// a listing or a look at a file gave is not recorded, so only this ties them to a version.
+func (d *decider) sourceReasons(t *touched) []Reason {
+	var out []Reason
+	for s := range t.sources {
+		switch {
+		case s.root != "" && s.root != d.in.Old.Root:
+			out = append(out, Reason{RowUnknown, "it was recorded in the folder " + s.root + ", and the old snapshot describes " + d.in.Old.Root})
+		case !d.in.OtherBuild && (s.root == "" || s.commit == "" || s.commit != d.in.Old.Commit || strings.HasSuffix(s.commit, record.Edited)):
+			out = append(out, Reason{RowUnknown, fmt.Sprintf("it was recorded with the source at %q, and the old snapshot describes %q", s.commit, d.in.Old.Commit)})
+		}
+	}
+	return out
 }
 
 // keep sorts, removes repeats and drops the reasons the user or the benchmark switched off.

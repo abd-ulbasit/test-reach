@@ -22,6 +22,7 @@ func runRecord(args []string) error {
 	var ignore, indexes list
 	f.StringVar(&o.Dir, "o", "", "folder for the records")
 	f.StringVar(&o.Name, "name", "all", "name of the record if the command never marks")
+	f.StringVar(&o.Source, "C", "", "folder of the source tree that the tests see; without it no recording can be used for a decision")
 	f.Var(&ignore, "ignore", "path prefix that is not an input (may be repeated)")
 	f.Var(&indexes, "index", "index file or folder of them, besides PROGRAM.reach (may be repeated)")
 	if err := f.Parse(args); err != nil {
@@ -29,7 +30,7 @@ func runRecord(args []string) error {
 	}
 	o.Ignore, o.Indexes, o.Argv = ignore, indexes, f.Args()
 	if o.Dir == "" || len(o.Argv) == 0 {
-		return errors.New("usage: reach record -o DIR [-ignore PREFIX]... -- CMD ARGS")
+		return errors.New("usage: reach record -o DIR -C SOURCE [-ignore PREFIX]... -- CMD ARGS")
 	}
 	code, err := trace.Record(o)
 	if err == nil && code != 0 {
