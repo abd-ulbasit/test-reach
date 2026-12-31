@@ -59,7 +59,7 @@ func (f *fake) Run(test, _ string, _ time.Duration) bool {
 }
 
 func judge(f *fake) Result {
-	j := &Judge{M: f, Tests: []string{"A", "B", "C"}, Pass: time.Hour, ConfirmSelected: 5, Alone: 8}
+	j := &Judge{M: f, Tests: []string{"A", "B", "C"}, Pass: time.Hour, ConfirmSelected: 5}
 	return j.Judge(change.Change{ID: "x"})
 }
 
@@ -76,7 +76,7 @@ func TestSelectedBreakIsNoWrongSkip(t *testing.T) {
 
 func TestSkippedBreakIsAWrongSkip(t *testing.T) {
 	r := judge(&fake{selected: []string{"A"}, fails: broken("B")})
-	want := []Wrong{{Test: "B", Alone: "fails", SkippedByB: true, SkippedByBoth: true}}
+	want := []Wrong{{Test: "B", SkippedByB: true, SkippedByBoth: true}}
 	if !reflect.DeepEqual(r.Wrong, want) {
 		t.Fatalf("%+v", r.Wrong)
 	}
@@ -85,7 +85,7 @@ func TestSkippedBreakIsAWrongSkip(t *testing.T) {
 // The planted mistake: the plan skips a test that it had selected.
 func TestSabotageShowsAsAWrongSkip(t *testing.T) {
 	f := &fake{selected: []string{"B"}, fails: broken("B")}
-	j := &Judge{M: f, Tests: []string{"A", "B", "C"}, Pass: time.Hour, ConfirmSelected: 5, Alone: 8, Sabotage: true}
+	j := &Judge{M: f, Tests: []string{"A", "B", "C"}, Pass: time.Hour, ConfirmSelected: 5, Sabotage: true}
 	if r := j.Judge(change.Change{}); len(r.Wrong) != 1 || r.Wrong[0].Test != "B" {
 		t.Fatalf("%+v", r)
 	}
@@ -98,12 +98,11 @@ func TestFailedOnceThenPassedIsUnstable(t *testing.T) {
 	}
 }
 
-func TestBreakAfterAnEarlierTestStaysVisible(t *testing.T) {
-	r := judge(&fake{fails: func(t string, planted bool, before []string, _ int) bool {
-		return planted && t == "C" && slices.Contains(before, "A")
-	}})
-	if !reflect.DeepEqual(r.Broken, []string{"C"}) || len(r.Wrong) != 1 || r.Wrong[0].Alone != "passes" {
-		t.Fatalf("%+v", r)
+// The settings say that tests are isolated, so no test may see what an earlier one left.
+func TestEveryRunOfATestGetsFreshServers(t *testing.T) {
+	f := &fake{fails: func(_ string, _ bool, before []string, _ int) bool { return len(before) > 0 }}
+	if r := judge(f); len(r.Broken) != 0 || len(r.Unstable) != 0 {
+		t.Fatalf("a test ran on servers that an earlier one had used: %+v", r)
 	}
 }
 
@@ -116,7 +115,7 @@ func TestFailingWithoutTheChangeIsNotCounted(t *testing.T) {
 
 func TestServersDownBreaksEveryTest(t *testing.T) {
 	r := judge(&fake{down: true, selected: []string{"A"}, fails: broken()})
-	if !r.ServersDown || len(r.Broken) != 3 || len(r.Wrong) != 2 || r.Wrong[0].Alone != "fails" {
+	if !r.ServersDown || len(r.Broken) != 3 || len(r.Wrong) != 2 {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -131,18 +130,18 @@ func TestNoCompileIsNotCounted(t *testing.T) {
 func TestSumCountsChangesAndTheNamedGapApart(t *testing.T) {
 	results := []Result{
 		{Change: change.Change{ID: "1"}, Status: "ok", Library: true, Tests: 3, Broken: []string{"A", "B"},
-			Wrong: []Wrong{{Test: "A", Alone: "fails", SkippedByB: true}, {Test: "B", Alone: "passes"}}},
+			Wrong: []Wrong{{Test: "A", SkippedByB: true}}},
 		{Change: change.Change{ID: "2"}, Status: "ok", Tests: 3, Selected: []string{"A"}, Broken: []string{"A"}},
 		{Change: change.Change{ID: "3"}, Status: "ok", Tests: 3},
 		{Change: change.Change{ID: "4"}, Status: "ok", Tests: 1, Selected: []string{"A"}, Broken: []string{"A"}},
 	}
 	g := Sum(5, results).Groups
-	if g[0].Broke != 3 || g[0].BrokeSkipping != 2 || g[0].RanAll != 1 || g[0].WrongChanges != 1 || g[0].WrongTests != 1 || g[0].LeftTests != 1 ||
+	if g[0].Broke != 3 || g[0].BrokeSkipping != 2 || g[0].RanAll != 1 || g[0].WrongChanges != 1 || g[0].WrongTests != 1 ||
 		g[0].WrongChangesB != 1 || g[0].WrongChangesBoth != 0 || g[1].Broke != 1 || g[4].Judged != 3 {
 		t.Fatalf("%+v", g)
 	}
 	text := Text("h\n", Sum(5, results), results)
-	for _, want := range []string{"4 of 5 changes", "1 of 2 changes that broke a test and skipped a test had a wrong skip", "selected 1 of 1", "A (alone: fails"} {
+	for _, want := range []string{"4 of 5 changes", "1 of 2 changes that broke a test and skipped a test had a wrong skip", "selected 1 of 1", "A (skipped by other order too: true", "Every test got fresh servers"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report does not say %q:\n%s", want, text)
 		}

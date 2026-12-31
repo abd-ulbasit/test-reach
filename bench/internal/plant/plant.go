@@ -37,9 +37,10 @@ type Machine interface {
 	Undo() error
 	Build() error
 	Plan(tests []string) (Plans, error)
-	// Restart stops the shared servers and starts them. An error means they did not come up.
+	// Restart stops the servers, empties what they keep and starts them, which every run of a
+	// test gets for itself. An error means they did not come up.
 	Restart() error
-	// Run runs one test against the running servers. label names the log that is kept when it
+	// Run runs one test against the servers that run. label names the log that is kept when it
 	// fails.
 	Run(test, label string, limit time.Duration) bool
 }
@@ -47,9 +48,6 @@ type Machine interface {
 // Wrong is a broken test that the plan skipped.
 type Wrong struct {
 	Test string
-	// Alone is how the test ends by itself on fresh servers with the change: "fails", "passes"
-	// (then only an earlier test makes it break, a gap the design names) or "not run".
-	Alone string
 	// SkippedByB and SkippedByBoth say whether the other plans skip it too.
 	SkippedByB, SkippedByBoth bool
 }

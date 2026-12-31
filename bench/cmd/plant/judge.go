@@ -87,26 +87,27 @@ func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, er
 	if err := baseSkips(m, names, sabotage); err != nil {
 		return nil, err
 	}
-	if err := m.Restart(); err != nil {
-		return nil, fmt.Errorf("the servers do not come up without any change: %w", err)
-	}
-	j := &plant.Judge{M: m, Limit: map[string]time.Duration{}, ConfirmSelected: 5, Alone: 8, Sabotage: sabotage}
+	j := &plant.Judge{M: m, Limit: map[string]time.Duration{}, ConfirmSelected: 5, Sabotage: sabotage}
 	var left []string
 	var total time.Duration
 	for _, t := range names {
 		start := time.Now()
+		if err := m.Restart(); err != nil {
+			return nil, fmt.Errorf("the servers do not come up without any change: %w", err)
+		}
+		ready := time.Since(start)
 		ok := m.Run(t, "base", 8*time.Minute)
-		took := time.Since(start)
-		fmt.Printf("base %s %t %.0f s\n", t, ok, took.Seconds())
+		took := time.Since(start) - ready
+		fmt.Printf("base %s %t: servers %.0f s, test %.0f s\n", t, ok, ready.Seconds(), took.Seconds())
 		if !ok {
 			left = append(left, t)
 			continue
 		}
 		j.Tests = append(j.Tests, t)
 		j.Limit[t] = max(90*time.Second, 4*took)
-		total += took
+		total += ready + took
 	}
-	j.Pass = max(20*time.Minute, 3*total)
+	j.Pass = max(30*time.Minute, 2*total)
 	text := fmt.Sprintf("tests: %d of %d pass without a change, %.0f s together\nleft out: %s\n",
 		len(j.Tests), len(names), total.Seconds(), strings.Join(left, " "))
 	if sabotage {
@@ -125,7 +126,7 @@ func judgeAll(j *plant.Judge, changes []change.Change, path string, limit int, e
 		return err
 	}
 	defer f.Close()
-	longest := 12 * time.Minute
+	longest := 25 * time.Minute
 	for i, c := range changes {
 		if limit > 0 && i == limit || time.Until(end) < longest {
 			fmt.Printf("stopping after %d of %d changes of this part\n", i, len(changes))
