@@ -45,6 +45,8 @@ type Record struct {
 type Program struct {
 	Path   string
 	SHA256 string   // of the original file, before traps were written
+	Main   string   // main package path, from the program's build information
+	TextID string   // textid.Of the original file, so the rule can match a recording to a version
 	NoTrap []string // functions that could not get a trap: a change in one means every user runs
 }
 
@@ -54,7 +56,7 @@ type Proc struct {
 	ID      int    // stable while the process lives, so later records can point back at its start
 	Program string // id in Programs, "" for a program we do not look inside
 	Exe     string // path of the file that was started
-	ExeSHA  string
+	ExeSHA  string // for an armed program, the hash of the original file
 	Args    []string
 	Born    int  // Seq of the record in which it started
 	Ended   bool // it ended inside this record
@@ -63,6 +65,7 @@ type Proc struct {
 	Hit   []string // functions entered during this record
 	Live  []string // functions found on a stack when this record began
 	Lines []string // functions whose file and line were looked up
+	Types []string // names of types asked for while running (reflect.typesByString)
 	Files []File
 	Env   []EnvRead
 	Conns []Conn
@@ -91,8 +94,14 @@ type File struct {
 	SHA256  string // content when opened for reading, "" if not read or not a plain file
 }
 
+// A File that is an armed program has Real equal to its Program.Path, and the SHA256 of the
+// original file.
+
 // Link is one symbolic link on the way to a file.
-type Link struct{ Path, Target string }
+type Link struct {
+	Path, Target string
+	Made         bool // a recorded process had made this link earlier in the run
+}
 
 // EnvRead is one question about the environment. Name "*" means all of it.
 // Value is the SHA-256 of what was found, "" if the variable was not set.

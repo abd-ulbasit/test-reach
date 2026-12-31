@@ -14,7 +14,14 @@ type command struct {
 }
 
 func commands() []command {
-	return []command{}
+	return []command{
+		{"snap", "describe one version of a project", runSnap},
+		{"diff", "list what differs between two snapshots", runDiff},
+		{"arm", "write a copy of a program with a trap at every function", runArm},
+		{"record", "run a command and record what every process uses", runRecord},
+		{"mark", "end the current record, from inside a recorded command", runMark},
+		{"plan", "say which recorded tests a change can reach", runPlan},
+	}
 }
 
 func main() {
