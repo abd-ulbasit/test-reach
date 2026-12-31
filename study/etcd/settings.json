@@ -10,7 +10,9 @@
   {"Path": "tools/.golangci.yaml", "Why": "settings of the linter"},
   {"Path": "Dockerfile", "Why": "the release image. The end-to-end tests run the built programs and no image"}
  ],
- "Servers": [],
+ "Servers": [
+  {"Addr": "*:53", "Key": "machine", "Files": [], "Why": "the name resolver of the machine image. Two things reach it: Go connects a UDP socket to port 53 of each address of a name to sort the addresses, and sends nothing (net/addrselect.go, srcAddrs); and in the gateway tests etcd's gRPC gateway dials its own listener (server/embed/etcd.go), where gRPC asks for the TXT record _grpc_config.localhost. No answer comes from the source tree of etcd"}
+ ],
  "Outside": "the study asks what a change would do on one and the same machine image; a real decision needs the image version in the build description",
  "Ignore": [],
  "MinRecordings": 2
