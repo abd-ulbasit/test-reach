@@ -73,18 +73,17 @@ func (t *tracer) file(sp *space, tid int, op record.Op, name string, follow bool
 		return nil
 	}
 	var sum book.Sum
-	if (op == record.Open || op == record.Exec) && !f.Missing && res.Info.Mode().IsRegular() {
+	if (op == record.Open && !f.Made || op == record.Exec) && !f.Missing && res.Info.Mode().IsRegular() {
 		sum = t.content(tid, f, res.Info)
 	}
 	sp.proc.File(f, sum)
 	return &pendingFile{f, sum}
 }
 
+// content is not asked for a file that the run made itself: it follows from what its writer used,
+// and a database that is being written changes while we read it.
 func (t *tracer) content(tid int, f record.File, info fs.FileInfo) book.Sum {
 	if info.Size() > maxHashed {
-		if f.Made {
-			return nil
-		}
 		return failed(fmt.Errorf("%s is over %d MB and was not hashed", f.Real, maxHashed>>20))
 	}
 	h, err := os.OpenFile(rootOf(tid)+f.Real, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
@@ -130,7 +129,7 @@ func (t *tracer) open(sp *space, tid int, name string, flags uint64) {
 	case trunc:
 	case mode != syscall.O_WRONLY:
 		var sum book.Sum
-		if res.Info.Mode().IsRegular() {
+		if res.Info.Mode().IsRegular() && !f.Made {
 			sum = t.content(tid, f, res.Info)
 		}
 		entry(record.Open, sum)

@@ -4,7 +4,9 @@ package trace
 
 import (
 	"bytes"
+	"debug/elf"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -45,6 +47,8 @@ func (t *tracer) openFiles(sp *space) {
 		sp.proc.Stick("its mapped files could not be listed: %v", err)
 		return
 	}
+	exe, _ := os.Readlink(dir + "/exe") // "" is no name of a file
+	from, to := image(dir)
 	done := map[string]bool{}
 	for _, line := range strings.Split(string(maps), "\n") {
 		f := strings.Fields(line)
@@ -52,11 +56,40 @@ func (t *tracer) openFiles(sp *space) {
 			continue
 		}
 		name := strings.Join(f[5:], " ")
+		if at := start(f[0]); name == exe && from <= at && at < to {
+			continue // the kernel put the program there to run it, and the record says that it ran
+		}
 		if !done[name] {
 			done[name] = true
 			t.held(sp, name, "")
 		}
 	}
+}
+
+// image is where the kernel loaded the program of a process. The program can also map its own file
+// as data; that lies elsewhere. If the place can not be told it is empty, and all mappings count.
+func image(procDir string) (from, to uint64) {
+	f, err := elf.Open(procDir + "/exe")
+	if err != nil {
+		return 0, 0
+	}
+	defer f.Close()
+	by := bias(procDir, f.Entry)
+	from = math.MaxUint64
+	for _, p := range f.Progs {
+		if p.Type == elf.PT_LOAD {
+			from, to = min(from, p.Vaddr+by), max(to, p.Vaddr+p.Memsz+by)
+		}
+	}
+	page := uint64(os.Getpagesize())
+	return from / page * page, to
+}
+
+// start is the first address of a line in /proc/PID/maps, or 0.
+func start(addresses string) uint64 {
+	first, _, _ := strings.Cut(addresses, "-")
+	n, _ := strconv.ParseUint(first, 16, 64)
+	return n
 }
 
 // held records one file or folder. link is a descriptor that leads to the very file, or "".
@@ -83,10 +116,9 @@ func (t *tracer) held(sp *space, name, link string) {
 		f.Op = record.List
 	case !info.Mode().IsRegular():
 		return
+	case f.Made: // see content
 	case info.Size() > maxHashed:
-		if !f.Made {
-			sum = failed(fmt.Errorf("%s is over %d MB and was not hashed", real, maxHashed>>20))
-		}
+		sum = failed(fmt.Errorf("%s is over %d MB and was not hashed", real, maxHashed>>20))
 	default:
 		h, err := os.OpenFile(open, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 		if err != nil {

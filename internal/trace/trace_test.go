@@ -290,7 +290,7 @@ func TestFiles(t *testing.T) {
 		t.Errorf("oldlink: %+v", f)
 	}
 	find(record.Open, d+"/folder/rel")
-	if f, ok := find(record.Open, d+"/new"); ok && !f.Made {
+	if f, ok := find(record.Open, d+"/new"); ok && (!f.Made || f.SHA256 != "") {
 		t.Errorf("new: %+v", f)
 	}
 	if f, ok := find(record.Open, d+"/victim"); ok && !f.Made {

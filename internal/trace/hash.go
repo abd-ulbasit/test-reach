@@ -15,7 +15,7 @@ import (
 	"testreach/internal/trace/book"
 )
 
-const maxHashed = 64 << 20
+const maxHashed = 1 << 30
 
 var le = binary.LittleEndian.Uint64
 

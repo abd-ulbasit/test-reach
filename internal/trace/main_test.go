@@ -12,7 +12,7 @@ import (
 )
 
 var testPrograms = []string{"straight", "race", "child", "forker", "server", "preempt", "timer", "env", "lines", "files",
-	"conn", "asm", "sig", "reexec", "held", "types", "srv", "restarts"}
+	"conn", "asm", "sig", "reexec", "held", "types", "srv", "restarts", "watch"}
 
 func TestMain(m *testing.M) {
 	// A test program that crashes must not leave a memory dump in the source tree.

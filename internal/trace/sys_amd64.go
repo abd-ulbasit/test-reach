@@ -24,5 +24,5 @@ var syscalls = map[uint64]call{
 	310: strange("process_vm_readv"), 311: strange("process_vm_writev"), 165: strange("mount"),
 	429: strange("move_mount"), 428: strange("open_tree"), 155: strange("pivot_root"), 161: strange("chroot"),
 	272: strange("unshare"), 308: strange("setns"), 29: strange("shmget"), 30: strange("shmat"),
-	254: strange("inotify_add_watch"),
+	254: plain("inotify_add_watch", kStat, 1), // a change during the run comes from the run
 }

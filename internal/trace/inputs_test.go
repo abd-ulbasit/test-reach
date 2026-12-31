@@ -218,6 +218,30 @@ func TestHeldFiles(t *testing.T) {
 			t.Errorf("record %q: the shell, which is not looked inside, holds a file", rec.Name)
 		}
 	}
+	if opened(after, record.Open, p) {
+		t.Errorf("the program runs, but it did not read its own file: %+v", after.Files)
+	}
+	own := newRun(t)
+	os.MkdirAll(own.dir+"/w/dir", 0o755)
+	for _, f := range []string{"open", "mapped"} {
+		os.WriteFile(own.dir+"/w/"+f, []byte("text"), 0o644)
+	}
+	p = own.armed("held")
+	own.record(nil, p, own.dir+"/w", "self")
+	if after := own.one(own.named("after"), "held"); !opened(after, record.Open, p) {
+		t.Errorf("the program has its own file mapped as data: %+v", after.Files)
+	}
+}
+
+// TestWatched: asking to be told about changes is a look at the path, nothing more.
+func TestWatched(t *testing.T) {
+	r := newRun(t)
+	r.record([]string{"-name", "n"}, r.armed("watch"), r.dir+"/there", r.dir+"/gone")
+	r.noWarnings()
+	p := r.one(r.named("n"), "watch")
+	if !opened(p, record.Stat, r.dir) || !opened(p, record.Stat, r.dir+"/gone") {
+		t.Errorf("the watched paths are missing: %+v", p.Files)
+	}
 }
 
 func TestStartedProgramThatWasWritten(t *testing.T) {
