@@ -47,6 +47,9 @@ func (s *slot) prepare() error {
 	if err := os.MkdirAll(s.path("env"), 0o755); err != nil {
 		return err
 	}
+	if err := s.strictHere(); err != nil {
+		return err
+	}
 	if err := change.CopyTree(p.Source, s.tree); err != nil {
 		return fmt.Errorf("copy the sources: %w", err)
 	}
