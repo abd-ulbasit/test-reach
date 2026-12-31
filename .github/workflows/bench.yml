@@ -20,6 +20,9 @@ on:
       only:
         description: for trying out, judge only changes whose id holds one of these texts, in one job
         default: ''
+      try-args:
+        description: with "only", further flags of bench run
+        default: -random 0
       runner:
         description: ubuntu-24.04-arm or ubuntu-24.04
         default: ubuntu-24.04-arm
@@ -47,7 +50,7 @@ jobs:
       - run: bench/bench.sh "$MODE"
         env:
           PAR: '1'
-          ARGS: -only ${{ inputs.only }} -random 0
+          ARGS: -only ${{ inputs.only }} ${{ inputs.try-args }}
           BENCH_WORK: ${{ runner.temp }}/bench
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
