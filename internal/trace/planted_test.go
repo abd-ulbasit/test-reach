@@ -133,6 +133,9 @@ var mistakes = []planted{
 	{"call", "", "", "setxattr"}, {"call", "", "", "lsetxattr"}, {"call", "", "", "listxattr"}, {"call", "", "", "removexattr"},
 	{"call", "", "", "mknodat"}, {"call", "", "", "fchmodat"}, {"call", "", "", "fchmodat2"}, {"call", "", "", "fchownat"},
 	{"call", "", "", "utimensat"},
+	// What main added after that.
+	{"other open files of the caller reach the command", "launch.go", "sysCloseRange, 3,", "sysCloseRange, 10,"},
+	{"a program built with a profile is armed", "arm/arm.go", "if slices.ContainsFunc(info.Settings,", "if false && slices.ContainsFunc(info.Settings,"},
 }
 
 // TestPlanted puts one mistake at a time into a copy of the recorder and runs its tests. It takes
