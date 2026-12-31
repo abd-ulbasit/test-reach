@@ -62,6 +62,18 @@ func TestStartEnvironment(t *testing.T) {
 	}
 }
 
+// TestTemporaryFolderBelongsToTheTests: the folder that TMPDIR names is not there when the
+// recording begins, and the command makes and empties it between two marks.
+func TestTemporaryFolderBelongsToTheTests(t *testing.T) {
+	r := newRun(t)
+	dir := filepath.Join(t.TempDir(), "later")
+	t.Setenv("TMPDIR", dir)
+	bin := os.Getenv("REACH_BIN")
+	r.record(nil, "/bin/sh", "-c", "mkdir "+dir+" && "+bin+" mark one && rm -rf "+dir+" && mkdir "+dir+" && "+bin+" mark two")
+	r.named("one")
+	r.named("two")
+}
+
 func TestRace(t *testing.T) {
 	r := newRun(t)
 	r.record(nil, r.armed("race"))

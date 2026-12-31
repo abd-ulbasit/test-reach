@@ -50,7 +50,9 @@ func prepare(o Options) (*tracer, func(), error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	tmp, err := os.MkdirTemp("", "reach")
+	// Not in TMPDIR: that folder belongs to the tests, which may not have made it yet, and may
+	// empty it at any time.
+	tmp, err := os.MkdirTemp("/tmp", "reach")
 	if err != nil {
 		return nil, nil, err
 	}
