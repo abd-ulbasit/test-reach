@@ -80,16 +80,11 @@ var mistakes = []planted{
 // TestPlanted puts one mistake at a time into a copy of the recorder and runs the tests that were
 // there before this review. It takes half an hour, so it must be asked for by name.
 func TestPlanted(t *testing.T) {
-	if f := flag.Lookup("test.run"); f == nil || !strings.Contains(f.Value.String(), "TestPlanted") {
+	if f := flag.Lookup("test.run"); f == nil || f.Value.String() != "TestPlanted" {
 		t.Skip("run it with -run TestPlanted")
 	}
-	root := filepath.Join(t.TempDir(), "copy")
-	if out, err := exec.Command("cp", "-r", "../..", root).CombinedOutput(); err != nil {
-		t.Fatalf("%v %s", err, out)
-	}
+	root := copyOf(t)
 	here := root + "/internal/trace/"
-	os.Remove(here + "silent_test.go")
-	os.Remove(here + "planted_test.go")
 	for _, m := range mistakes {
 		files := []string{here + m.file}
 		if m.what == "call" {
@@ -117,6 +112,34 @@ func TestPlanted(t *testing.T) {
 			os.WriteFile(f, b, 0o644)
 		}
 	}
+}
+
+// TestPlantedNothing runs the same tests many times with no mistake, while other tests keep the
+// machine busy. A failure here is a fault of the recorder or of a test that shows only sometimes.
+func TestPlantedNothing(t *testing.T) {
+	if f := flag.Lookup("test.run"); f == nil || !strings.Contains(f.Value.String(), "TestPlantedNothing") {
+		t.Skip("run it with -run TestPlantedNothing")
+	}
+	root := copyOf(t)
+	for i := range 70 {
+		c := exec.Command("go", "test", "-count=1", "-timeout", "150s", "./internal/trace/...", "./internal/rule/...", "./internal/objects/...", "./internal/snap/...")
+		c.Dir = root
+		c.Env = slices.DeleteFunc(os.Environ(), func(s string) bool { return strings.HasPrefix(s, "REACH_") })
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Errorf("round %d: %v\n%s", i, err, out[:min(len(out), 3000)])
+		}
+	}
+}
+
+// copyOf makes a copy of the repository without the tests of this review.
+func copyOf(t *testing.T) string {
+	root := filepath.Join(t.TempDir(), "copy")
+	if out, err := exec.Command("cp", "-r", "../..", root).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	os.Remove(root + "/internal/trace/silent_test.go")
+	os.Remove(root + "/internal/trace/planted_test.go")
+	return root
 }
 
 func tryTests(root string) string {
