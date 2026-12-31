@@ -20,6 +20,9 @@ on:
       parts:
         description: how many jobs share the list
         default: ''
+      jobs:
+        description: how many of the parts run at the same time
+        default: ''
       limit:
         description: at most so many changes in a job, 0 for all
         default: ''
@@ -53,6 +56,7 @@ jobs:
     outputs:
       run: ${{ steps.read.outputs.run }}
       parts: ${{ steps.read.outputs.parts }}
+      jobs: ${{ steps.read.outputs.jobs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,18 +67,20 @@ jobs:
           IN_ROUND: ${{ inputs.round }}
           IN_CHANGES: ${{ inputs.changes }}
           IN_PARTS: ${{ inputs.parts }}
+          IN_JOBS: ${{ inputs.jobs }}
           IN_LIMIT: ${{ inputs.limit }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_SABOTAGE: ${{ inputs.sabotage }}
         run: |
           . study/argocd/plant-run.env
-          for name in RECORDINGS ROUND CHANGES PARTS LIMIT MINUTES SABOTAGE; do
+          for name in RECORDINGS ROUND CHANGES PARTS JOBS LIMIT MINUTES SABOTAGE; do
             given="IN_$name"
             [ -z "${!given}" ] || printf -v "$name" '%s' "${!given}"
           done
           echo "run=$(jq -nc --arg r "$RECORDINGS" --arg o "$ROUND" --arg c "$CHANGES" --arg p "$PARTS" --arg l "$LIMIT" --arg m "$MINUTES" --arg s "$SABOTAGE" \
             '{recordings:$r, round:$o, changes:$c, parts:$p, limit:$l, minutes:$m, sabotage:$s}')" | tee -a "$GITHUB_OUTPUT"
           echo "parts=$(jq -nc --argjson n "$PARTS" '[range(1; $n + 1)]')" | tee -a "$GITHUB_OUTPUT"
+          echo "jobs=$JOBS" | tee -a "$GITHUB_OUTPUT"
   list:
     needs: settings
     runs-on: ubuntu-24.04-arm
@@ -114,6 +120,7 @@ jobs:
     needs: [settings, list]
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.settings.outputs.jobs) }}
       matrix:
         part: ${{ fromJSON(needs.settings.outputs.parts) }}
     runs-on: ubuntu-24.04-arm
