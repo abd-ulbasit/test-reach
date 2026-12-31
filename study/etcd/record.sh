@@ -20,7 +20,7 @@ build() { # $1 output, rest as for go build
 	local to=$1; shift
 	(cd "$SRC" && go build -trimpath -buildvcs=false -o "$to" "$@")
 }
-plain=$SRC/bin armed=$SRC/bin-armed
+plain=$SRC/bin armed=$SRC/bin/armed # git ignores this folder
 mkdir -p "$plain" "$armed"
 for p in server:etcd etcdctl:etcdctl etcdutl:etcdutl; do
 	build "$plain/${p#*:}" "./${p%%:*}"
@@ -47,7 +47,7 @@ while IFS=$'\t' read -r pkg name; do
 	a=$(run "$pkg" "$name" "$plain" "$out/logs/$pkg.$name.plain.log")
 	t1=$(date +%s%N)
 	rec=$out/rec/$pkg.$name
-	b=$(run "$pkg" "$name" "$armed" "$out/logs/$pkg.$name.recorded.log" "$REACH" record -o "$rec" -name "$pkg/$name" --)
+	b=$(run "$pkg" "$name" "$armed" "$out/logs/$pkg.$name.recorded.log" "$REACH" record -o "$rec" -C "$SRC" -name "$pkg/$name" --)
 	t2=$(date +%s%N)
 	[ "$b" = pass ] || rm -rf "${rec:?}"
 	printf '%s\t%s\t%s\t%d\t%s\t%d\n' "$pkg" "$name" "$a" $(((t1 - t0) / 1000000)) "$b" $(((t2 - t1) / 1000000)) | tee -a "$out/results.tsv"

@@ -14,7 +14,7 @@ if [ -z "${3:-}" ]; then
   "$RUN_DIR/down.sh" > /dev/null 2>&1 || true
   mkdir -p "$out"
   # A clean start: env.sh has set variables here that the command will set for itself.
-  exec env -i $("$RUN_DIR/start-env.sh") "$REACH" record -o "$out/$name" -ignore "$WORK/logs" -ignore "$out" -- bash "$RUN_DIR/record-one.sh" "$name" "$out" inside
+  exec env -i $("$RUN_DIR/start-env.sh") "$REACH" record -o "$out/$name" -C "$SRC" -ignore "$WORK/logs" -ignore "$out" -- bash "$RUN_DIR/record-one.sh" "$name" "$out" inside
 fi
 "$RUN_DIR/up.sh" > "$out/$name.up.log" 2>&1
 "$REACH" mark -setup
