@@ -50,6 +50,9 @@ jobs:
           RECORDINGS: ${{ inputs.recordings }}
           SNAPSHOTS: ${{ inputs.snapshots }}
           ORDERS: ${{ inputs.orders }}
+          PART: ${{ matrix.part }}
+          OF: ${{ inputs.of }}
+          COMMITS: ${{ github.workspace }}/study/argocd/commits.tsv
         run: |
           cd "$RUNNER_TEMP" && mkdir snaps
           for order in $ORDERS; do
@@ -59,8 +62,15 @@ jobs:
           done
           rm -rf down-*
           if [ -n "$SNAPSHOTS" ]; then
-            gh run download -R "$GITHUB_REPOSITORY" "$SNAPSHOTS" -p 'snapshots-*' -D snapdown
-            find snapdown -name '*.snap' -exec mv -t snaps {} +
+            # All snapshots together are about 28 GB. Keep those of this part's commits, and the
+            # one of the recorded version, which is the newest.
+            awk -F'\t' -v p="$PART" -v n="$OF" 'NR > 1 { l[NR-2] = $1 "\n" $2; if (NR == 2) print $1 }
+              END { for (k = 0; k < NR-1; k++) if (int(k * n / (NR-1)) == p - 1) print l[k] }' "$COMMITS" | sort -u > needed.txt
+            for k in $(seq "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SNAPSHOTS/artifacts" -q .total_count)"); do
+              gh run download -R "$GITHUB_REPOSITORY" "$SNAPSHOTS" -n "snapshots-$k" -D snapdown
+              while read -r sha; do find snapdown -name "$sha.snap" -exec mv -t snaps {} +; done < needed.txt
+              rm -rf snapdown
+            done
           fi
           ls snaps | wc -l; du -sh snaps rec-*; df -h /
       - name: replay
