@@ -98,6 +98,16 @@ func TestFailedOnceThenPassedIsUnstable(t *testing.T) {
 	}
 }
 
+// A change that breaks many tests can use up its time. The skipped ones must have run by then.
+func TestSkippedTestsRunWhenTheTimeIsOver(t *testing.T) {
+	f := &fake{selected: []string{"A", "B"}, fails: broken("C")}
+	j := &Judge{M: f, Tests: []string{"A", "B", "C"}, Pass: -1, ConfirmSelected: 5}
+	r := j.Judge(change.Change{})
+	if !reflect.DeepEqual(r.NotRun, []string{"A", "B"}) || len(r.Wrong) != 1 || r.Wrong[0].Test != "C" {
+		t.Fatalf("%+v", r)
+	}
+}
+
 // The settings say that tests are isolated, so no test may see what an earlier one left.
 func TestEveryRunOfATestGetsFreshServers(t *testing.T) {
 	f := &fake{fails: func(_ string, _ bool, before []string, _ int) bool { return len(before) > 0 }}

@@ -103,7 +103,13 @@ func count(tests []string, a Answer) (n int) {
 // servers. So no test breaks through what an earlier one left in a server, which is what the
 // settings of the rule claim when they say the tests are isolated.
 func (j *Judge) withChange(r *Result) error {
-	failed, up := j.pass(r, "first", j.Tests)
+	// The skipped tests run first: a wrong skip can only be among them, so the time limit of a
+	// change never leaves one out.
+	order := slices.Clone(j.Tests)
+	slices.SortStableFunc(order, func(a, b string) int {
+		return boolOrder(r.Plans.A.Selected[a]) - boolOrder(r.Plans.A.Selected[b])
+	})
+	failed, up := j.pass(r, "first", order)
 	if !up {
 		r.ServersDown, r.Broken = true, slices.Clone(j.Tests) // two starts failed
 	} else if len(failed) > 0 {
@@ -117,6 +123,13 @@ func (j *Judge) withChange(r *Result) error {
 		}
 	}
 	return nil
+}
+
+func boolOrder(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // confirm runs the failed tests again.
@@ -161,13 +174,14 @@ func (j *Judge) restart(r *Result) bool {
 	return false
 }
 
-// pass runs each test on freshly started servers and returns those that failed. up is false if
-// the servers did not come up for the first of them. A later start that fails twice counts as
+// pass runs each test on freshly started servers and returns those that failed. Selected tests
+// that come after the time limit are not run. up is false if the servers did not come up for
+// the first of them. A later start that fails twice counts as
 // a failed run of that test, which the next pass confirms or not.
 func (j *Judge) pass(r *Result, label string, tests []string) (failed []string, up bool) {
 	start := time.Now()
 	for i, t := range tests {
-		if time.Since(start) > j.Pass {
+		if time.Since(start) > j.Pass && r.Plans.A.Selected[t] {
 			for _, rest := range tests[i:] {
 				if !slices.Contains(r.NotRun, rest) {
 					r.NotRun = append(r.NotRun, rest)
