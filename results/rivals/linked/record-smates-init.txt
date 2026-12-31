@@ -1,0 +1,10 @@
+$ timeout 100 /bin2/smates init
+wrote smates.yml with 1 suite(s):
+  - go (go) in app
+
+Next steps:
+  smates run --all     # run everything once and record what each test uses
+  smates run           # afterwards: run only what your changes can affect
+  smates why <file>    # see which tests depend on a file
+  smates hook install  # optional: run the affected tests before every git push
+exit: 0

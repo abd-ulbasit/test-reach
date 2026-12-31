@@ -1,0 +1,18 @@
+$ timeout 300 /bin2/smates select --explain
+smates: selected 7 of 7 test unit(s) across 1 suite(s) (0% skipped)
+  go (go): 7/7
+    + app/calc#TestUsesLib  [changed: app/go.mod, app/go.sum]
+    + app/calc#TestNoLib  [changed: app/go.mod, app/go.sum]
+    + app/e2e#TestServer  [changed: app/go.mod, app/go.sum]
+    + app/e2e#TestCases  [changed: app/go.mod, app/go.sum]
+    + app/e2e#TestEnv  [changed: app/go.mod, app/go.sum]
+    + app/calc#(build)  [changed: app/go.mod, app/go.sum]
+    + app/e2e#(build)  [changed: app/go.mod, app/go.sum]
+app/calc#TestUsesLib
+app/calc#TestNoLib
+app/e2e#TestServer
+app/e2e#TestCases
+app/e2e#TestEnv
+app/calc#(build)
+app/e2e#(build)
+exit: 0

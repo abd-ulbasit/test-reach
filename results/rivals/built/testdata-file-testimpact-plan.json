@@ -1,0 +1,35 @@
+{
+ "module": "app",
+ "mapCommit": "33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa",
+ "mapRecordedAt": "2026-12-31T18:12:36Z",
+ "mapCommitsBehind": 1,
+ "mode": "picked",
+ "picks": [
+  {
+   "Package": "app/e2e",
+   "Name": "TestCases",
+   "Reason": "opened the directory app/e2e/testdata/cases/, under which app/e2e/testdata/cases/b.txt was added or removed",
+   "More": 0,
+   "Millis": 9
+  },
+  {
+   "Package": "app/e2e",
+   "Name": "TestServer",
+   "Reason": "opened the directory app/e2e/testdata/cases/, under which app/e2e/testdata/cases/b.txt was added or removed",
+   "More": 0,
+   "Millis": 198
+  }
+ ],
+ "changed": 1,
+ "tests": 5,
+ "millis": 231,
+ "pickedMillis": 207,
+ "runs": [
+  {
+   "Packages": [
+    "./e2e"
+   ],
+   "Pattern": "^(TestCases|TestServer)$"
+  }
+ ]
+}

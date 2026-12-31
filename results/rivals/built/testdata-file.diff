@@ -1,0 +1,7 @@
+diff --git a/app/e2e/testdata/cases/b.txt b/app/e2e/testdata/cases/b.txt
+new file mode 100644
+index 0000000..f719efd
+--- /dev/null
++++ b/app/e2e/testdata/cases/b.txt
+@@ -0,0 +1 @@
++two

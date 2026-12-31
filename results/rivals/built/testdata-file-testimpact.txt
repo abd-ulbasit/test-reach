@@ -1,0 +1,8 @@
+$ timeout 300 /bin2/testimpact plan -module app -map .testimpact/m.gz -out .testimpact/p.json
+testimpact: app: map of 33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa, 1 changed files since
+testimpact: app: the map was recorded 2026-12-31T18:12:36Z, 1 commits before the change's base
+testimpact: app: 2 of 5 tests run (0 s of 0 s as recorded, each test in a process of its own)
+  app/e2e
+    TestCases: opened the directory app/e2e/testdata/cases/, under which app/e2e/testdata/cases/b.txt was added or removed
+    TestServer: opened the directory app/e2e/testdata/cases/, under which app/e2e/testdata/cases/b.txt was added or removed
+exit: 0

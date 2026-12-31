@@ -1,0 +1,12 @@
+$ timeout 300 /bin2/testimpact plan -module app -map .testimpact/m.gz -out .testimpact/p.json
+testimpact: app: module files changed; of the versions the workspace is built from, 1 moved
+  example.com/lib: "v1.0.0" to "v1.1.0"
+testimpact: app: map of 33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa, 2 changed files since
+testimpact: app: the map was recorded 2026-12-31T18:12:36Z, 1 commits before the change's base
+testimpact: app: 3 of 5 tests run (0 s of 0 s as recorded, each test in a process of its own)
+  app/calc
+    TestNoLib: its binary links the module example.com/lib, and its version went from v1.0.0 to v1.1.0
+    TestUsesLib: its binary links the module example.com/lib, and its version went from v1.0.0 to v1.1.0
+  app/e2e
+    TestServer: opened app/go.mod, which changed (and 1 more reasons)
+exit: 0

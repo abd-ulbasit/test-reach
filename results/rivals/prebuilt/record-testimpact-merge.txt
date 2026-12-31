@@ -1,0 +1,3 @@
+$ timeout 100 /bin2/testimpact merge -out .testimpact/m.gz .testimpact/s.gz
+testimpact: app at 97ad68835c671d4592229fbddd397ab89e977509: 5 tests (0 failed), 3 functions, 0 of them executed only sometimes, 0 tests with a lost function, 0 s of tests, each in a process of its own, 2462 bytes in .testimpact/m.gz
+exit: 0

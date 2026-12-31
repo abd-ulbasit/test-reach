@@ -1,0 +1,8 @@
+$ timeout 300 /bin2/mgotia test -list
+gotia: per-test selection from the coverage map at 33c60d5
+gotia: the map is 1 commits behind HEAD, so selection is wider until it is updated
+gotia: greet/greet.go: Hello → 0 tests that ran them
+gotia: no recorded test runs greet/greet.go:Hello; add a test if it matters
+gotia: running 2 packages in full; 2 packages skipped
+  go test ./cmd/server ./greet
+exit: 0

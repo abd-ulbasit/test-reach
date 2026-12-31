@@ -1,0 +1,7 @@
+$ timeout 300 /bin2/testimpact plan -module app -map .testimpact/m.gz -out .testimpact/p.json
+testimpact: app: map of 97ad68835c671d4592229fbddd397ab89e977509, 1 changed files since
+testimpact: app: the map was recorded 2026-12-31T18:13:04Z, 1 commits before the change's base
+testimpact: app: no test runs: the change reaches none of 5
+testimpact: 1 changed files reach no test of app:
+  app/greet/greet.go
+exit: 0

@@ -1,0 +1,14 @@
+{
+ "module": "app",
+ "mapCommit": "97ad68835c671d4592229fbddd397ab89e977509",
+ "mapRecordedAt": "2026-12-31T18:13:04Z",
+ "mapCommitsBehind": 1,
+ "mode": "empty",
+ "unreached": [
+  "app/greet/greet.go"
+ ],
+ "changed": 1,
+ "tests": 5,
+ "millis": 72,
+ "pickedMillis": 0
+}

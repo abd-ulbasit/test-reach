@@ -1,0 +1,10 @@
+$ timeout 600 /bin2/testimpact record -module app -out .testimpact/s.gz
+testimpact: recording up to 1 tests at one time (cgroup v2 /sys/fs/cgroup: 1.00 CPUs, 1024 MiB, of which 512 MiB stay free)
+testimpact: recorded app/calc TestUsesLib: ok, 8 ms, 1 functions, 0 files opened, alone, 10 MiB, 2 ms of processor
+testimpact: recorded app/calc TestNoLib: ok, 9 ms, 1 functions, 0 files opened, alone, 10 MiB, 2 ms of processor
+testimpact: recorded app/e2e TestServer: ok, 41 ms, 0 functions, 0 files opened, alone, 10 MiB, 4 ms of processor
+testimpact: recorded app/e2e TestCases: ok, 7 ms, 0 functions, 1 files opened, alone, 10 MiB, 2 ms of processor
+testimpact: recorded app/e2e TestEnv: ok, 7 ms, 0 functions, 0 files opened, alone, 10 MiB, 2 ms of processor
+testimpact: 5 tests of app recorded; reading what their code names
+testimpact: app at 97ad68835c671d4592229fbddd397ab89e977509: 5 tests (0 failed), 3 functions, 0 of them executed only sometimes, 0 tests with a lost function, 0 s of tests, each in a process of its own, 2425 bytes in .testimpact/s.gz
+exit: 0

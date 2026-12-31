@@ -1,0 +1,5 @@
+$ timeout 300 /bin2/igotia plan --base 33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa
+gotia: 1 of 2 test packages: 1 in full (3 tests), 0 tests selected in the rest; the suite has 5 tests (56 ms, index 4/4 cached)
+gotia:   1 in full: links toy/app/e2e: file app/e2e/testdata/cases/b.txt changed
+toy/app/e2e
+exit: 0

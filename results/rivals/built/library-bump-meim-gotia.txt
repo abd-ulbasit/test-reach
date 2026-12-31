@@ -1,0 +1,7 @@
+$ timeout 300 /bin2/mgotia test -list
+gotia: full test selection: go.mod: dependencies changed → every package
+gotia: the map is 1 commits behind HEAD, so selection is wider until it is updated
+gotia: go.sum: dependencies changed → every package
+gotia: running 4 packages in full; 0 packages skipped
+  go test ./calc ./cmd/server ./e2e ./greet
+exit: 0

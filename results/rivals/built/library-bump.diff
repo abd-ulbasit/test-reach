@@ -1,0 +1,19 @@
+diff --git a/app/go.mod b/app/go.mod
+index cde7aa5..e2674c2 100644
+--- a/app/go.mod
++++ b/app/go.mod
+@@ -2,4 +2,4 @@ module toy/app
+ 
+ go 1.26
+ 
+-require example.com/lib v1.0.0
++require example.com/lib v1.1.0
+diff --git a/app/go.sum b/app/go.sum
+index 18052ca..89a7bee 100644
+--- a/app/go.sum
++++ b/app/go.sum
+@@ -1,2 +1,2 @@
+-example.com/lib v1.0.0 h1:uNCZhakTXdP0Q4FGuYqJP9RiqFISeWgbBlfG0a7j5GI=
+-example.com/lib v1.0.0/go.mod h1:iM7qwapN3h3lSYiZ9Sk0ICmQGzW4qkUUBVAvFFgzU3I=
++example.com/lib v1.1.0 h1:O0bQw0gHxFn9zAc0rvzWFHMjM2l89uiF/ZAaTnmYBI0=
++example.com/lib v1.1.0/go.mod h1:iM7qwapN3h3lSYiZ9Sk0ICmQGzW4qkUUBVAvFFgzU3I=

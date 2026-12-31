@@ -1,0 +1,5 @@
+$ timeout 300 /bin2/igotia plan --base 33c60d5fb7ab2bd58657dd7570c7ff0ac6221dfa
+gotia: 1 of 2 test packages: 1 in full (2 tests), 0 tests selected in the rest; the suite has 5 tests (397 ms, index 0/4 cached)
+gotia:   1 in full: dependency example.com/lib changed: example.com/lib@v1.0.0 -> example.com/lib@v1.1.0
+toy/app/calc
+exit: 0
