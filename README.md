@@ -10,11 +10,19 @@ The hard part is not skipping much. It is never skipping a test that would have 
 
 | Part | What it does | State |
 |---|---|---|
-| `internal/rule` | Decides, one row per kind of difference | Written. About 110 cases, and a check that breaks the rule in 306 small ways: 305 noticed, 1 harmless with its reason |
+| `internal/rule` | Decides, one row per kind of difference | Written. About 110 cases, and a check that breaks the rule in 307 small ways: 306 noticed, 1 harmless with its reason ([output](results/mutation-rule.txt)) |
 | `internal/objects`, `internal/snap` | Describe one version of a project, down to each function, variable, file and link | Being written |
 | `internal/trace` | Runs programs with a trap at every function and logs files, folders, links, programs, environment and servers (Linux) | Being written |
 | `bench` | Plants changes, some made to fool the rule, and counts wrong skips | Being written |
 | `study/argocd` | The newest 100 Argo CD commits that its own CI tests, and the settings for them | Chosen before any result. See the dates of the commits |
+| `study/argocd/run`, `study/etcd` | Scripts that run and record the end-to-end tests of Argo CD and etcd | Written, never run |
+
+## What is not tested
+
+- Nobody has reviewed the recorder, the snapshots or the benchmark yet.
+- The benchmark has run against a stand-in for `reach`, not against `reach` itself.
+- The scripts for Argo CD and etcd have passed a syntax check and nothing else.
+- Nothing has run on x86 yet. The recorder was tried on ARM.
 
 ## What is not known yet
 
@@ -35,8 +43,12 @@ make bench   # the safety test, short version
 
 Choosing tests by what they used is an old idea: [Ekstazi](https://doi.org/10.1145/2771783.2771784) does it for Java by files, and commercial tools such as SeaLights and Datadog's Test Impact Analysis do it by coverage. A comparison with today's tools, including the free ones for Go, is being written.
 
+Files that come from other projects are listed in [THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## Who wrote this
 
 The code and the texts are written by an AI (Claude), under the direction of the repository's owner, who decides what gets built.
+
+The history was cleaned once, on 31 December 2026, before anything was public: licence notices were added, a reference to a private folder was taken out, and so was the co-author line in each commit message. The dates of the commits are the original ones.
 
 Apache License 2.0, see [LICENSE](LICENSE).

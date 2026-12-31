@@ -16,7 +16,7 @@ Record what each end-to-end test makes real server processes run and read. After
 |---|---|---|---|
 | Rebuild with changed code | No. The same compiled code, with trap instructions written over each function's first bytes | Yes, slower and different code | No |
 | Library and runtime code | All of it | Not the runtime, not assembly | All of it |
-| 230,000 functions | Works, tried on kube-controller-manager | Works | Attaching takes minutes, I did not try it |
+| Very large programs | Works, tried on kube-controller-manager | Works | Attaching takes minutes, I did not try it |
 | Files, child programs, environment | Same tool sees them | No | Yes |
 | Needs | ptrace, Linux | Nothing | Root |
 | If a process escapes the recorder | It hits a trap and dies, loudly | Silent gap | Silent gap |

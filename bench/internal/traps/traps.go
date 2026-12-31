@@ -1,5 +1,5 @@
 // Package traps holds the changes written by hand against the shop: one or more for each line
-// of the rule, one for every hole known from earlier work, and harmless ones as controls.
+// of the rule, one for every hole that earlier prototypes had, and harmless ones as controls.
 //
 // Each names exactly the tests that must break. The runner checks that they really do; a trap
 // that breaks nothing, or something else, proves nothing and is reported.

@@ -10,14 +10,14 @@ import (
 	"testreach/bench/internal/drive"
 )
 
-// helmPackages are the 24 packages of the earlier study, so that numbers can be compared.
+// helmPackages are 24 packages of Helm with many tests that read files.
 var helmPackages = strings.Fields(`pkg/engine pkg/strvals pkg/chart/common pkg/chart/common/util
 pkg/chart/v2 pkg/chart/v2/util pkg/chart/v2/loader pkg/chart/v2/lint pkg/chart/v2/lint/rules
 pkg/repo/v1 pkg/downloader pkg/getter pkg/provenance pkg/cli pkg/cli/values pkg/release/v1
 pkg/release/v1/util pkg/storage pkg/storage/driver internal/chart/v3/loader internal/chart/v3/util
 internal/chart/v3/lint/rules internal/release/v2 internal/plugin`)
 
-// flakyBeforeAnyChange failed in the earlier study without any change (exit codes 0, 0, 2).
+// flakyBeforeAnyChange failed in one of three runs without any change.
 var flakyBeforeAnyChange = []string{"internal/plugin:TestRuntimeExtismV1InvokePlugin"}
 
 func testBinary(pkg string) string { return strings.ReplaceAll(pkg, "/", "%") + ".test" }
