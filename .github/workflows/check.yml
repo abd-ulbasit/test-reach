@@ -1,4 +1,4 @@
-# Runs everything a change needs, on both processors, in parts side by side. The recorder writes
+# Runs everything a change needs, in parts side by side: main on both processors, a branch on ARM. The recorder writes
 # trap instructions into programs, so each processor needs its own run.
 name: check
 on:
@@ -17,7 +17,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        cpu: [arm64, x86]
+        # The account has 20 jobs for all its projects, so a branch gets one processor until it is merged.
+        cpu: ${{ github.ref == 'refs/heads/main' && fromJSON('["arm64","x86"]') || fromJSON('["arm64"]') }}
         part:
           - {name: lint, run: make lint}
           - {name: mutate, run: make mutate}
