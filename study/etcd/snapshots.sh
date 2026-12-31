@@ -18,7 +18,7 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 export CGO_ENABLED=0
 
-"$here/../argocd/part.sh" "$1" "$here/commits.tsv" > "$out/part.txt"
+COMMITS=../etcd/commits.tsv "$here/../argocd/part.sh" "$1" > "$out/part.txt"
 echo "$(wc -l < "$out/part.txt") versions in part $1"
 
 snapshot() { # $1 output, rest: the programs
