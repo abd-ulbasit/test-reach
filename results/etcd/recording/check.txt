@@ -1,0 +1,54 @@
+tests: 312, by package: {'common': 101, 'e2e': 211}
+
+recording 1: 312 tests
+     2  plain fail-1, recorded fail-1
+     1  plain fail-1, recorded pass
+     1  plain pass, recorded fail-1
+   281  plain pass, recorded pass
+    27  plain skip, recorded skip
+
+recording 2: 312 tests
+     2  plain fail-1, recorded fail-1
+     1  plain fail-1, recorded pass
+     2  plain pass, recorded fail-1
+   280  plain pass, recorded pass
+    27  plain skip, recorded skip
+
+passed in both runs: plain 281, recorded 281; skipped by the test itself in both: 27
+
+stop rule 3: tests that pass plain and fail recorded, of all that pass plain
+  recording 1: 1 of 282 (0.4%): e2e/TestEtcdHealthyWithTinySnapshotCatchupEntries
+  recording 2: 2 of 282 (0.7%): e2e/TestCtlV3WatchInteractivePeerTLS, e2e/TestEtcdHealthyWithTinySnapshotCatchupEntries
+
+tests that did not pass or skip alike every time
+  e2e/TestCtlV3WatchInteractivePeerTLS: recording 1 plain pass, recorded pass; recording 2 plain pass, recorded fail-1
+  e2e/TestEtcdExampleConfig: recording 1 plain fail-1, recorded fail-1; recording 2 plain fail-1, recorded fail-1
+  e2e/TestEtcdHealthyWithTinySnapshotCatchupEntries: recording 1 plain pass, recorded fail-1; recording 2 plain pass, recorded fail-1
+  e2e/TestEtcdUnixPeers: recording 1 plain fail-1, recorded fail-1; recording 2 plain fail-1, recorded fail-1
+  e2e/TestGrpcproxyAndCommonName: recording 1 plain pass, recorded pass; recording 2 plain fail-1, recorded pass
+  e2e/TestGrpcproxyAndListenCipherSuite: recording 1 plain fail-1, recorded pass; recording 2 plain pass, recorded pass
+
+warnings: 5, in 3 tests
+  recording 1  e2e/TestConnectionRejectMessage: hash /opt/reach-study/etcd/tests/e2e/etcd1.etcd/member/wal/0000000000000000-0000000000000000.wal: it changed while it was read
+  recording 1  e2e/TestSnapshotCatchupEntriesFlag: hash /opt/reach-study/etcd/tests/e2e/default.etcd/member/wal/0000000000000000-0000000000000000.wal: it changed while it was read
+  recording 2  e2e/TestBootstrapDefragFlag: hash /opt/reach-study/etcd/tests/e2e/default.etcd/member/wal/0000000000000000-0000000000000000.wal: it changed while it was read
+  recording 2  e2e/TestConnectionRejectMessage: hash /opt/reach-study/etcd/tests/e2e/etcd1.etcd/member/wal/0000000000000000-0000000000000000.wal: it changed while it was read
+  recording 2  e2e/TestSnapshotCatchupEntriesFlag: hash /opt/reach-study/etcd/tests/e2e/default.etcd/member/wal/0000000000000000-0000000000000000.wal: it changed while it was read
+
+servers that nobody recorded (address: tests)
+  10.0.0.12:2380  1: e2e/TestCtlV3MemberAddAsLearnerWithOneMemberDown
+  127.0.0.100:53  20
+  127.0.0.1:53  269
+  127.0.0.53:53  40
+  8.8.8.8:80  1: e2e/TestEtcdPeerLocalAddr
+  [::1]:53  269
+
+folders in the source tree that tests write, or read without having made them
+  tests/e2e/default.etcd
+    written by e2e/TestBootstrapDefragFlag, e2e/TestSnapshotCatchupEntriesFlag
+    read, not made, by e2e/TestBootstrapDefragFlag, e2e/TestSnapshotCatchupEntriesFlag
+  tests/e2e/etcd1.etcd
+    written by e2e/TestConnectionRejectMessage
+    read, not made, by e2e/TestConnectionRejectMessage
+
+programs still running when a test ended, the test programs apart: none

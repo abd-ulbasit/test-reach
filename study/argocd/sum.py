@@ -27,6 +27,11 @@ def rows(name, zipped):
     return out
 
 
+def gocache(r):
+    """Seconds that Go's own cache would keep. A study with several test programs has them in a column."""
+    return float(r["gocache_s"]) if "gocache_s" in r else float(r["seconds"]) * (r["gocache"] == "skip")
+
+
 sums, why, answers = rows("sums", False), rows("why", True), rows("answers", True)
 shas = [r["sha"] for r in sums]
 assert len(shas) == len(set(shas)), "a commit is there twice"
@@ -42,7 +47,7 @@ for kind in kinds + ["all"]:
         return f"{sum(f(r) for r in of) / total:.1%}"
 
     print(f"{kind:14}{len(of):8}{share(lambda r: float(r['skipped_s'])):>9}{share(lambda r: float(r['asis_s'])):>10}{share(lambda r: float(r['best_s'])):>9}{share(lambda r: float(r['skipped_s']) * (r['wholecache'] == 'skip')):>17}{share(lambda r: float(r['seconds']) * (r['skipped'] == r['tests'])):>16}"
-          f"{share(lambda r: float(r['seconds']) * (r['gocache'] == 'skip')):>18}{share(lambda r: float(r['seconds']) * (r['wholecache'] == 'skip')):>18}"
+          f"{share(gocache):>18}{share(lambda r: float(r['seconds']) * (r['wholecache'] == 'skip')):>18}"
           f"{sum(r['skipped'] == '0' for r in of):>17}{sum(r['skipped'] == r['tests'] for r in of):>13}")
 
 some = [r for r in sums if 0 < int(r["skipped"]) < int(r["tests"])]

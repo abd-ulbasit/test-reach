@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Says how much two recordings of the same Argo CD tests differ, and in what.
+"""Says how much two recordings of the same tests differ, and in what.
 
-  agree.py FOLDER     FOLDER holds agree.tsv and alone.tsv.gz, as the replay writes them
+  agree.py FOLDER [MODULE NAME]     FOLDER holds agree.tsv and alone.tsv.gz, as the replay writes them.
+                                    MODULE is the start of the project's own packages; NAME is its
+                                    name. Without them they are those of Argo CD.
 
 A thing that one recording saw and the other did not is what a third recording may also miss, so
 this is the check on "record twice and take both together".
@@ -9,6 +11,7 @@ this is the check on "record twice and take both together".
 import collections, csv, gzip, re, statistics, sys
 
 folder = sys.argv[1]
+OWN, PROJECT = sys.argv[2:4] if len(sys.argv) > 2 else ("github.com/argoproj/argo-cd/", "Argo CD")
 MADE = re.compile(r" /tmp/| /root/\.kube/cache/")  # made anew by every run, most under random names
 
 
@@ -18,8 +21,8 @@ def table(f):
 
 def module(what):
     name = what.split(" ", 1)[1].split("[")[0]
-    if name.startswith("github.com/argoproj/argo-cd/"):
-        return "Argo CD's own code"
+    if name.startswith(OWN):
+        return f"{PROJECT}'s own code"
     if re.match(r"(internal/)?runtime\b", name):
         return "Go runtime"
     if "." not in name.split("/")[0] or "/" not in name:
@@ -49,5 +52,5 @@ for name, n in count.most_common():
 
 print("\nfiles seen by one recording only (test and file pairs):")
 files = [(r["what"], int(r["tests"])) for r in alone if r["kind"] == "file"]
-print(f"  {sum(n for w, n in files if MADE.search(w)):6}  below /tmp or in the cache of kubectl")
+print(f"  {sum(n for w, n in files if MADE.search(w)):6}  below /tmp" + (" or in the cache of kubectl" if PROJECT == "Argo CD" else ""))
 print(f"  {sum(n for w, n in files if not MADE.search(w)):6}  elsewhere")
