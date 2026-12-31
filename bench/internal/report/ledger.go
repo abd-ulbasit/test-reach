@@ -63,7 +63,7 @@ func Add(path string, run_ Key, date string, results ...run.Result) error {
 		if shared == nil {
 			shared = &run.Shared{}
 		}
-		if len(r.Failed)+len(shared.Failed) > 0 {
+		if len(r.Failed) > 0 && r.NoAnswer == "" || len(shared.Failed) > 0 && shared.NoAnswer == "" {
 			s.broke[n] = true
 		}
 		if len(r.Missed)+len(shared.Missed) > 0 {

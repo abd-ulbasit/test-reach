@@ -72,9 +72,12 @@ func (s *slot) compare(raw, bin string, c change.Change, r *Result) error {
 	if s.cfg.Fake {
 		tool.Env = append(slices.Clone(tool.Env), "REACH_FAKE_CHANGE="+filepath.Join(raw, "change.json"))
 	}
-	tests, err := s.tests(bin)
-	if err != nil {
-		return err
+	tests, broken := s.tests(bin)
+	if broken != nil {
+		r.NoList = broken.Error()
+	}
+	if len(tests) == 0 {
+		return errors.New("there are no tests, so nothing can break and nothing is judged")
 	}
 	list := filepath.Join(raw, "tests.txt")
 	if err := writeNames(list, tests); err != nil {
@@ -173,10 +176,7 @@ func (s *slot) reduced(raw, bin string, c change.Change, selected map[string]boo
 	if !s.hasServers(bin) || len(suspects) == 0 || len(r.Selected) >= r.Tests {
 		return nil
 	}
-	all, err := s.tests(bin)
-	if err != nil {
-		return err
-	}
+	all, _ := s.tests(bin) // the error is in the result already
 	tests := slices.DeleteFunc(all, func(t drive.Test) bool { return !selected[t.Name] })
 	r.Reduced = true
 	for _, name := range []string{"reduced1", "reduced2"} {
@@ -224,17 +224,18 @@ func missing(failed []string, selected map[string]bool) []string {
 }
 
 // tests lists the tests of the built version. A test program that dies before it can list, as
-// after a panic at start-up, gets the tests of the base, which then fail.
-func (s *slot) tests(bin string) ([]drive.Test, error) {
-	tests, err := s.cfg.Project.List(s.tree, bin)
-	if err == nil {
+// after a panic at start-up, gets the tests of the base, which then fail. broken says why.
+func (s *slot) tests(bin string) (tests []drive.Test, broken error) {
+	tests, broken = s.cfg.Project.List(s.tree, bin)
+	if broken == nil {
 		return tests, nil
 	}
+	tests = nil
 	for _, t := range s.baseTests {
 		t.Bin = filepath.Join(bin, filepath.Base(t.Bin))
 		tests = append(tests, t)
 	}
-	return tests, nil
+	return tests, broken
 }
 
 // truth runs every test, each with servers of its own as while recording.

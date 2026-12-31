@@ -25,7 +25,7 @@ func (rep *Report) Text(w io.Writer) {
 		fmt.Fprintf(w, "\nINCOMPLETE: %d changes ended in an error\n%s\n", len(rep.Errors), strings.Join(rep.Errors, "\n"))
 	}
 	if len(rep.NoAnswers) > 0 {
-		fmt.Fprintf(w, "\nThe tool gave no answer for some changes (all tests selected, so these cannot be missed):\n  %s\n",
+		fmt.Fprintf(w, "\nThe tool gave no answer for some changes (all tests selected, so nothing can be missed, and they do not count in the rate):\n  %s\n",
 			strings.Join(rep.NoAnswers[:min(len(rep.NoAnswers), 5)], "\n  "))
 	}
 	rep.random(w)

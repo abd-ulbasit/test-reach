@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+ba9a1ec564	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+f9186f2b52	code	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+5eb2508799	code	55	9	263.2	22.5	0	0.0	skip	run	9	0	9	0		9	22.5
+3f8bae9823	library	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+a83f68be8e	library	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+4d97929be2	library	55	51	263.2	246.6	0	0.0	run	run	51	0	52	1		51	246.6
+ab4e673fc1	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+c13ecc9713	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+d79cc7ed3b	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+1993ebd759	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	build: Makefile is read by the build; unread-file: pkg/apis/api-rules/violation_exceptions.list changed, and nobody knows who reads it	0	0.0
+1c8139f9d8	code	55	11	263.2	29.8	0	0.0	run	run	11	0	12	1		11	29.8
+3390ef2935	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
