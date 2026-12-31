@@ -3,10 +3,12 @@
 
   sum.py FOLDER...     each FOLDER holds sums.tsv, why.tsv.gz and answers.tsv.gz of one part
 
-The recordings are of the newest version, and most commits are older. "as it is" is the safe lower
-end. "fitted" leaves out functions that the older version does not have. In both, a function that
-only the older version has counts as entered by every test. In "at best" it counts as entered by
-none. What a recording of the very version would say lies between "as it is" and "at best". 
+The recordings are of the newest version, and most commits are older. In "as it is" all that was
+recorded counts. "fitted" leaves out functions that the older version does not have. In both, a
+function that only the older version has counts as entered by every test. In "at best" it counts as
+entered by none. None of the three is a limit: older code may have called a function that both
+versions have, and a recording of the newest version does not show that. So each can be too high.
+How far off "fitted" is can only be measured with recordings of older versions.
 "shared servers" is "fitted" for a CI in which all these tests share servers: if one runs, all
 run. The two columns for Go's own cache are upper ends: they leave out that a file
 read by a test may have changed, and the first one would even be wrong when only a server changed.

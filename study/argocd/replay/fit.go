@@ -2,27 +2,31 @@ package main
 
 import (
 	"maps"
+	"slices"
 
 	"testreach/internal/objects"
 	"testreach/internal/record"
 	"testreach/internal/snap"
 )
 
-// The recordings are of one version, and most commits are older. Taken as they are, a test runs
-// whenever it entered a function that the older version does not have yet. That is safe, and it
-// makes the older commits look worse than they would with a recording of their own. So every
-// commit is asked three times: with the recordings as they are, and with recordings fitted to it,
-// where functions that only the older version has count as entered by all, or by nobody. What a
-// recording of that very version would say is not known. The report must give all three.
+// The recordings are of one version, and most commits are older. What a recording of the older
+// version would say is not known, so every commit is asked three times:
+//
+//   - as it is: whatever was recorded counts, also functions that the older version does not have.
+//     Those that only the older version has could not be watched, so they count as entered by every
+//     test that used the program.
+//   - fitted: the same without the functions that the older version does not have.
+//   - at best: functions that only the older version has count as entered by nobody.
+//
+// None of them is a limit. A test may have entered a function in the older version that both
+// versions have, because older code called it. No recording of another version shows that.
 
-// fit makes the recordings speak about an older version. A function that it does not have was not
-// entered then. Nobody could watch a function that it has and the recorded version has not: with
-// unwatchedRan such a function counts as entered by every test that used the program.
-func fit(recs []*record.Record, old, recorded *snap.Snapshot, unwatchedRan bool) []*record.Record {
-	unwatched := map[string][]string{}
+// unwatched counts the functions that only the older version has as entered by all.
+func unwatched(recs []*record.Record, old, recorded *snap.Snapshot) []*record.Record {
+	only := map[string][]string{}
 	for main, p := range old.Programs {
-		if now := recorded.Programs[main]; now != nil && unwatchedRan {
-			unwatched[main] = missing(p, now)
+		if now := recorded.Programs[main]; now != nil {
+			only[main] = missing(p, now)
 		}
 	}
 	out := make([]*record.Record, len(recs))
@@ -30,7 +34,22 @@ func fit(recs []*record.Record, old, recorded *snap.Snapshot, unwatchedRan bool)
 		c := *r
 		c.Programs = maps.Clone(r.Programs)
 		for id, p := range c.Programs {
-			p.NoTrap = append(having(p.NoTrap, old.Programs[p.Main]), unwatched[p.Main]...)
+			p.NoTrap = slices.Concat(p.NoTrap, only[p.Main])
+			c.Programs[id] = p
+		}
+		out[i] = &c
+	}
+	return out
+}
+
+// fit leaves out what the older version does not have: that was not entered then.
+func fit(recs []*record.Record, old *snap.Snapshot) []*record.Record {
+	out := make([]*record.Record, len(recs))
+	for i, r := range recs {
+		c := *r
+		c.Programs = maps.Clone(r.Programs)
+		for id, p := range c.Programs {
+			p.NoTrap = having(p.NoTrap, old.Programs[p.Main])
 			c.Programs[id] = p
 		}
 		c.Procs = append([]record.Proc{}, r.Procs...)

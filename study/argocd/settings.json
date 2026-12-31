@@ -23,20 +23,27 @@
   {"Path": "Dockerfile*", "Why": "images for users and for the web page; the e2e job runs plain processes"}
  ],
  "Servers": [
-  {"Addr": "*:6443", "Key": "k3s", "Files": [], "Why": "the Kubernetes API server. Its version is part of the build description, each recording starts from the same empty cluster, and what the tests put into it comes from recorded programs"},
-  {"Addr": "*:53", "Key": "machine", "Files": [], "Why": "name lookups; no name in them comes from the source tree of Argo CD without a recorded program asking for it"},
+  {"Addr": "127.0.0.1:6443", "Key": "k3s", "Files": [], "Why": "the Kubernetes API server. Its version is part of the build description, and what the tests put into it comes from recorded programs. It is started once for each job and not emptied between the tests: what an earlier test left there is what the reason under Isolated speaks for"},
+  {"Addr": "127.0.0.1:53", "Key": "machine", "Files": [], "Why": "name lookups; no name in them comes from the source tree of Argo CD without a recorded program asking for it"},
+  {"Addr": "\\[::1]:53", "Key": "machine", "Files": [], "Why": "as above"},
+  {"Addr": "127.0.0.53:53", "Key": "machine", "Files": [], "Why": "as above"},
   {"Addr": "/dev/log", "Key": "machine", "Files": [], "Why": "the system log: written to, never read"},
   {"Addr": "/run/dbus/system_bus_socket", "Key": "machine", "Files": [], "Why": "sshd tells the login service of the machine image about a session"},
   {"Addr": "/run/systemd/userdb/*", "Key": "machine", "Files": [], "Why": "looks up users of the machine image"},
-  {"Addr": "*:2222", "Key": "machine", "Files": [], "Why": "sshd and ssh ask the C library for an address. To sort the addresses it opens a UDP socket towards each and sends nothing (seen with strace). The server that listens on this port is recorded, and a TCP connection to it does not need this entry"}
+  {"Addr": "0.0.0.0:2222", "Key": "machine", "Files": [], "Why": "sshd and ssh ask the C library for an address. To sort the addresses it opens a UDP socket towards each and sends nothing (seen with strace). The server that listens on this port is recorded, and a TCP connection to it does not need this entry"},
+  {"Addr": "\\[::]:2222", "Key": "machine", "Files": [], "Why": "as above"},
+  {"Addr": "127.0.0.1:2222", "Key": "machine", "Files": [], "Why": "as above"},
+  {"Addr": "\\[::1]:2222", "Key": "machine", "Files": [], "Why": "as above"}
  ],
- "Outside": "every version runs in one container image, whose digest is part of the build description",
+ "Outside": "an assumption of this study, not something it checked: every version runs on the same machine image with the same tools (run/setup.sh), so that only the source tree differs. The recordings run on GitHub's own machines, whose image changes now and then; the file machine in each recording says which one it was. In real use the digest of the image has to be part of the build description",
  "Ignore": [
-  {"Row": "file", "What": ".git/**", "Why": "git config --file, started in a folder of the source tree, looks whether that is a repository. It then reads the file it was told to. The current commit is in .git, so without this no commit could ever skip a test"},
-  {"Row": "unknown", "What": ".git/**", "Why": "as above"},
+  {"Row": "file", "What": ".git/commondir", "Why": "git config --file, started in a folder of the source tree, looks at these five paths to see whether that is a repository. It then reads the file it was told to. Nobody else looks into .git in the recordings (who.py). The current commit is in .git, so without this no commit could ever skip a test"},
   {"Row": "unknown", "What": ".git was read*", "Why": "as above"},
-  {"Row": "file", "What": "the program github.com/argoproj/argo-cd/v3/cmd, read as a file", "Why": "protobuf-go hashes its own program file when it starts (internal/detrand) and lets the hash decide about a random space in its text output and the order of two fields, so that nobody relies on either. Every new build may differ there, whatever was changed. Nobody else in the recorded version looks into that file: results/argocd/own-program.txt lists the code that knows where it is, and all of it uses only the path or the name"},
-  {"Row": "file", "What": "the program github.com/argoproj/argo-cd/v3/test/e2e.test, read as a file", "Why": "as above"},
+  {"Row": "unknown", "What": ".git/HEAD was read*", "Why": "as above"},
+  {"Row": "unknown", "What": ".git/objects was read*", "Why": "as above"},
+  {"Row": "unknown", "What": ".git/refs was read*", "Why": "as above"},
+  {"Row": "file", "What": "the program github.com/argoproj/argo-cd/v3/cmd, read as a file by itself", "Why": "protobuf-go hashes its own program file when it starts (internal/detrand) and lets the hash decide about a random space in its text output and the order of two fields, so that nobody relies on either. Every new build may differ there, whatever was changed. The other code in the two programs that knows where the file is uses only its path or its name (results/argocd/own-program.txt). Another program that reads the file is not excused"},
+  {"Row": "file", "What": "the program github.com/argoproj/argo-cd/v3/test/e2e.test, read as a file by itself", "Why": "as above"},
   {"Row": "unknown", "What": "dist was read*", "Why": "kubectl lists the folders in PATH to find its plugins. dist holds the programs under test, which every version builds under the same names; the programs themselves are compared"}
  ],
  "Isolated": "the study asks what single tests could be skipped if each one got fresh servers, Redis included, as in these recordings (run/record-one.sh). The cluster stays the same one: Argo CD's tests delete what earlier ones made there before they begin (EnsureCleanState). Argo CD's own CI shares servers within each parallel job; for that, sum.py gives the column 'shared servers', where all of the tests run if one does",

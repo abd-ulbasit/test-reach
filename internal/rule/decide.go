@@ -109,7 +109,7 @@ func (d *decider) reasons(t *touched) []Reason {
 	r = append(r, d.sourceReasons(t)...)
 	r = append(r, d.ignoredReasons(t)...)
 	r = append(r, d.programReasons(t)...)
-	r = append(r, d.selfReadReasons(t)...)
+	r = append(r, d.asFileReasons(t)...)
 	r = append(r, d.fileReasons(t)...)
 	r = append(r, d.envReasons(t)...)
 	return append(r, d.connReasons(t)...)

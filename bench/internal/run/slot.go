@@ -209,10 +209,10 @@ func (s *slot) record(dir string, n int) error {
 	if err := writeJSON(specFile, spec); err != nil {
 		return err
 	}
-	// Not the folder of the programs under test: a program can read its own file.
-	ignore := []string{s.cfg.Self, "/proc", "/sys", s.cfg.GoEnv["GOCACHE"]}
+	// Nothing is left out. What the recorder does not see, the rule has to run or the settings have
+	// to speak for, and then the change that a trap is about is not what gets judged.
 	command := []string{s.cfg.Self, "drive", specFile}
-	if err := s.cfg.Tool.Record(dir, s.tree, ignore, command, s.env(change.Change{})); err != nil {
+	if err := s.cfg.Tool.Record(dir, s.tree, command, s.env(change.Change{})); err != nil {
 		return err
 	}
 	return recordedPassed(spec.Out)
