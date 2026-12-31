@@ -1,0 +1,42 @@
+# Changes one small thing at a time in the code that decides, and runs the tests. A change that no
+# test notices is listed. The rule itself is also part of "check"; this is for the parts whose
+# tests compile programs and so take long.
+name: mutate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  GOTOOLCHAIN: local
+jobs:
+  part:
+    name: ${{ matrix.part.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - {name: rule, args: '-pkg internal/rule'}
+          - {name: objects-diff, args: "-pkg internal/objects -files diff.go,query.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'"}
+          - {name: objects-link, args: "-pkg internal/objects -files program.go,link.go,linker.go -run 'Compare|Reach|Callers|Load|SplitEdge|ParseLinker|SplitLinkFlags|Stripped|Fingerprint'"}
+          - {name: snap, args: "-pkg internal/snap -files report.go,tree.go -run 'Report|ExecutableBit|Tree|EditWhileCompiling'"}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: mutate
+        run: eval "go run scripts/mutate.go $ARGS" 2>&1 | tee "$RUNNER_TEMP/mutation.txt"
+        shell: bash
+        env:
+          ARGS: ${{ matrix.part.args }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mutation-${{ matrix.part.name }}
+          path: ${{ runner.temp }}/mutation.txt
+          retention-days: 30

@@ -1,0 +1,79 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"testreach/internal/rule"
+)
+
+// answers is what was said about one commit: with both recordings fitted to it, with both as they
+// are, with each fitted one alone, and by the two caches.
+type answers struct {
+	both       *rule.Plan
+	asIs, a, b map[string]bool // whether a test runs
+	gos, whole bool            // whether everything is skipped
+}
+
+func index(p *rule.Plan) map[string]bool {
+	runs := map[string]bool{}
+	for _, d := range p.Tests {
+		runs[d.Test] = d.Run
+	}
+	return runs
+}
+
+// tally counts what one commit skips.
+type tally struct {
+	tests, skipped int
+	seconds, saved float64
+	asIs           int
+	asIsSaved      float64
+	a, refusedByB  int
+	b, refusedByA  int
+}
+
+func (s *study) write(c commit, q answers) {
+	var t tally
+	for _, d := range q.both.Tests {
+		seconds, known := s.seconds[d.Test]
+		if !known {
+			continue // it does not pass without the recorder either
+		}
+		t.tests, t.seconds = t.tests+1, t.seconds+seconds
+		if !d.Run {
+			t.skipped, t.saved = t.skipped+1, t.saved+seconds
+		}
+		if !q.asIs[d.Test] {
+			t.asIs, t.asIsSaved = t.asIs+1, t.asIsSaved+seconds
+		}
+		if !q.a[d.Test] {
+			t.a++
+			if q.b[d.Test] {
+				t.refusedByB++
+			}
+		}
+		if !q.b[d.Test] {
+			t.b++
+			if q.a[d.Test] {
+				t.refusedByA++
+			}
+		}
+		row, what := "", ""
+		if len(d.Reasons) > 0 {
+			row, what = string(d.Reasons[0].Row), d.Reasons[0].What
+		}
+		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(q.asIs[d.Test]), word(q.a[d.Test]), word(q.b[d.Test]), len(d.Reasons), row, oneLine(what))
+	}
+	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
+		t.asIs, t.asIsSaved, word(!q.gos), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")))
+}
+
+func word(run bool) string {
+	if run {
+		return "run"
+	}
+	return "skip"
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

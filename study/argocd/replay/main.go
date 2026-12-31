@@ -5,7 +5,8 @@
 // rule 2), and what makes tests run. If it were wrong, the decision to go on or to stop would be
 // wrong, so it writes every single answer into a file and not only the sums.
 //
-// The recordings are of one version, and the commits are others. That is allowed in a study only.
+// The recordings are of one version, and the commits are others, see fit.go. That is allowed in a
+// study only.
 package main
 
 import (
@@ -14,6 +15,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,6 +35,7 @@ type study struct {
 	sums     *bufio.Writer
 	answers  *bufio.Writer
 	snapshot map[string]*snap.Snapshot // the last two that were read
+	recorded *snap.Snapshot            // the version that was recorded
 	dir      string
 }
 
@@ -43,22 +46,26 @@ func main() {
 	recB := flag.String("b", "", "folder with the recordings of the second run")
 	config := flag.String("config", "study/argocd/settings.json", "settings of the rule")
 	times := flag.String("times", "", "file with test and seconds without the recorder")
+	recorded := flag.String("recorded", "6a942ce03a2852b6a7e6e5bee19d1523464dcc43", "the version that was recorded")
 	part := flag.String("part", "1/1", "which part of the commits")
 	out := flag.String("o", "", "folder for sums.tsv and answers.tsv")
 	flag.Parse()
-	if err := run(*commits, *snaps, *recA, *recB, *config, *times, *part, *out); err != nil {
+	if err := run(*commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "replay:", err)
 		os.Exit(1)
 	}
 }
 
-func run(commits, snaps, recA, recB, config, times, part, out string) error {
+func run(commits, snaps, recA, recB, config, times, recorded, part, out string) error {
 	list, err := readCommits(commits, part)
 	if err != nil {
 		return err
 	}
 	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}}
 	if err := s.load(recA, recB, config, times); err != nil {
+		return err
+	}
+	if s.recorded, err = snap.Load(filepath.Join(snaps, recorded+".snap")); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(out, 0o755); err != nil {
@@ -73,8 +80,8 @@ func run(commits, snaps, recA, recB, config, times, part, out string) error {
 		return err
 	}
 	s.sums, s.answers = bufio.NewWriter(sums), bufio.NewWriter(answers)
-	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything")
-	fmt.Fprintln(s.answers, "sha\ttest\tboth\ta\tb\treasons\trow\twhat")
+	fmt.Fprintln(s.sums, "sha\tkind\ttests\tskipped\tseconds\tskipped_s\tasis\tasis_s\tgocache\twholecache\tskipped_a\trefused_by_b\tskipped_b\trefused_by_a\teverything")
+	fmt.Fprintln(s.answers, "sha\ttest\tboth\tasis\ta\tb\treasons\trow\twhat")
 	for _, c := range list {
 		start := time.Now()
 		if err := s.commit(c); err != nil {
@@ -149,85 +156,32 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	both, err := s.decide(old, now, 2, append(append([]*record.Record{}, s.a...), s.b...))
-	if err != nil {
-		return err
+	a, b := fit(s.a, old, s.recorded), fit(s.b, old, s.recorded)
+	var plans [4]*rule.Plan
+	for i, q := range []struct {
+		recordings int
+		recs       []*record.Record
+	}{{2, slices.Concat(a, b)}, {2, slices.Concat(s.a, s.b)}, {1, a}, {1, b}} {
+		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
+			return err
+		}
 	}
-	a, err := s.decide(old, now, 1, s.a)
-	if err != nil {
-		return err
+	if old.Programs[testProgram] == nil || s.recorded.Programs[testProgram] == nil {
+		return fmt.Errorf("the snapshots do not have the program %s", testProgram)
 	}
-	b, err := s.decide(old, now, 1, s.b)
-	if err != nil {
-		return err
-	}
-	s.write(c, both, index(a), index(b))
+	gos, whole := caches(old, now, testProgram)
+	s.write(c, answers{both: plans[0], asIs: index(plans[1]), a: index(plans[2]), b: index(plans[3]), gos: gos, whole: whole})
 	return nil
 }
+
+// testProgram is the program that holds the tests.
+const testProgram = "github.com/argoproj/argo-cd/v3/test/e2e.test"
 
 func (s *study) decide(old, now *snap.Snapshot, recordings int, recs []*record.Record) (*rule.Plan, error) {
 	config := *s.config
 	config.MinRecordings = recordings
 	return rule.Decide(&rule.Input{Old: old, New: now, Records: recs, Config: &config, Tests: s.tests, OtherBuild: true})
 }
-
-func index(p *rule.Plan) map[string]bool {
-	runs := map[string]bool{}
-	for _, d := range p.Tests {
-		runs[d.Test] = d.Run
-	}
-	return runs
-}
-
-// tally counts what one commit skips.
-type tally struct {
-	tests, skipped int
-	seconds, saved float64
-	a, refusedByB  int
-	b, refusedByA  int
-}
-
-func (s *study) write(c commit, both *rule.Plan, a, b map[string]bool) {
-	var t tally
-	for _, d := range both.Tests {
-		seconds, known := s.seconds[d.Test]
-		if !known {
-			continue // it does not pass without the recorder either
-		}
-		t.tests, t.seconds = t.tests+1, t.seconds+seconds
-		if !d.Run {
-			t.skipped, t.saved = t.skipped+1, t.saved+seconds
-		}
-		if !a[d.Test] {
-			t.a++
-			if b[d.Test] {
-				t.refusedByB++
-			}
-		}
-		if !b[d.Test] {
-			t.b++
-			if a[d.Test] {
-				t.refusedByA++
-			}
-		}
-		row, what := "", ""
-		if len(d.Reasons) > 0 {
-			row, what = string(d.Reasons[0].Row), d.Reasons[0].What
-		}
-		fmt.Fprintf(s.answers, "%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n", c.sha[:10], d.Test, word(d.Run), word(a[d.Test]), word(b[d.Test]), len(d.Reasons), row, oneLine(what))
-	}
-	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%d\t%d\t%d\t%s\n", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
-		t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(both.Everything, "; ")))
-}
-
-func word(run bool) string {
-	if run {
-		return "run"
-	}
-	return "skip"
-}
-
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // version reads a snapshot. Neighbouring commits share one, so the last two are kept.
 func (s *study) version(sha string) (*snap.Snapshot, error) {

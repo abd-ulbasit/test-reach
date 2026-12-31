@@ -10,8 +10,8 @@ import (
 )
 
 func TestSums(t *testing.T) {
-	var sums, answers bytes.Buffer
-	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&answers), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}}
+	var sums, each bytes.Buffer
+	s := &study{sums: bufio.NewWriter(&sums), answers: bufio.NewWriter(&each), seconds: map[string]float64{"T1": 10, "T2": 20, "T3": 30, "T4": 40}}
 	both := &rule.Plan{Tests: []rule.Decision{
 		{Test: "T1"},
 		{Test: "T2", Run: true, Reasons: []rule.Reason{{Row: rule.RowFunc, What: "a\tb"}, {Row: rule.RowData, What: "c"}}},
@@ -19,16 +19,17 @@ func TestSums(t *testing.T) {
 		{Test: "T4"},
 		{Test: "Broken"}, // no time: it does not pass normally, so it counts nowhere
 	}}
-	a := map[string]bool{"T2": true}             // the first recording alone skips T1, T3, T4
-	b := map[string]bool{"T2": true, "T3": true} // the second one refuses T3
-	s.write(commit{sha: "0123456789abcdef", kind: "code"}, both, a, b)
+	a := map[string]bool{"T2": true}                            // the first recording alone skips T1, T3, T4
+	b := map[string]bool{"T2": true, "T3": true}                // the second one refuses T3
+	asIs := map[string]bool{"T1": true, "T2": true, "T3": true} // unfitted, only T4 is skipped
+	s.write(commit{sha: "0123456789abcdef", kind: "code"}, answers{both: both, asIs: asIs, a: a, b: b, gos: true})
 	s.sums.Flush()
 	s.answers.Flush()
-	if got, want := sums.String(), "0123456789\tcode\t4\t2\t100.0\t50.0\t3\t1\t2\t0\t\n"; got != want {
+	if got, want := sums.String(), "0123456789\tcode\t4\t2\t100.0\t50.0\t1\t40.0\tskip\trun\t3\t1\t2\t0\t\n"; got != want {
 		t.Errorf("sums\n%q, want\n%q", got, want)
 	}
-	if want := "0123456789\tT2\trun\trun\trun\t2\tfunction\ta b\n"; !bytes.Contains(answers.Bytes(), []byte(want)) || bytes.Contains(answers.Bytes(), []byte("Broken")) {
-		t.Errorf("answers:\n%s", answers.String())
+	if want := "0123456789\tT2\trun\trun\trun\trun\t2\tfunction\ta b\n"; !bytes.Contains(each.Bytes(), []byte(want)) || bytes.Contains(each.Bytes(), []byte("Broken")) {
+		t.Errorf("answers:\n%s", each.String())
 	}
 }
 
