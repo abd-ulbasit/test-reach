@@ -92,6 +92,7 @@ jobs:
         env:
           ORDERS: ${{ inputs.orders }}
           RECORDED: ${{ inputs.recorded }}
+          GOMEMLIMIT: 13GiB
           COMMITS: ${{ inputs.commits }}
           PART: ${{ matrix.part }}/${{ inputs.of }}
           SNAPS: ${{ inputs.snapshots && 'snaps' || '' }}
