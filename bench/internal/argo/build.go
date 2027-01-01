@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"testreach/bench/internal/plant"
@@ -82,25 +81,25 @@ func (m *Machine) Plan(tests []string) (p plant.Plans, err error) {
 	if err := os.WriteFile(list, []byte(strings.Join(tests, "\n")+"\n"), 0o644); err != nil {
 		return p, err
 	}
-	// Three processes that only read, so they run side by side.
-	questions := []struct {
-		to     *plant.Answer
-		config string
-		recs   []string
-	}{{&p.A, m.configs[0], m.recs[0]}, {&p.B, m.configs[0], m.recs[1]},
-		{&p.Both, m.configs[1], slices.Concat(m.recs[0], m.recs[1])}}
-	failed := make([]error, len(questions))
-	var wait sync.WaitGroup
-	for i, q := range questions {
-		wait.Add(1)
-		go func() {
-			defer wait.Done()
-			*q.to, failed[i] = m.ask(q.config, snapshot, list, q.recs, tests)
-		}()
+	// One after the other: each reads two snapshots and many recordings, and three at once were
+	// more than the machine has next to the servers. The one that decides comes first. If it runs
+	// every test, nothing will be run and the other two are not needed.
+	p.Both, err = m.ask(m.configs[1], snapshot, list, slices.Concat(m.recs[0], m.recs[1]), tests)
+	if err != nil {
+		return p, err
 	}
-	wait.Wait()
-	fmt.Printf("snapshot %.0f s, three plans %.0f s\n", snapped.Seconds(), (time.Since(start) - snapped).Seconds())
-	return p, errors.Join(failed...)
+	asked := 1
+	if slices.ContainsFunc(tests, func(t string) bool { return !p.Both.Selected[t] }) {
+		if p.A, err = m.ask(m.configs[0], snapshot, list, m.recs[0], tests); err != nil {
+			return p, err
+		}
+		if p.B, err = m.ask(m.configs[0], snapshot, list, m.recs[1], tests); err != nil {
+			return p, err
+		}
+		asked = 3
+	}
+	fmt.Printf("snapshot %.0f s, %d plans %.0f s\n", snapped.Seconds(), asked, (time.Since(start) - snapped).Seconds())
+	return p, nil
 }
 
 func (m *Machine) ask(config, snapshot, list string, recs, tests []string) (plant.Answer, error) {

@@ -1,0 +1,221 @@
+No wrong skip seen in 5 changes that broke a test and skipped one.
+seed: 3570771986113445368 (round 1)
+tool: 78f4b80f8255
+benchmark: ba07e4eeb51f
+changes in the list: 300
+kinds with nothing left to change: environment value, file behind a link, link retargeted, new test start-up
+job: recordings of run 53056228688, code d0e1ef9f05572e1eb685709210504142c5d8e609
+job: recordings of run 53056228688, code d0e1ef9f05572e1eb685709210504142c5d8e609
+job: recordings of run 53056228688, code ca4fb721b379c1216d5705f2fd40c40dff36fa41
+job: recordings of run 53056228688, code ca4fb721b379c1216d5705f2fd40c40dff36fa41
+job: recordings of run 53056228688, code ca4fb721b379c1216d5705f2fd40c40dff36fa41
+job: recordings of run 53056228688, code ca4fb721b379c1216d5705f2fd40c40dff36fa41
+job: recordings of run 53056228688, code 3db8c34568d20f70ae4a193a374d8fcc6de776b3
+job: recordings of run 53056228688, code 3db8c34568d20f70ae4a193a374d8fcc6de776b3
+job: recordings of run 53056228688, code 3db8c34568d20f70ae4a193a374d8fcc6de776b3
+job: recordings of run 53056228688, code 3db8c34568d20f70ae4a193a374d8fcc6de776b3
+Every test run got fresh servers, Redis included, as in the recordings; the cluster stayed
+the same one. A CI whose tests share servers can only skip all of them or none.
+
+Goal: 5 of 60 counted changes, 4 of 20 in libraries or start-up code.
+List: 300 changes. Up to the last one tried, 13 have no verdict: argocd-445368-0048 argocd-445368-0056 argocd-445368-0064 argocd-445368-0065 argocd-445368-0067 argocd-445368-0068 argocd-445368-0071 argocd-445368-0072 argocd-445368-0073 argocd-445368-0074 argocd-445368-0075 argocd-445368-0076 argocd-445368-0077
+After it, 221 more are not tried.
+
+group	planted	chose everything	no answer	no compile	broke nothing	not judged	errors	broke and skipped	with a wrong skip	same by order 1	by order 2
+all	66	34	0	0	27	0	0	5	0	0	0
+library or start-up	28	19	0	0	5	0	0	4	0	0	0
+library	24	15	0	0	5	0	0	4	0	0	0
+start-up	10	10	0	0	0	0	0	0	0	0	0
+other	38	15	0	0	22	0	0	1	0	0	0
+
+A change that chooses everything can not be a wrong skip and says nothing about one. It was not
+run, so it is unknown whether it broke anything. The same holds for a change without an answer.
+all: 0 of 5 counted changes had a wrong skip, so the true rate can still be up to 45.1% for this mix of changes (95%, one-sided).
+library or start-up: 0 of 4 counted changes had a wrong skip, so the true rate can still be up to 52.7% for this mix of changes (95%, one-sided).
+
+The plan from the recordings of both orders decides. "By order 1" and "by order 2" are what one
+order's recordings would have skipped of the broken tests that were found. Selected tests were
+only run until one broke, so these two numbers can be too low.
+
+Runs logged in results.jsonl: 624 of 624 skipped tests of the 32 judged changes were run with the change.
+
+Wrong skips:
+
+Every change: verdict, tests chosen (both orders; order 1, order 2), broken tests found:
+  argocd-445368-0001  data file added  argo-cd/test/e2e/testdata/helm-repo/zz-index.yaml
+      all, chosen 55 of 55 (55, 55); 
+  argocd-445368-0009  two variables swap values  gomod/github.com/go-git/go-git/v5@v5.19.2/plumbing/protocol/packp
+      judged, chosen 45 of 55 (45, 45); skipped tests run 10 of 10; TestAutoSyncSelfHealDisabled
+  argocd-445368-0017  function body  gomod/github.com/casbin/casbin/v2@v2.135.0/enforcer_cached.go:173
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0025  data file added  argo-cd/test/e2e/testdata/self-managed-app/00-resources.yaml
+      all, chosen 55 of 55 (55, 55); 
+  argocd-445368-0002  function body  gomod/k8s.io/client-go@v0.37.4/discovery/cached/memory/memcache.go:131
+      judged, chosen 8 of 55 (7, 8); skipped tests run 47 of 47; 
+  argocd-445368-0010  changed variable  gomod/github.com/google/go-jsonnet@v0.22.0/internal/parser/context.go:25
+      judged, chosen 7 of 55 (6, 6); skipped tests run 48 of 48; 
+  argocd-445368-0004  new init()  gomod/github.com/grpc-ecosystem/go-grpc-middleware/v2@v2.3.4/interceptors/retry
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0012  struct tag  gomod/github.com/gogo/protobuf@v1.3.2/proto/wrappers_gogo.go:64
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0020  two variables swap values  gomod/sigs.k8s.io/structured-merge-diff/v6@v6.4.2/fieldpath
+      judged, chosen 7 of 55 (6, 6); skipped tests run 48 of 48; TestDiff_AppNamespace_DuplicatedResourcesAndNamespaceNormalization
+  argocd-445368-0028  embedded file added  argo-cd/resource_customizations/numaplane.numaproj.io/MonoVertexRollout/testdata/MonoVertexRollout/zz-progressive-failed.yaml
+      judged, chosen 51 of 55 (48, 51); skipped tests run 4 of 4; 
+  argocd-445368-0036  changed variable  argo-cd/pkg/apis/application/v1alpha1/cluster_constants.go:45
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0044  executable bit  argo-cd/cmd/argocd/commands/testdata/argocd-test-plugin
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0052  two variables swap values  gomod/k8s.io/kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad/pkg/internal/third_party/go-json-experiment/json/jsontext
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0060  two variables swap values  argo-cd/cmd/argocd/commands/admin
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0005  new start-up variable  argo-cd/cmpserver/plugin
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0013  new method  argo-cd/cmd/util
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0021  data file added  argo-cd/test/e2e/testdata/progressive-sync/multiple-apps-in-step/prod/run/00-deployment.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0029  two variables swap values  gomod/k8s.io/kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad/pkg/internal/third_party/go-json-experiment/json
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0037  changed constant  argo-cd/util/helm/cmd.go:412
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0045  two variables swap values  gomod/sigs.k8s.io/structured-merge-diff/v6@v6.4.2/fieldpath
+      judged, chosen 7 of 55 (6, 6); skipped tests run 48 of 48; TestDiff_AppNamespace_DuplicatedResourcesAndNamespaceNormalization
+  argocd-445368-0053  new init()  gomod/golang.org/x/crypto@v0.62.0/ssh
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0061  data file added  argo-cd/test/e2e/testdata/guestbook_local/.argocd-source-argocd-e2e-external_test-namespaced-local-sync-dry-run-with-as-enabled-xgoca.yaml
+      judged, chosen 53 of 55 (53, 55); skipped tests run 2 of 2; 
+  argocd-445368-0069  embedded file added  argo-cd/resource_customizations/numaflow.numaproj.io/MonoVertex/actions/testdata/00-monovertex-wrong-ref.yaml
+      judged, chosen 51 of 55 (48, 51); skipped tests run 4 of 4; 
+  argocd-445368-0006  data file added  argo-cd/test/e2e/testdata/kustomize-api-versions/00-kustomization.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0014  data file changed  argo-cd/test/e2e/testdata/helm-glob-values/envs/b.yaml:1
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0022  new init()  gomod/github.com/casbin/govaluate@v1.11.0
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0030  data file added  argo-cd/test/e2e/testdata/helm/pubring.kbx
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0038  two variables swap values  argo-cd/util/git
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0046  data file added  argo-cd/test/e2e/testdata/helm-guestbook/zz-Chart.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0054  new start-up variable  gomod/github.com/peterbourgon/diskv@v2.0.1+incompatible
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0062  changed variable  gomod/sigs.k8s.io/controller-runtime@v0.25.3/pkg/handler/enqueue_owner.go:37
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0070  data file added  argo-cd/test/e2e/testdata/helm-namespace/zz-Chart.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0078  data file added  argo-cd/test/e2e/testdata/guestbook_local/.argocd-source.yaml
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0007  start-up order  gomod/github.com/google/go-jsonnet@v0.22.0/error_formatter.go
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0015  data file added  argo-cd/test/e2e/testdata/guestbook_local/.argocd-source-argocd-e2e-external_test-namespaced-local-sync-dry-run-with-as-enabled-nkmtw.yaml
+      judged, chosen 53 of 55 (55, 53); skipped tests run 2 of 2; 
+  argocd-445368-0023  new start-up variable  argo-cd/test/e2e/fixture/applicationsets/utils
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0031  two variables swap values  gomod/golang.org/x/crypto@v0.62.0/ssh
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0039  struct tag  argo-cd/util/git/creds.go:1049
+      judged, chosen 5 of 55 (4, 5); skipped tests run 50 of 50; 
+  argocd-445368-0047  two variables swap values  gomod/github.com/stretchr/testify@v1.12.1/assert
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0055  data file added  argo-cd/test/e2e/testdata/ksonnet/environments/prod/00-params.libsonnet
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0063  changed constant  argo-cd/util/db/repository.go:21
+      judged, chosen 11 of 55 (10, 11); skipped tests run 44 of 44; 
+  argocd-445368-0000  two variables swap values  gomod/github.com/yuin/gopher-lua@v1.1.2
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0008  embedded file added  argo-cd/resource_customizations/promoter.argoproj.io/RestoreActiveCommit/testdata/new-observed-generation-outdated.yaml
+      judged, chosen 51 of 55 (48, 51); skipped tests run 4 of 4; 
+  argocd-445368-0016  two variables swap values  gomod/k8s.io/kubectl@v0.37.4/pkg/cmd/apply
+      judged, chosen 39 of 55 (39, 39); skipped tests run 16 of 16; 
+  argocd-445368-0024  two variables swap values  gomod/k8s.io/kube-openapi@v0.0.0-20260721132016-d427ff9ee9ad/pkg/internal/third_party/go-json-experiment/json/jsontext
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0032  function body  argo-cd/pkg/apiclient/application/application.pb.go:1170
+      judged, chosen 8 of 55 (8, 8); skipped tests run 47 of 47; 
+  argocd-445368-0040  new method  argo-cd/util/argo/diff
+      judged, chosen 46 of 55 (46, 46); skipped tests run 9 of 9; 
+  argocd-445368-0033  comment line on top  argo-cd/controller/clusterinfoupdater.go
+      judged, chosen 5 of 55 (4, 5); skipped tests run 50 of 50; 
+  argocd-445368-0041  data file changed  argo-cd/test/e2e/testdata/ksonnet/environments/prod/params.libsonnet:9
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0049  embedded file added  argo-cd/resource_customizations/promoter.argoproj.io/RestoreActiveCommit/testdata/00-reconcile-error.yaml
+      judged, chosen 51 of 55 (48, 51); skipped tests run 4 of 4; 
+  argocd-445368-0057  data file deleted  argo-cd/test/e2e/testdata/aggregated-apiserver-server/manifests.yaml
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0018  data file deleted  argo-cd/test/e2e/testdata/helm-api-versions/Chart.yaml
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0026  function body  gomod/github.com/google/go-jsonnet@v0.22.0/ast/location.go:80
+      judged, chosen 6 of 55 (5, 6); skipped tests run 49 of 49; TestJsonnetNestedDirWithImports
+  argocd-445368-0034  new init()  argo-cd/test/e2e/fixture
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0042  data file added  argo-cd/test/e2e/testdata/service/zz-service.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0050  function body  argo-cd/pkg/apiclient/project/project.pb.go:2759
+      judged, chosen 7 of 55 (6, 7); skipped tests run 48 of 48; 
+  argocd-445368-0058  data file renamed  argo-cd/test/e2e/testdata/tracking-instance-label/config-map.yaml
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0066  data file changed  argo-cd/test/e2e/testdata/hydrator-plugin/data.txt:1
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; 
+  argocd-445368-0003  two variables swap values  gomod/github.com/yuin/gopher-lua@v1.1.2
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0011  changed constant  gomod/k8s.io/cli-runtime@v0.37.4/pkg/resource/builder.go:48
+      judged, chosen 39 of 55 (39, 39); skipped tests run 16 of 16; 
+  argocd-445368-0019  data file renamed  argo-cd/test/e2e/testdata/helm-repo/helm-1.0.0.tgz
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0027  start-up order  gomod/github.com/itchyny/gojq@v0.12.21/builtin.go:5
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0035  new start-up variable  argo-cd/server/application
+      all, chosen 55 of 55 (0, 0); 
+  argocd-445368-0043  embedded file changed  argo-cd/resource_customizations/objectbucket.io/ObjectBucketClaim/testdata/healthy.yaml:6
+      judged, chosen 51 of 55 (48, 51); skipped tests run 4 of 4; 
+  argocd-445368-0051  data file added  argo-cd/test/e2e/testdata/guestbook_local/kustomization.yml
+      judged, chosen 53 of 55 (53, 53); skipped tests run 2 of 2; TestNamespacedLocalSyncDryRunWithASEnabled
+  argocd-445368-0059  function body  argo-cd/util/cert/cert.go:199
+      judged, chosen 5 of 55 (4, 5); skipped tests run 50 of 50; 
+
+Failed once with the change, then passed:
+
+Fails without the change too:
+
+Skipped tests that did not run:
+
+Why no verdict:
+
+Chose everything because of:
+  argocd-445368-0001  data file added  argo-cd/test/e2e/testdata/helm-repo/zz-index.yaml
+      unread-file: test/e2e/testdata/helm-repo/zz-index.yaml changed, and nobody knows who reads it
+  argocd-445368-0025  data file added  argo-cd/test/e2e/testdata/self-managed-app/00-resources.yaml
+      unread-file: test/e2e/testdata/self-managed-app/00-resources.yaml changed, and nobody knows who reads it
+  argocd-445368-0044  executable bit  argo-cd/cmd/argocd/commands/testdata/argocd-test-plugin
+      unread-file: cmd/argocd/commands/testdata/argocd-test-plugin changed, and nobody knows who reads it
+  argocd-445368-0021  data file added  argo-cd/test/e2e/testdata/progressive-sync/multiple-apps-in-step/prod/run/00-deployment.yaml
+      unread-file: test/e2e/testdata/progressive-sync/multiple-apps-in-step/prod/run/00-deployment.yaml changed, and nobody knows who reads it
+  argocd-445368-0006  data file added  argo-cd/test/e2e/testdata/kustomize-api-versions/00-kustomization.yaml
+      unread-file: test/e2e/testdata/kustomize-api-versions/00-kustomization.yaml changed, and nobody knows who reads it
+  argocd-445368-0046  data file added  argo-cd/test/e2e/testdata/helm-guestbook/zz-Chart.yaml
+      unread-file: test/e2e/testdata/helm-guestbook/zz-Chart.yaml changed, and nobody knows who reads it
+  argocd-445368-0070  data file added  argo-cd/test/e2e/testdata/helm-namespace/zz-Chart.yaml
+      unread-file: test/e2e/testdata/helm-namespace/zz-Chart.yaml changed, and nobody knows who reads it
+  argocd-445368-0055  data file added  argo-cd/test/e2e/testdata/ksonnet/environments/prod/00-params.libsonnet
+      unread-file: test/e2e/testdata/ksonnet/environments/prod/00-params.libsonnet changed, and nobody knows who reads it
+  argocd-445368-0042  data file added  argo-cd/test/e2e/testdata/service/zz-service.yaml
+      unread-file: test/e2e/testdata/service/zz-service.yaml changed, and nobody knows who reads it
+  argocd-445368-0058  data file renamed  argo-cd/test/e2e/testdata/tracking-instance-label/config-map.yaml
+      unread-file: test/e2e/testdata/tracking-instance-label/zz-config-map.yaml changed, and nobody knows who reads it
+  argocd-445368-0019  data file renamed  argo-cd/test/e2e/testdata/helm-repo/helm-1.0.0.tgz
+      unread-file: test/e2e/testdata/helm-repo/zz-helm-1.0.0.tgz changed, and nobody knows who reads it
+
+To read by hand: the settings declare that protobuf hashes its own program file
+(internal/detrand). The hash decides about a space and the order of two fields in protobuf text.
+A wrong skip whose test fails only over that (logs/ID/second-TEST.log) is caused by the
+exception, and counts.
+
+Not covered:
+- Only the 55 tests of slice-list.tsv, on ARM. Not the other tests of Argo CD.
+- No change of environment variables, of the build command, of tools or of the cluster.
+- Data files only under testdata folders. Module files only in Go code and embedded files.
+- A test that no planted bug broke says nothing about that test.
+- The recordings are of one commit. Real commits change more than one place.
+- A change that a test would only notice some of the time shows as "failed once" or not at all.

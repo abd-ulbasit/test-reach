@@ -175,6 +175,8 @@ jobs:
           RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
           SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
         run: |
+          # If a job dies, its last lines say whether memory ran out.
+          (while sleep 10; do echo "memory $(free -m | awk '/^Mem/{print $3" of "$2}') $(ps -eo rss,comm --sort=-rss | awk 'NR>1 && NR<5{printf "%s %d; ", $2, $1/1024}')"; done) &
           "$PLANT" judge -repo . -reach "$REACH" -recs /opt/reach-study/rec -list "$LIST" \
             -earlier /opt/reach-study/earlier -out /opt/reach-study/out -part "$PART/$OF" -limit "$LIMIT" -minutes "$MINUTES" -sabotage="$SABOTAGE"
       - run: df -h /; du -sh /opt/reach-study/* 2>/dev/null || true

@@ -26,7 +26,8 @@ type Answer struct {
 }
 
 // Plans are the answers for one changed version. Both, from the recordings of both orders with
-// the settings as they are, decides. A and B, from one order each, are reported next to it.
+// the settings as they are, decides. A and B, from one order each, are reported next to it. They
+// are empty if Both runs every test: then nothing is run and they are not asked.
 type Plans struct{ A, B, Both Answer }
 
 // Machine builds a changed version and runs tests against it.
