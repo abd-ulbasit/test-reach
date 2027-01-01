@@ -12,7 +12,7 @@ output for 30 days. What the report needs is saved in [results/argocd](../../res
 | 2. Record every test twice | `gh workflow run argocd-record.yml -f commits=commits-2.tsv -f list=all-tests-2.tsv -f 'parts=[1,2,3,4]' -f of=4 -f 'orders=["same","7"]'` | 8 jobs of 66 minutes |
 | 3. Describe every version | `gh workflow run argocd-snapshots.yml -f commits=commits-2.tsv` | 8 jobs of 22 minutes |
 | 4. Ask the rule about every commit | `gh workflow run argocd-replay.yml -f commits=commits-2.tsv -f recordings=RUN -f snapshots=RUN -f times=results/argocd/times-all-2.tsv -f 'shards=[1,2,3]' -f shards_of=3` | 24 jobs of 11 to 16 minutes |
-| 5. Add up | `study/argocd/sum.py FOLDER...`, one folder for each job of step 4 | |
+| 5. Add up | `study/argocd/sum.py --whole study/argocd/commits-2.tsv results/argocd/times-all-2.tsv FOLDER...`, one folder for each job of step 4 | |
 | 6. Plant bugs and run the tests for real | `gh workflow run argocd-bugs.yml` (settings in `plant-run.env`) | 8 jobs of about 95 minutes |
 
 Checks of the numbers: `older.py` holds the answers against recordings of older versions, and `agree.py` holds the
