@@ -14,9 +14,9 @@ import (
 	"testreach/bench/internal/plant"
 )
 
-// longest is what a change that runs almost every test takes, and a little more. Measured:
-// 21 minutes. With less time left no change is started.
-const longest = 23 * time.Minute
+// grace is how long the change at work may go on after the last start. The longest one measured
+// took 21 minutes; one that makes many tests run into their time limit takes far longer.
+const grace = 150 * time.Minute
 
 type judgeFlags struct {
 	list, part, earlier string
@@ -29,10 +29,10 @@ func judge(args []string) error {
 	c, recs, orders := machineFlags(f)
 	var o judgeFlags
 	f.StringVar(&o.list, "list", "", "folder with the committed changes.json")
-	f.StringVar(&o.part, "part", "1/1", "judge one share of what is left, as 2/4")
+	f.StringVar(&o.part, "part", "1/1", "judge share 2 of 8 of what is left, as 2/8")
 	f.StringVar(&o.earlier, "earlier", "", "folder with the results of earlier jobs: their changes are done")
 	f.IntVar(&o.limit, "limit", 0, "at most so many changes, 0 for all")
-	f.IntVar(&o.minutes, "minutes", 120, "stop after so many minutes")
+	f.IntVar(&o.minutes, "minutes", 75, "start no change after so many minutes; the one at work is finished")
 	f.BoolVar(&o.sabotage, "sabotage", false, "plant a mistake: every plan skips every test")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -50,7 +50,8 @@ func judge(args []string) error {
 	if err != nil {
 		return err
 	}
-	j.Over = func() bool { return time.Now().After(end) }
+	// Only a change that takes far longer than any measured one is cut off, and is then not judged.
+	j.Over = func() bool { return time.Now().After(end.Add(grace)) }
 	return judgeAll(j, changes, c.Out, o.limit, end)
 }
 
@@ -156,7 +157,7 @@ func judgeAll(j *plant.Judge, changes []change.Change, out string, limit int, en
 	defer f.Close()
 	var unfinished []string
 	for i, c := range changes {
-		if limit > 0 && i >= limit || time.Until(end) < longest {
+		if limit > 0 && i >= limit || time.Now().After(end) {
 			for _, rest := range changes[i:] {
 				unfinished = append(unfinished, rest.ID)
 			}

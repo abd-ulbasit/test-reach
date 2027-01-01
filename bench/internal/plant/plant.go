@@ -62,6 +62,30 @@ type Broken struct {
 	Skipped, SkippedByA, SkippedByB bool
 }
 
+// Attempt is one run of one test.
+type Attempt struct {
+	Test string
+	Run  string // "first" or "second" with the change, "without" it
+	// Passed is false also when the test could not start because NoServers.
+	Passed    bool
+	NoServers bool `json:",omitempty"` // the servers did not come up, or had stopped doing so
+	Seconds   float64
+}
+
+// SkippedRan counts the skipped tests with a logged run with the change.
+func (r Result) SkippedRan() (n int) {
+	with := map[string]bool{}
+	for _, a := range r.Runs {
+		with[a.Test] = with[a.Test] || a.Run == "first"
+	}
+	for _, t := range r.Skipped {
+		if with[t] {
+			n++
+		}
+	}
+	return n
+}
+
 // Result is one planted change.
 type Result struct {
 	Change                     change.Change
@@ -71,11 +95,12 @@ type Result struct {
 	Tests                      int    // all tests
 	Chosen, ChosenA, ChosenB   int
 	Plans                      Plans
-	SkippedRun                 int      // skipped tests that were started with the change
-	Broken                     []Broken `json:",omitempty"`
-	Once                       []string `json:",omitempty"` // failed once with the change, then passed
-	WithoutToo                 []string `json:",omitempty"` // fails without the change too
-	NotRun                     []string `json:",omitempty"` // skipped tests that did not run
+	Skipped                    []string  `json:",omitempty"` // tests the deciding plan skips
+	Runs                       []Attempt `json:",omitempty"` // every run of a test, in order
+	Broken                     []Broken  `json:",omitempty"`
+	Once                       []string  `json:",omitempty"` // failed once with the change, then passed
+	WithoutToo                 []string  `json:",omitempty"` // fails without the change too
+	NotRun                     []string  `json:",omitempty"` // skipped tests that did not run
 	ServersDown                bool
 	SlowStart                  int                 `json:",omitempty"` // starts that failed and then worked
 	Reasons                    map[string][]string `json:",omitempty"` // of the broken tests

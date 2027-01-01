@@ -2,6 +2,7 @@ package plant
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -114,17 +115,27 @@ func TestSkippedTestThatDidNotRunLeavesNoVerdict(t *testing.T) {
 	}
 }
 
-// The report must show that the skipped tests ran, not only say so.
-func TestSkippedTestsThatRanAreCounted(t *testing.T) {
-	all := judge(&fake{selected: []string{"A"}})
-	runs := 0
-	cut := (&Judge{M: &fake{selected: []string{"A"}}, Tests: tests, Over: func() bool { runs++; return runs > 1 }}).Judge(change.Change{})
-	down := judge(&fake{down: true, selected: []string{"A"}})
-	if all.SkippedRun != 2 || cut.SkippedRun != 1 || down.SkippedRun != 1 {
-		t.Fatalf("%d %d %d", all.SkippedRun, cut.SkippedRun, down.SkippedRun)
+// The report must show from the logged runs that the skipped tests ran, not only say so.
+func TestEveryRunIsLoggedAndTheReportShowsIt(t *testing.T) {
+	r := judge(&fake{selected: []string{"A"}, fails: broken("B")})
+	var got []string
+	for _, a := range r.Runs {
+		got = append(got, fmt.Sprint(a.Test, " ", a.Run, " ", a.Passed))
 	}
-	text := Text("", Sum(nil, []Result{all}), []Result{all})
-	if !strings.Contains(text, "skipped tests run 2 of 2") {
+	want := []string{"B first false", "B second false", "C first true", "B without true", "B without true"}
+	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(r.Skipped, []string{"B", "C"}) || r.SkippedRan() != 2 {
+		t.Fatalf("%v %v %d", got, r.Skipped, r.SkippedRan())
+	}
+	report := func(r Result) string { return Text("", Sum(nil, []Result{r}), []Result{r}) }
+	if text := report(r); !strings.Contains(text, "2 of 2 skipped tests") || strings.Contains(text, "NOT EVERY") {
+		t.Fatal(text)
+	}
+	r.Runs = r.Runs[:2] // the runs of C are lost
+	if text := report(r); !strings.Contains(text, "1 of 2 skipped tests") || !strings.Contains(text, "NOT EVERY SKIPPED TEST HAS A LOGGED RUN: x") {
+		t.Fatal(text)
+	}
+	down := judge(&fake{down: true, selected: []string{"A"}})
+	if text := report(down); down.SkippedRan() != 2 || !strings.Contains(text, "2 of these could not start") {
 		t.Fatal(text)
 	}
 }

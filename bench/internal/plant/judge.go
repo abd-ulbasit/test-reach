@@ -128,6 +128,7 @@ func (o *one) judge() error {
 		return err
 	}
 	skipped, selected := o.split()
+	o.r.Skipped = skipped
 	failed, err := o.withChange(skipped)
 	if err != nil {
 		o.r.NotRun = failed.left
@@ -193,14 +194,10 @@ type failures struct {
 // withChange runs every one of the skipped tests. There is no time limit but the job's.
 func (o *one) withChange(tests []string) (f failures, err error) {
 	for i, t := range tests {
-		started := !o.r.ServersDown // once they are down, no more test is started
 		twice, err := o.failsTwice(t)
 		if err != nil {
 			f.left = tests[i:]
 			return f, err
-		}
-		if started {
-			o.r.SkippedRun++
 		}
 		if twice {
 			f.twice = append(f.twice, t)
@@ -213,16 +210,17 @@ func (o *one) withChange(tests []string) (f failures, err error) {
 // come up for two runs in a row, the change is taken to stop them: every test then fails.
 func (o *one) failsTwice(t string) (bool, error) {
 	if o.r.ServersDown {
+		for _, run := range []string{"first", "second"} {
+			o.r.Runs = append(o.r.Runs, Attempt{Test: t, Run: run, NoServers: true})
+		}
 		return true, nil
 	}
 	ran := func(label string) (failed, up bool, err error) {
 		if o.Over != nil && o.Over() {
 			return false, false, errOver
 		}
-		if !o.restart() {
-			return true, false, nil
-		}
-		return !o.M.Run(t, label, o.Limit[t]), true, nil
+		passed, up := o.run(t, label)
+		return !passed, up, nil
 	}
 	first, up, err := ran("first")
 	if err != nil || !first {
@@ -256,10 +254,11 @@ func (o *one) withoutChange(tests []string) error {
 				if o.Over != nil && o.Over() {
 					return errOver
 				}
-				if !o.restart() {
+				passed, up := o.run(t, "without")
+				if !up {
 					return errBase
 				}
-				passes = o.M.Run(t, "without", o.Limit[t]) && passes
+				passes = passed && passes
 			}
 			if passes {
 				o.broke(t)
@@ -281,6 +280,16 @@ func (o *one) broke(t string) {
 		}
 		o.r.Reasons[t] = why[:min(len(why), 5)]
 	}
+}
+
+// run gives a test fresh servers, runs it and logs how it ended.
+func (o *one) run(t, label string) (passed, up bool) {
+	start := time.Now()
+	up = o.restart()
+	passed = up && o.M.Run(t, label, o.Limit[t])
+	o.r.Runs = append(o.r.Runs, Attempt{Test: t, Run: label, Passed: passed, NoServers: !up,
+		Seconds: time.Since(start).Seconds()})
+	return passed, up
 }
 
 // restart tries twice: a server that fails to start once is not yet the change's doing.

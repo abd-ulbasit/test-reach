@@ -22,9 +22,40 @@ func Text(header string, s Summary, results []Result) string {
 	fmt.Fprintf(&b, "List: %d changes, %d not tried yet, %d tried without a verdict: %s\n\n", s.Listed, s.NotTried,
 		len(s.Unfinished), strings.Join(s.Unfinished, " "))
 	table(&b, s)
+	b.WriteString(proof(results))
 	lists(&b, results)
 	b.WriteString(notCovered)
 	return b.String()
+}
+
+// proof says from the logged runs whether every skipped test of every judged change was run.
+func proof(results []Result) string {
+	changes, ran, skipped, down := 0, 0, 0, 0
+	var not []string
+	for _, r := range results {
+		if r.Status != Judged {
+			continue
+		}
+		changes++
+		n := r.SkippedRan()
+		ran, skipped = ran+n, skipped+len(r.Skipped)
+		if n != len(r.Skipped) || len(r.Skipped) != r.Tests-r.Chosen {
+			not = append(not, r.Change.ID)
+		}
+		for _, a := range r.Runs {
+			if a.NoServers && a.Run == "first" && slices.Contains(r.Skipped, a.Test) {
+				down++
+			}
+		}
+	}
+	line := fmt.Sprintf("\nRuns logged in results.jsonl: %d of %d skipped tests of the %d judged changes were run with the change.\n", ran, skipped, changes)
+	if len(not) > 0 {
+		line += "NOT EVERY SKIPPED TEST HAS A LOGGED RUN: " + strings.Join(not, " ") + "\n"
+	}
+	if down > 0 {
+		line += fmt.Sprintf("%d of these could not start because the servers did not come up with the change, and count as failed.\n", down)
+	}
+	return line
 }
 
 func table(b *strings.Builder, s Summary) {
@@ -76,7 +107,7 @@ func lists(b *strings.Builder, results []Result) {
 		}
 		ran := ""
 		if r.Status == Judged || r.Status == NotJudged {
-			ran = fmt.Sprintf("skipped tests run %d of %d; ", r.SkippedRun, r.Tests-r.Chosen)
+			ran = fmt.Sprintf("skipped tests run %d of %d; ", r.SkippedRan(), len(r.Skipped))
 		}
 		return fmt.Sprintf("%s, chosen %d of %d (%d, %d); %s%s%s", r.Status, r.Chosen, r.Tests, r.ChosenA, r.ChosenB, ran, down, names(broke))
 	})
