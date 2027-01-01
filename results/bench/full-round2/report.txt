@@ -1,0 +1,94 @@
+arch: arm64
+benchmark: 7c1afe041474
+ledger: bench/ledger.jsonl
+mode: full
+only: 
+part: all 4 merged
+projects: shop
+seed: 8755445181894467299 (from 171 Go files of the tool, the benchmark and the settings, round 2)
+seed number: 8755445181894467299
+started: 2027-01-01T02:53:23Z
+tool: 78f4b80f8255
+
+Random changes (wrong = changes with a wrong skip)
+kind                                       changes nocompile  broke wrong  selected
+shop: TOTAL                                    300         0    221     0     46.4%
+shop: changed constant                           3         0      2     0     38.2%
+shop: changed variable                          10         0      5     0     71.5%
+shop: comment line on top                        3         0      0     0    100.0%
+shop: data file added                           44         0     21     0     80.2%
+shop: data file changed                         10         0      9     0     15.1%
+shop: data file deleted                          7         0      6     0     19.0%
+shop: data file renamed                          7         0      4     0    100.0%
+shop: embedded file added                       13         0      6     0     56.7%
+shop: embedded file changed                      3         0      3     0     37.4%
+shop: environment value                          6         0      6     0    100.0%
+shop: executable bit                             2         0      2     0      3.7%
+shop: file behind a link                        40         0     40     0      4.4%
+shop: function body                             24         0     21     0     60.5%
+shop: link retargeted                            4         0      4     0      4.0%
+shop: new init()                                17         0     13     0    100.0%
+shop: new method                                10         0      3     0     26.3%
+shop: new start-up variable                     17         0     12     0    100.0%
+shop: new test start-up                          2         0      2     0    100.0%
+shop: start-up order                            14         0      0     0     58.5%
+shop: struct tag                                 7         0      5     0     21.6%
+shop: two variables swap values                 57         0     57     0      5.9%
+shop: TOTAL: 0 of 221 missed, so the true rate can still be up to 1.3% for this mix of changes
+shop: changed constant: 0 of 2 missed, so the true rate can still be up to 77.6% for this mix of changes
+shop: changed variable: 0 of 5 missed, so the true rate can still be up to 45.1% for this mix of changes
+shop: comment line on top: no change broke a test, so this says nothing about the miss rate
+shop: data file added: 0 of 21 missed, so the true rate can still be up to 13.3% for this mix of changes
+shop: data file changed: 0 of 9 missed, so the true rate can still be up to 28.3% for this mix of changes
+shop: data file deleted: 0 of 6 missed, so the true rate can still be up to 39.3% for this mix of changes
+shop: data file renamed: 0 of 4 missed, so the true rate can still be up to 52.7% for this mix of changes
+shop: embedded file added: 0 of 6 missed, so the true rate can still be up to 39.3% for this mix of changes
+shop: embedded file changed: 0 of 3 missed, so the true rate can still be up to 63.2% for this mix of changes
+shop: environment value: 0 of 6 missed, so the true rate can still be up to 39.3% for this mix of changes
+shop: executable bit: 0 of 2 missed, so the true rate can still be up to 77.6% for this mix of changes
+shop: file behind a link: 0 of 40 missed, so the true rate can still be up to 7.2% for this mix of changes
+shop: function body: 0 of 21 missed, so the true rate can still be up to 13.3% for this mix of changes
+shop: link retargeted: 0 of 4 missed, so the true rate can still be up to 52.7% for this mix of changes
+shop: new init(): 0 of 13 missed, so the true rate can still be up to 20.6% for this mix of changes
+shop: new method: 0 of 3 missed, so the true rate can still be up to 63.2% for this mix of changes
+shop: new start-up variable: 0 of 12 missed, so the true rate can still be up to 22.1% for this mix of changes
+shop: new test start-up: 0 of 2 missed, so the true rate can still be up to 77.6% for this mix of changes
+shop: start-up order: no change broke a test, so this says nothing about the miss rate
+shop: struct tag: 0 of 5 missed, so the true rate can still be up to 45.1% for this mix of changes
+shop: two variables swap values: 0 of 57 missed, so the true rate can still be up to 5.1% for this mix of changes
+shop: TOTAL, when all tests share the servers, so that all run or none: 100.0% selected. 0 of 221 missed, so the true rate can still be up to 1.3% for this mix of changes
+
+Every run ever made (ledger): 2 versions of tool and benchmark, 340 random changes, 253 broke a test.
+All runs together: 0 of 253 missed, so the true rate can still be up to 1.2% for this mix of changes
+
+Traps (written by hand, so no rate is computed): 79 run, 71 broke a test, 0 with a wrong skip, 0 not as written
+
+Teeth: each line of the rule switched off
+  function        noticed by 39 changes, for example trap-rare-handler
+  data            noticed by 93 changes, for example trap-variable
+  start-up        noticed by 26 changes, for example trap-order-import
+  line            noticed by 3 changes, for example trap-line-shift-inside
+  build-info      noticed by 1 changes, for example trap-module-version
+  file            noticed by 62 changes, for example trap-data-changed
+  folder          not tested by this benchmark
+  link            noticed by 2 changes, for example trap-retarget-folder
+  environment     noticed by 8 changes, for example shop-467299-0025
+  build           not tested by this benchmark
+  unread-file     noticed by 1 changes, for example trap-outside-only-file
+  unknown         not tested by this benchmark
+  new-test        noticed by 1 changes, for example trap-new-test
+  last-result     not tested by this benchmark
+  outside-server  not tested by this benchmark
+  warning         not tested by this benchmark
+  shared-server   noticed by 2 changes, for example trap-leftover-state
+
+Not covered by any of this: the clock, random numbers, thread timing, and what an earlier test
+left behind in another service or in a cluster.
+
+Wrong skips: 0 changes
+
+Wrong skips through a known gap of the design: 0 changes
+
+Failure hidden by a skip (selected, failed in the full run, passed in the reduced run): 0 changes
+
+Failed once of two runs and not selected (not counted above): 0 changes
