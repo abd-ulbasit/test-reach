@@ -64,6 +64,8 @@ print("share of the test time that could be skipped, all commits of a kind toget
 print(f"{'kind':14}{'commits':>8}{'fitted':>9}{'as it is':>10}{'at best':>9}{'protobuf counts':>17}{'shared servers':>16}{'Go, test program':>18}{'Go, all programs':>18}{'nothing skipped':>17}{'all skipped':>13}")
 for kind in kinds + ["all"]:
     of = [r for r in sums if kind in (r["kind"], "all")]
+    if not of:
+        continue
     total = sum(float(r["seconds"]) for r in of)
 
     def share(f):

@@ -13,6 +13,8 @@ name=$1 out=$2
 if [ -z "${3:-}" ]; then
   "$RUN_DIR/down.sh" > /dev/null 2>&1 || true
   mkdir -p "$out"
+  "$RUN_DIR/clean-tree.sh" "$SRC" > "$out/$name.left-behind"
+  [ -s "$out/$name.left-behind" ] || rm "$out/$name.left-behind"
   # A clean start: env.sh has set variables here that the command will set for itself.
   exec env -i $("$RUN_DIR/start-env.sh") "$REACH" record -o "$out/$name" -C "$SRC" -ignore "$WORK/logs" -ignore "$out" -- bash "$RUN_DIR/record-one.sh" "$name" "$out" inside
 fi

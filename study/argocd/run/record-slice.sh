@@ -23,6 +23,7 @@ echo "$(wc -l < "$out/part.txt") of $(wc -l < "$out/list.txt") tests in part $pa
 while read -r name; do
   t0=$(date +%s)
   timeout -k 30 15m "$RUN_DIR/record-one.sh" "$name" "$out" > "$out/$name.recorder.log" 2>&1 < /dev/null || echo "recorder ended with $?" >> "$out/$name.recorder.log"
+  [ ! -f "$out/$name.left-behind" ] || sed "s/^/before $name: /" "$out/$name.left-behind"
   status=$(cat "$out/$name.status" 2>/dev/null || echo broken)
   printf '%s\t%s\t%d\n' "$name" "$status" $(($(date +%s) - t0)) | tee -a "$out/recorded.tsv"
 done < "$out/part.txt"

@@ -8,10 +8,10 @@ on:
         description: which commits, commits.tsv or commits-2.tsv
         default: commits.tsv
       recordings:
-        description: id of the argocd-record run
+        description: ids of the argocd-record runs, with a space between them
         required: true
       snapshots:
-        description: id of the argocd-snapshots run; without it, only the two recordings are compared
+        description: ids of the argocd-snapshots runs; without it, only the two recordings are compared
         default: ''
       recorded:
         description: the version of Argo CD that was recorded; without it, the newest of the commits
@@ -76,17 +76,31 @@ jobs:
           wc -l times.tsv
           for order in $ORDERS; do
             mkdir "rec-$order"
-            gh run download -R "$GITHUB_REPOSITORY" "$RECORDINGS" -p "recorded-$order-*" -D "down-$order"
-            for f in "down-$order"/*/recorded.tar.zst; do
-              tar -C "rec-$order" -xf "$f"
-              rm "$f"
-              { cat "rec-$order/machine" && rm "rec-$order/machine"; } >> "rec-$order/machine.txt" || echo "not noted" >> "rec-$order/machine.txt"
-              { cat "rec-$order/version" && rm "rec-$order/version"; } >> "rec-$order/version.txt" || echo "not noted" >> "rec-$order/version.txt"
+            for run in $RECORDINGS; do
+              gh run download -R "$GITHUB_REPOSITORY" "$run" -p "recorded-$order-*" -D "down-$order/$run" || echo "run $run has nothing in the order $order"
             done
+            for f in "down-$order"/*/*/recorded.tar.zst; do
+              mkdir one
+              tar -C one -xf "$f"
+              rm "$f"
+              cat one/machine >> "rec-$order/machine.txt" || echo "not noted" >> "rec-$order/machine.txt"
+              cat one/version >> "rec-$order/version.txt" || echo "not noted" >> "rec-$order/version.txt"
+              for d in one/*/; do
+                d=$(basename "$d")
+                if [ -e "rec-$order/$d" ]; then echo "$d was recorded twice in the order $order"; exit 1; fi
+                mv "one/$d" "rec-$order/"
+              done
+              rm -r one
+            done
+            if gone=$(cut -f1 times.tsv | while read -r t; do [ -d "rec-$order/$t" ] || echo "$t"; done) && [ -n "$gone" ]; then
+              echo "no recording in the order $order of: $gone"; exit 1
+            fi
           done
           rm -rf down-*
           if [ -n "$SNAPSHOTS" ]; then
-            gh run download -R "$GITHUB_REPOSITORY" "$SNAPSHOTS" -n "snapshots-$PART" -D snapdown
+            for run in $SNAPSHOTS; do
+              gh run download -R "$GITHUB_REPOSITORY" "$run" -n "snapshots-$PART" -D "snapdown/$run" || echo "run $run has no part $PART"
+            done
             find snapdown -name '*.snap' -exec mv -t snaps {} +
             rm -rf snapdown
           fi
