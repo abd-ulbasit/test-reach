@@ -1,7 +1,10 @@
-Single lines of the deciding code changed on purpose, GitHub, 31 December 2026 (UTC). The rule: run 53036443966 on commit 1b9fcf4. The rest: run 53033895267 on commit 4971b98; that code was the same in both. A change that ran into the time limit counts as noticed.
+Single lines of the deciding code changed on purpose, GitHub, 1 January 2027 (UTC), run 53087127622 on commit eeb4703. The deciding code is the frozen one, 3b742d6. A change that ran into the time limit counts as noticed.
 
 == rule
-394 changes: 391 caught, 2 ran into the time limit, 1 allowed, 0 survived
+HUNG      files.go: `p = folder`: `p = folder` in column 3 became ``
+allowed   touched.go: `if p := &r.Procs[i]; p.Born < r.Seq {`: `<` in column 31 became `<=` (a process born in this record would be added a second time from the same record, into sets)
+HUNG      touched.go: `p = parent`: `p = parent` in column 3 became ``
+415 changes: 412 caught, 2 ran into the time limit, 1 allowed, 0 survived
 
 == snap
 HUNG      tree.go: `if name == "" {`: `==` in column 11 became `!=`
