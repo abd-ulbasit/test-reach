@@ -1,0 +1,6 @@
+How long stopping and starting all servers takes, from run 52981785753 of argocd-baseline.yml (31 December 2026, ARM).
+
+55 tests, fresh servers for each: the step took 1104 s (14:31:25 to 14:49:49). The tests in it took 290.2 s (fresh.tsv).
+(1104 - 290.2) / 55 = 14.8 s for each test.
+
+The same 55 tests with shared servers: the step took 264 s, the tests in it 263.2 s (shared.tsv).
