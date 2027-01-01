@@ -1,0 +1,5 @@
+100 commits, 55 tests, 4.8 seconds for a test, 14.8 to start the servers
+  share of the test time skipped:                                   21.4%
+  time with fresh servers for every test that runs, all as before = 100%: 321%
+  saved if the faster way is chosen for each commit:                13.2% (faster on 22 commits)
+  share of the tests that must be skipped before fresh servers pay: about 76%
