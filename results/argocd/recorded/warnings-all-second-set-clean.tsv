@@ -1,0 +1,59 @@
+recorded-7-1	warning	TestCanAccessSSHRepo	used chroot, which is not followed
+recorded-7-1	warning	TestCanAccessSSHRepo	used keyctl, which is not followed
+recorded-7-1	warning	TestCustomToolWithSSHGitCreds	used chroot, which is not followed
+recorded-7-1	warning	TestCustomToolWithSSHGitCreds	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionNotUsingConstraint	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionNotUsingConstraint	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraint	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraint	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-7-2	warning	TestGitSemverResolutionWithTagPrefix	used chroot, which is not followed
+recorded-7-2	warning	TestGitSemverResolutionWithTagPrefix	used keyctl, which is not followed
+recorded-7-2	warning	TestGitSubmoduleRemovalSupport	used chroot, which is not followed
+recorded-7-2	warning	TestGitSubmoduleRemovalSupport	used keyctl, which is not followed
+recorded-7-3	warning	TestCanAccessInsecureSSHRepo	used chroot, which is not followed
+recorded-7-3	warning	TestCanAccessInsecureSSHRepo	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used chroot, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSubmoduleSSHSupport	used chroot, which is not followed
+recorded-7-3	warning	TestGitSubmoduleSSHSupport	used keyctl, which is not followed
+recorded-7-3	warning	TestHelmGlobValueFiles	new child of thread 96570 can not be named: no such process
+recorded-7-4	warning	TestCustomToolWithSSHGitCredsDisabled	used chroot, which is not followed
+recorded-7-4	warning	TestCustomToolWithSSHGitCredsDisabled	used keyctl, which is not followed
+recorded-7-4	warning	TestKustomizeSSHRemoteBase	used chroot, which is not followed
+recorded-7-4	warning	TestKustomizeSSHRemoteBase	used keyctl, which is not followed
+recorded-same-1	warning	TestCustomToolWithSSHGitCreds	used chroot, which is not followed
+recorded-same-1	warning	TestCustomToolWithSSHGitCreds	used keyctl, which is not followed
+recorded-same-1	warning	TestGitSemverResolutionWithTagPrefix	used chroot, which is not followed
+recorded-same-1	warning	TestGitSemverResolutionWithTagPrefix	used keyctl, which is not followed
+recorded-same-1	warning	TestGitSubmoduleSSHSupport	used chroot, which is not followed
+recorded-same-1	warning	TestGitSubmoduleSSHSupport	used keyctl, which is not followed
+recorded-same-1	warning	TestMultiSyncBuiltinClientSideSame	a system call could not be read: no such process
+recorded-same-2	warning	TestCustomToolWithSSHGitCredsDisabled	used chroot, which is not followed
+recorded-same-2	warning	TestCustomToolWithSSHGitCredsDisabled	used keyctl, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used chroot, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used keyctl, which is not followed
+recorded-same-3	warning	TestAppListAndWatchWithFields	syscall.Getenv: first instruction could not be run, later calls are not seen
+recorded-same-3	warning	TestCanAccessInsecureSSHRepo	used chroot, which is not followed
+recorded-same-3	warning	TestCanAccessInsecureSSHRepo	used keyctl, which is not followed
+recorded-same-3	warning	TestGitSemverResolutionUsingConstraint	used chroot, which is not followed
+recorded-same-3	warning	TestGitSemverResolutionUsingConstraint	used keyctl, which is not followed
+recorded-same-3	warning	TestGitSubmoduleRemovalSupport	used chroot, which is not followed
+recorded-same-3	warning	TestGitSubmoduleRemovalSupport	used keyctl, which is not followed
+recorded-same-4	warning	TestCanAccessSSHRepo	used chroot, which is not followed
+recorded-same-4	warning	TestCanAccessSSHRepo	used keyctl, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionNotUsingConstraint	used chroot, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionNotUsingConstraint	used keyctl, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-same-4	warning	TestKustomizeSSHRemoteBase	used chroot, which is not followed
+recorded-same-4	warning	TestKustomizeSSHRemoteBase	used keyctl, which is not followed
+recorded-7-1	left behind before	TestComparisonFailsIfInClusterDisabled	Removing test/e2e/testdata/helm-oci-with-dependencies/Chart.lock
+recorded-7-2	left behind before	TestSimpleSCMProviderGenerator	Removing test/e2e/testdata/helm-oci-with-dependencies/Chart.lock
+recorded-same-1	left behind before	TestPreSyncHookSuccessful	Removing test/e2e/testdata/helm-oci-with-dependencies/Chart.lock
+recorded-same-3	left behind before	TestPostSyncHookSuccessful	Removing test/e2e/testdata/helm-oci-with-dependencies/Chart.lock
