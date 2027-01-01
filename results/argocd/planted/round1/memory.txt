@@ -1,0 +1,9 @@
+# Memory in the jobs of runs 53087442572 and 53087760149, in MB, read every 10 seconds (one line for each job: the moment when most was used)
+53087442572 part 6: memory 11654 of 15941 reach 9106; k3s-server 874; plant 667; 
+53087442572 part 5: memory 12055 of 15941 reach 9497; k3s-server 807; plant 663; 
+53087442572 part 7: memory 12343 of 15941 reach 9789; k3s-server 962; plant 434; 
+53087442572 part 8: memory 11836 of 15941 reach 9040; k3s-server 959; plant 667; 
+53087760149 part 1: memory 12063 of 15941 reach 9443; k3s-server 1003; plant 435; 
+53087760149 part 3: memory 11260 of 15941 reach 8434; k3s-server 1120; plant 435; 
+53087760149 part 4: memory 11600 of 15941 reach 8205; k3s-server 901; plant 668; 
+53087760149 part 2: memory 11228 of 15941 reach 8564; k3s-server 1021; plant 435; 

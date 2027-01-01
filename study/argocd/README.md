@@ -29,3 +29,5 @@ two recordings against each other.
   start of the servers is not in them. It takes 14.8 seconds for each test
   ([measured](../../results/argocd/baseline-arm/server-start.txt)), three times as long as an average test. `net.py` says
   what is left of the saving when that is counted.
+- The recordings are of the newest version, and tests read test files that older versions do not have. `later_files.py` says how
+  much of a replay is lost by that. It was written after the result of the second set.

@@ -156,6 +156,8 @@ The planted changes of 1 January run on exactly this. If one of them shows a wro
 - **If that dies too,** part 8 is cut into smaller pieces, with the same kind of comparison first.
 - **Nothing was exchanged.** The checksums of all files of the 21 finished jobs are in `results/argocd/second-set/unopened.sha256`, written before any of them was opened.
 
+**Outcome** (1 January, 09:42 UTC). Part 8 finished with one question at a time. 1.8663% in all and 0.1054% on library updates, so rule 4 says stop and publish. Found only afterwards: on 81 of the 100 commits nearly every test had read a test file that the older version does not have yet, so this way of measuring could not have shown more than 17.2%. The result stands as it is. [REPORT.md](../REPORT.md) explains it.
+
 The recorder changes after this only for a fault that can cause a wrong skip. Then the tests are recorded again, and the report says so. A known fault that stays: on a machine without the system call `kcmp`, a process that is started in one rare way (`vfork` without shared memory) can keep the recorder waiting for ever. That is a run that does not end, not a wrong skip. The machines of the study have the call.
 
 The attack on this design (31 December) changed it in nine places, and its author expects 25 to 40% on Argo CD, with about a one in ten chance of 50%. That was written down before any measurement.

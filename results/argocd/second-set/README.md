@@ -11,8 +11,8 @@
 
 | Run | Parts | |
 |---|---|---|
-| 53097728198, first attempt | 1 to 8 | parts 1 to 7 complete. The three jobs of part 8 died on commit `15455e8bbd` |
-| 53097728198, second attempt | 8 | the same inputs. All three died again, at least two on the same commit |
+| 53097728198, first attempt | 1 to 8 | parts 1 to 7 complete. The three jobs of part 8 died. The two logs that exist end at commit `15455e8bbd` |
+| 53097728198, second attempt | 8 | the same inputs. All three died again. The two logs that exist end at the same commit |
 | 53116064215 | 8 | complete, with one question at a time instead of three. These answers are used |
 
 On the first set the change to one question at a time gives the same nine files, byte for byte (run 53111702417, `../rehearsal`).
