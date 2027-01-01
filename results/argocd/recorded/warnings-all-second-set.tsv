@@ -1,0 +1,67 @@
+recorded-same-1	141 tests	423 records	46200 processes started
+recorded-same-1	not passed	TestNamespacedAppLogs	skip
+recorded-same-1	warning	TestCustomToolWithSSHGitCreds	used chroot, which is not followed
+recorded-same-1	warning	TestGitSemverResolutionWithTagPrefix	used chroot, which is not followed
+recorded-same-1	warning	TestGitSubmoduleSSHSupport	used chroot, which is not followed
+recorded-same-1	warning	TestCustomToolWithSSHGitCreds	used keyctl, which is not followed
+recorded-same-1	warning	TestGitSemverResolutionWithTagPrefix	used keyctl, which is not followed
+recorded-same-1	warning	TestGitSubmoduleSSHSupport	used keyctl, which is not followed
+recorded-same-2	141 tests	423 records	46071 processes started
+recorded-same-2	warning	TestCustomToolWithSSHGitCredsDisabled	used chroot, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used chroot, which is not followed
+recorded-same-2	warning	TestCustomToolWithSSHGitCredsDisabled	used keyctl, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-same-2	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used keyctl, which is not followed
+recorded-same-3	141 tests	423 records	46034 processes started
+recorded-same-3	warning	TestCanAccessInsecureSSHRepo	used chroot, which is not followed
+recorded-same-3	warning	TestGitSemverResolutionUsingConstraint	used chroot, which is not followed
+recorded-same-3	warning	TestGitSubmoduleRemovalSupport	used chroot, which is not followed
+recorded-same-3	warning	TestCanAccessInsecureSSHRepo	used keyctl, which is not followed
+recorded-same-3	warning	TestGitSemverResolutionUsingConstraint	used keyctl, which is not followed
+recorded-same-3	warning	TestGitSubmoduleRemovalSupport	used keyctl, which is not followed
+recorded-same-4	141 tests	423 records	46246 processes started
+recorded-same-4	not passed	TestAppLogs	skip
+recorded-same-4	not passed	TestSyncOptionsValidateTrue	skip
+recorded-same-4	warning	TestCanAccessSSHRepo	used chroot, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionNotUsingConstraint	used chroot, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-same-4	warning	TestKustomizeSSHRemoteBase	used chroot, which is not followed
+recorded-same-4	warning	TestCanAccessSSHRepo	used keyctl, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionNotUsingConstraint	used keyctl, which is not followed
+recorded-same-4	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-same-4	warning	TestKustomizeSSHRemoteBase	used keyctl, which is not followed
+recorded-7-1	141 tests	423 records	46635 processes started
+recorded-7-1	warning	TestSimpleClusterGeneratorExternalNamespace	open /sys/devices/system/cpu/online: walk "/sys/devices/system/cpu/online": lstat /proc/88395/root/sys/devices/system/cpu/online: no such file or directory
+recorded-7-1	warning	TestCanAccessSSHRepo	used chroot, which is not followed
+recorded-7-1	warning	TestCustomToolWithSSHGitCreds	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionNotUsingConstraint	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraint	used chroot, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-7-1	warning	TestCanAccessSSHRepo	used keyctl, which is not followed
+recorded-7-1	warning	TestCustomToolWithSSHGitCreds	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionNotUsingConstraint	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraint	used keyctl, which is not followed
+recorded-7-1	warning	TestGitSemverResolutionUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-7-2	141 tests	423 records	47357 processes started
+recorded-7-2	not passed	TestNamespacedAppLogs	skip
+recorded-7-2	not passed	TestSyncOptionsValidateTrue	skip
+recorded-7-2	warning	TestGitSemverResolutionWithTagPrefix	used chroot, which is not followed
+recorded-7-2	warning	TestGitSubmoduleRemovalSupport	used chroot, which is not followed
+recorded-7-2	warning	TestGitSemverResolutionWithTagPrefix	used keyctl, which is not followed
+recorded-7-2	warning	TestGitSubmoduleRemovalSupport	used keyctl, which is not followed
+recorded-7-3	141 tests	423 records	46781 processes started
+recorded-7-3	not passed	TestAppLogs	skip
+recorded-7-3	warning	TestCanAccessInsecureSSHRepo	used chroot, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used chroot, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used chroot, which is not followed
+recorded-7-3	warning	TestGitSubmoduleSSHSupport	used chroot, which is not followed
+recorded-7-3	warning	TestCanAccessInsecureSSHRepo	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionNotUsingConstraintWithLeadingZero	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSemverResolutionWithTagPrefixMultipleTags	used keyctl, which is not followed
+recorded-7-3	warning	TestGitSubmoduleSSHSupport	used keyctl, which is not followed
+recorded-7-4	141 tests	423 records	44130 processes started
+recorded-7-4	warning	TestCustomToolWithSSHGitCredsDisabled	used chroot, which is not followed
+recorded-7-4	warning	TestKustomizeSSHRemoteBase	used chroot, which is not followed
+recorded-7-4	warning	TestCustomToolWithSSHGitCredsDisabled	used keyctl, which is not followed
+recorded-7-4	warning	TestKustomizeSSHRemoteBase	used keyctl, which is not followed
