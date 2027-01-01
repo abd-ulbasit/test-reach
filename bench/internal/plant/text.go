@@ -10,6 +10,7 @@ import (
 func Text(header string, s Summary, results []Result) string {
 	var b strings.Builder
 	all := s.Groups[0]
+	b.WriteString(warning(results))
 	if all.Missed == 0 {
 		fmt.Fprintf(&b, "No wrong skip seen in %d changes that broke a test and skipped one.\n", all.Counted)
 	} else {

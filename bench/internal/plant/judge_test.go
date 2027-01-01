@@ -219,12 +219,38 @@ func TestNoAnswerAndNoCompileAreNotRun(t *testing.T) {
 	}
 }
 
-// The planted mistake: the plan skips a test that it had selected.
+// The planted mistake: after the plan answered, one chosen test is taken out, for one change.
 func TestSabotageShowsAsAWrongSkip(t *testing.T) {
-	f := &fake{selected: []string{"B"}, fails: broken("B")}
-	j := &Judge{M: f, Tests: tests, Sabotage: true}
-	if r := j.Judge(change.Change{}); len(r.Missed()) != 1 || r.Missed()[0].Test != "B" {
-		t.Fatalf("%+v", r)
+	sab := Sabotage{Change: "x", Test: "B"}
+	run := func(id string) Result {
+		j := &Judge{M: &fake{selected: []string{"A", "B"}, fails: broken("B")}, Tests: tests, Sabotage: sab}
+		return j.Judge(change.Change{ID: id})
+	}
+	hit, other := run("x"), run("y")
+	if len(hit.Missed()) != 1 || hit.Missed()[0].Test != "B" || hit.Removed != "B" || hit.Chosen != 1 {
+		t.Fatalf("%+v", hit)
+	}
+	if len(other.Missed()) != 0 || other.Removed != "" || other.Sabotage != "x:B" {
+		t.Fatalf("%+v", other)
+	}
+	results := []Result{other, hit}
+	text := Text("h\n", Sum([]string{"y", "x"}, results), results)
+	lines := strings.Split(text, "\n")
+	if !strings.HasPrefix(lines[0], "SABOTAGED RUN") || !strings.HasPrefix(lines[1], "SABOTAGE DONE: B was chosen for x") {
+		t.Fatal(text)
+	}
+}
+
+func TestSabotageIsRefusedOutsideATrial(t *testing.T) {
+	round, try := "seed: 1\n", "A TRIAL, NOT THE ROUND: x\n"
+	dirty := []Result{{}, {Sabotage: "x:B"}}
+	if Refuse(round, Sabotaged(dirty)) == nil || Refuse(try, Sabotaged(dirty)) != nil || Refuse(round, Sabotaged(dirty[:1])) != nil {
+		t.Fatal("wrong refusal")
+	}
+	for _, bad := range []string{"x", "x:", ":B"} {
+		if _, err := ParseSabotage(bad); err == nil {
+			t.Errorf("%q was read", bad)
+		}
 	}
 }
 

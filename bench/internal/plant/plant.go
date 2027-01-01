@@ -88,6 +88,8 @@ func (r Result) SkippedRan() (n int) {
 
 // Result is one planted change.
 type Result struct {
+	Sabotage                   string `json:",omitempty"` // the switch of the run, see Sabotage
+	Removed                    string `json:",omitempty"` // the test it took out of this change's chosen ones
 	Change                     change.Change
 	Library, Startup, TestCode bool
 	Status                     string

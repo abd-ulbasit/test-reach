@@ -21,7 +21,7 @@ const grace = 150 * time.Minute
 type judgeFlags struct {
 	list, part, earlier string
 	limit, minutes      int
-	sabotage            bool
+	sabotage            string
 }
 
 func judge(args []string) error {
@@ -33,8 +33,19 @@ func judge(args []string) error {
 	f.StringVar(&o.earlier, "earlier", "", "folder with the results of earlier jobs: their changes are done")
 	f.IntVar(&o.limit, "limit", 0, "at most so many changes, 0 for all")
 	f.IntVar(&o.minutes, "minutes", 75, "start no change after so many minutes; the one at work is finished")
-	f.BoolVar(&o.sabotage, "sabotage", false, "plant a mistake: every plan skips every test")
+	f.StringVar(&o.sabotage, "sabotage", "", "change:test, a test to take out of the chosen ones; only on a list for trials")
 	if err := f.Parse(args); err != nil {
+		return err
+	}
+	sabotage, err := plant.ParseSabotage(o.sabotage)
+	if err != nil {
+		return err
+	}
+	header, err := os.ReadFile(filepath.Join(o.list, "header.txt"))
+	if err != nil {
+		return err
+	}
+	if err := plant.Refuse(string(header), sabotage != (plant.Sabotage{})); err != nil {
 		return err
 	}
 	end := time.Now().Add(time.Duration(o.minutes) * time.Minute)
@@ -46,7 +57,7 @@ func judge(args []string) error {
 	if err != nil {
 		return err
 	}
-	j, err := prepare(m, c.Repo, c.Out, o.sabotage)
+	j, err := prepare(m, c.Repo, c.Out, sabotage)
 	if err != nil {
 		return err
 	}
@@ -100,7 +111,7 @@ func readList(dir string) (out []change.Change, err error) {
 
 // prepare builds the unchanged version and checks that the plan can skip anything. The tests
 // are not run without a change here: every broken test is run without it anyway.
-func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, error) {
+func prepare(m *argo.Machine, repo, out string, sabotage plant.Sabotage) (*plant.Judge, error) {
 	names, err := tests(repo)
 	if err != nil {
 		return nil, err
@@ -112,15 +123,15 @@ func prepare(m *argo.Machine, repo, out string, sabotage bool) (*plant.Judge, er
 	if err := m.Base(); err != nil {
 		return nil, err
 	}
-	if err := baseSkips(m, names, sabotage); err != nil {
+	if err := baseSkips(m, names); err != nil {
 		return nil, err
 	}
 	if err := m.Restart(); err != nil {
 		return nil, fmt.Errorf("the servers do not come up without any change: %w", err)
 	}
 	text := fmt.Sprintf("job: recordings of run %s, code %s\n", os.Getenv("RECORDINGS"), os.Getenv("GITHUB_SHA"))
-	if sabotage {
-		text += "SABOTAGED: every plan was made to skip every test. This checks the judge, not the rule.\n"
+	if sabotage != (plant.Sabotage{}) {
+		text += "SABOTAGED job: " + sabotage.String() + ". This checks the judge, not the rule.\n"
 	}
 	if err := os.WriteFile(filepath.Join(out, "base.txt"), []byte(text), 0o644); err != nil {
 		return nil, err

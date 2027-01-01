@@ -39,7 +39,7 @@ on:
         description: a job starts no change after so many minutes and finishes the one at work
         default: ''
       sabotage:
-        description: true plants a mistake in the judge's input, every plan skips every test
+        description: "change:test, a test the judge takes out of the chosen ones; only for a list for trials"
         default: ''
 permissions:
   contents: read
@@ -120,7 +120,7 @@ jobs:
           SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
         run: |
           "$PLANT" list -repo . -reach "$REACH" -recs /opt/reach-study/rec -out /opt/reach-study/out \
-            -round "$ROUND" -n "$CHANGES" -sabotage="$SABOTAGE"
+            -round "$ROUND" -n "$CHANGES"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

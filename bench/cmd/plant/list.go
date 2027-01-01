@@ -23,7 +23,6 @@ func list(args []string) error {
 	c, recs, orders := machineFlags(f)
 	round := f.Int("round", 1, "round number, part of the seed")
 	n := f.Int("n", 300, "changes in the list")
-	sabotage := f.Bool("sabotage", false, "a trial of the judge: go on when the plan runs every test for no change")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
@@ -38,7 +37,7 @@ func list(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := baseSkips(m, names, *sabotage); err != nil {
+	if err := baseSkips(m, names); err != nil {
 		return err
 	}
 	if err := rebuilds(m, c.Root, names); err != nil {
@@ -48,9 +47,8 @@ func list(args []string) error {
 }
 
 // baseSkips stops a run that would be worthless: a rule that runs everything for no change at
-// all can not skip a broken test either. A sabotaged run goes on: it skips everything anyway,
-// to check the judge.
-func baseSkips(m *argo.Machine, names []string, sabotage bool) error {
+// all can not skip a broken test either.
+func baseSkips(m *argo.Machine, names []string) error {
 	p, err := m.Plan(names)
 	if err != nil {
 		return err
@@ -64,9 +62,6 @@ func baseSkips(m *argo.Machine, names []string, sabotage bool) error {
 	fmt.Printf("no change: the plan runs %d of %d tests\n", selected, len(names))
 	if selected == len(names) {
 		fmt.Printf("why: %s %v\n%s", p.Both.NoAnswer, p.Both.Everything, reasons(p.Both.Reasons))
-		if sabotage {
-			return nil
-		}
 		return fmt.Errorf("the plan runs every test for no change: %s %v", p.Both.NoAnswer, p.Both.Everything)
 	}
 	return nil

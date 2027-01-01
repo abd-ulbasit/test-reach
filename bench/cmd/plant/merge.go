@@ -23,10 +23,11 @@ func merge(args []string) error {
 	if err != nil {
 		return err
 	}
-	header, err := os.ReadFile(filepath.Join(*list, "header.txt"))
+	own, err := os.ReadFile(filepath.Join(*list, "header.txt"))
 	if err != nil {
 		return err
 	}
+	header := own
 	var results []plant.Result
 	for _, dir := range f.Args() { // oldest first
 		// One base.txt for each job, in the folder of its artifact.
@@ -50,6 +51,9 @@ func merge(args []string) error {
 	ids := make([]string, len(changes))
 	for i, c := range changes {
 		ids[i] = c.ID
+	}
+	if err := plant.Refuse(string(own), plant.Sabotaged(results)); err != nil {
+		return err
 	}
 	settled := plant.Settle(results)
 	s := plant.Sum(ids, settled)

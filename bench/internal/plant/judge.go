@@ -12,13 +12,11 @@ import (
 
 // Judge holds what is the same for every change of a job.
 type Judge struct {
-	M     Machine
-	Tests []string                 // all tests
-	Limit map[string]time.Duration // the longest one test may take
-	Over  func() bool              // the job's time is up, nil for never
-	// Sabotage makes every plan skip everything. It is the planted mistake that the judge must
-	// report as a wrong skip.
-	Sabotage bool
+	M        Machine
+	Tests    []string                 // all tests
+	Limit    map[string]time.Duration // the longest one test may take
+	Over     func() bool              // the job's time is up, nil for never
+	Sabotage Sabotage
 }
 
 var (
@@ -35,7 +33,7 @@ type one struct {
 
 // Judge plants one change and finds out what it really breaks.
 func (j *Judge) Judge(c change.Change) Result {
-	r := &Result{Change: c, Status: Judged, Tests: len(j.Tests), Seconds: map[string]float64{}}
+	r := &Result{Change: c, Sabotage: j.Sabotage.String(), Status: Judged, Tests: len(j.Tests), Seconds: map[string]float64{}}
 	r.Library, r.Startup, r.TestCode = classify(c)
 	o := &one{Judge: j, r: r}
 	err := o.judge()
@@ -93,9 +91,11 @@ func (o *one) plan() (run bool, err error) {
 		return false, err
 	}
 	p := &o.r.Plans
-	if o.Sabotage {
-		p.A.Selected, p.B.Selected, p.Both.Selected = nil, nil, nil
-		p.Both.NoAnswer = ""
+	if t := o.Sabotage.Test; o.r.Change.ID == o.Sabotage.Change && p.Both.Selected[t] {
+		for _, a := range []Answer{p.A, p.B, p.Both} {
+			delete(a.Selected, t)
+		}
+		o.r.Removed = t
 	}
 	o.r.Chosen, o.r.ChosenA, o.r.ChosenB = count(o.Tests, p.Both), count(o.Tests, p.A), count(o.Tests, p.B)
 	switch {
