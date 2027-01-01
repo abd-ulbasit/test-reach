@@ -1,6 +1,6 @@
 # Report
 
-1 January 2027. Every number comes from a raw file in this repository. (Review pending.)
+1 January 2027. Every number comes from a raw file in this repository. Two fresh AI reviewers checked it: one recomputed the numbers from the raw files, the other read the first page again after the corrections. No person has checked it.
 
 ## The question
 
@@ -8,12 +8,12 @@ An end-to-end test starts real servers and takes long. Most changes touch only a
 
 ## The answer
 
-**No. For Argo CD it does not save enough, and the full tool is not built.** In the second set 1.87% of the test time could be skipped, and 0.11% on library updates. 25% was needed.
+**No, by the rule that was set beforehand. For Argo CD the tool skips too little, and the full tool is not built.** It was tried on two sets of 100 real commits. The second set, which nobody had looked at before, decides. There 1.87% of the test time could be skipped, and 0.11% on library updates. 25% was needed.
 
 **But this number alone does not prove it. The replay could have shown 17.2% at most,** or 19.5% for a tool that skips every test it could. So the test that was to decide could not have passed its own limit. I saw this only after the result.
 
-- The recordings are of the newest version. On 81 of the 100 commits, all from the 20th on, 551 of the 564 tests had read test files that were added only later. The rule can not account for such a file, so those tests run.
-- Two commits with the same title show it. "Refresh e2e shard weights" skips 88.6% at place 4 and 0.5% at place 57. The later files are the only reason for the difference.
+- The recordings are of the newest version. On 81 of the 100 commits (the 20th newest and all older ones) 551 of the 564 tests had read test files that were added only later. The rule can not account for such a file, so those tests run.
+- Two commits with the same title show it. "Refresh e2e shard weights" skips 88.6% on the 4th newest commit and 0.5% on the 57th newest. The later files are the only reason for the difference.
 - In daily use, with a recording of the version right before, this would not come up. In the first set it occurs on no commit.
 
 **What the "stop" rests on, the strongest first:**
@@ -22,9 +22,9 @@ An end-to-end test starts real servers and takes long. Most changes touch only a
 2. 18.1%, also 18.4% for library updates alone: what is left when exactly these reasons are taken out, test by test ([numbers](results/argocd/second-set/later-files.txt), [script](study/argocd/later_files.py)). This was worked out after the result, so it is weaker than a number announced before. It can be too low or too high, because the recordings are old in other ways too. With the fresh servers that the tool needs, 7.6% is left of it.
    On the 19 newest commits, which the effect does not touch, 9.3% was measured: 35.4% on 5 code commits and nothing on 14 library updates.
 3. 21.4% in the first set. But the tool was repaired on that set. With fresh servers 13.2% is left.
-4. Go's own test cache. It costs nothing, and on the second set it would skip 25.0 to 32.0% at best.
+4. Go's own test cache. It costs nothing, and on the second set it could skip up to 25.0 to 32.0%.
 
-So there are three numbers from three ways of looking, and all are under 25%. None of them is a clean test that was announced before. What a project would save that records every version is not known.
+So the tool has three numbers from three ways of looking: 1.87%, 18.1% and 21.4%. All are under 25%, but none of them is a clean test that was announced before. Go's cache is a different argument: something free may already skip as much or more. What a project would save that records every version is not known.
 
 **No planted bug was wrongly skipped by the final version.** In Argo CD itself this rests on only 5 changes that count (60 were planned). That alone rules out only a share above 45%. The stronger fact is that 624 skipped tests were run for real and none broke.
 
@@ -41,7 +41,7 @@ The rule was written down before any result: 50% or more of the test time of Arg
 | Library updates: this tool, Go's cache at best | 20.8%, 0 to 3.7% | 0.1%, 3.3% |
 | Commits on which nothing is skipped | 59 | 75 |
 
-- **Why fresh servers.** A test can leave something behind in a shared server. So single tests can be skipped only if each has servers of its own. Argo CD's CI shares them. Starting them takes 14.8 seconds and an average test 4.6 ([measured](results/argocd/baseline-arm/server-start.txt)). The third line takes the faster way for each commit. If Argo CD keeps sharing servers, the tool can skip only everything or nothing. That gives 0% in both sets, and the cause is in the recordings, not in the commits: some tests can never be skipped, because they talked to an outside server, the recorder gave a warning, or they skip themselves. In the first set these are 5 of 55 tests, and on 16 of 100 commits every other test was skipped. In the second set these are 80 of 564 tests with 11.4% of the time, so even a commit that changes nothing would skip only 88.6%. On 2 of 100 commits every other test was skipped. A project whose tests start their own servers does not pay this.
+- **Why fresh servers.** A test can leave something behind in a shared server. So single tests can be skipped only if each has servers of its own. Argo CD's CI shares them. Starting them takes 14.8 seconds and an average test 4.6 ([measured](results/argocd/baseline-arm/server-start.txt)). The third line takes the faster way for each commit. If Argo CD keeps sharing servers, the tool can skip only everything or nothing. That gives 0% in both sets, and the cause is in the recordings, not in the commits: some tests can never be skipped, because they talked to an outside server, the recorder gave a warning, they skip themselves, or they read a folder that is not in the source code. In the first set these are 5 of 55 tests, and on 16 of 100 commits every other test was skipped. In the second set these are 80 of 564 tests with 11.4% of the time, so even a commit that changes nothing would skip only 88.6%. On 2 of 100 commits every other test was skipped. A project whose tests start their own servers does not pay this.
 - **Go's cache costs nothing and is there today.** It keeps the result of a whole test program if nothing it knows of has changed. The higher number leaves out that a server changed, which would be wrong here. Both leave out that tests read files. In the second set 25 commits change no Go program, so Go's cache would keep everything. On 18 of these a file changed that builds the test environment, such as the CI workflow or a Dockerfile, and then this tool runs everything.
 - **The number stands on [declared exceptions](study/argocd/settings.json),** each with a reason. The largest: every program with Google's protobuf library reads its own file when it starts. If that counts, it is 4.6% in the first set and 1.8% in the second. With no exception it is 0%: Argo CD's servers talk to a Kubernetes API that was not recorded.
 
