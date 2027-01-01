@@ -21,9 +21,9 @@ The hard part is not skipping much. It is never skipping a test that would have 
 
 ## The results in short
 
-- **Argo CD, 100 commits that were untouched before: 1.9% of the test time could be skipped.** 25% was needed to go on. The number is too low because of how it was measured. Without that effect it would be about 18%, which is not enough either, but that was worked out afterwards and can still be too low.
+- **Argo CD, 100 commits that were untouched before: 1.9% of the test time could be skipped.** 25% was needed to go on. This number alone proves little: because of how it was measured, it could not have been more than 17.2% (19.5% for a tool that skips every test it could). That was seen only after the result. Without the effect it would be 18.1%, which is not enough either, but is weaker evidence.
 - The first 100 commits, on which the tool was repaired: 21.4%. With fresh servers for every test, which the tool needs, 13.2% is left.
-- Go's own test cache would come to 25 to 32% on the second set and 14 to 17% on the first, at best.
+- **Go's own test cache, which costs nothing, would skip more on the second set:** 25.0 to 32.0% at best. On the first set it is 14.0 to 17.0%.
 - **No planted bug was wrongly skipped by the final version.** In Argo CD itself only 5 planted changes could have shown one, so the true share can still be up to 45% there. In a toy project it is 0 of 150, up to 2.0% (one-sided, 95%).
 - etcd, for practice: 29.2% over 39 commits. Go's own cache: 28.2 to 32.7%.
 

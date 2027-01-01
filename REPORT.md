@@ -8,20 +8,34 @@ An end-to-end test starts real servers and takes long. Most changes touch only a
 
 ## The answer
 
-**No. For Argo CD it does not save enough, and the full tool is not built.** In the second set 1.9% of the test time could be skipped, and 0.1% on library updates. 25% was needed. With the fresh servers that the tool needs, 0.9% is left. Go's own test cache, which costs nothing, would come to 25 to 32% at best.
+**No. For Argo CD it does not save enough, and the full tool is not built.** In the second set 1.87% of the test time could be skipped, and 0.11% on library updates. 25% was needed.
 
-**The 1.9% is too low because of how I measured. The verdict stays, because it goes by the number as the plan defines it.** The recordings are of the newest version. On 81 of the 100 commits, 551 of the 564 tests had read a test file that was added only later. The rule can not account for such a file, so those tests run. A project that records each version itself would not see this. It also means that this replay could not have shown more than 17.2%, whatever the tool does. I found that only after the result. Without exactly this effect it would be about 18%, also for library updates alone ([numbers](results/argocd/second-set/later-files.txt)). That is under 25% too, as is the first set with 21.4%. But it was worked out afterwards, and it can still be too low. **So it is not known whether a project that records every version would get over 25%.** What speaks against it in any case: the fresh servers eat more than a third of the saving in the first set, and Go's cache is free.
+**But this number alone does not prove it. The replay could have shown 17.2% at most,** or 19.5% for a tool that skips every test it could. So the test that was to decide could not have passed its own limit. I saw this only after the result.
 
-**No planted bug was wrongly skipped.** In Argo CD itself this rests on only 5 changes that count (60 were planned). That alone rules out only a share above 45%. The stronger fact is that 624 skipped tests were run for real and none broke.
+- The recordings are of the newest version. On 81 of the 100 commits, all from the 20th on, 551 of the 564 tests had read test files that were added only later. The rule can not account for such a file, so those tests run.
+- Two commits with the same title show it. "Refresh e2e shard weights" skips 88.6% at place 4 and 0.5% at place 57. The later files are the only reason for the difference.
+- In daily use, with a recording of the version right before, this would not come up. In the first set it occurs on no commit.
+
+**What the "stop" rests on, the strongest first:**
+
+1. The rule as it was written: under 25%, stop and publish. No second try.
+2. 18.1%, also 18.4% for library updates alone: what is left when exactly these reasons are taken out, test by test ([numbers](results/argocd/second-set/later-files.txt), [script](study/argocd/later_files.py)). This was worked out after the result, so it is weaker than a number announced before. It can be too low or too high, because the recordings are old in other ways too. With the fresh servers that the tool needs, 7.6% is left of it.
+   On the 19 newest commits, which the effect does not touch, 9.3% was measured: 35.4% on 5 code commits and nothing on 14 library updates.
+3. 21.4% in the first set. But the tool was repaired on that set. With fresh servers 13.2% is left.
+4. Go's own test cache. It costs nothing, and on the second set it would skip 25.0 to 32.0% at best.
+
+So there are three numbers from three ways of looking, and all are under 25%. None of them is a clean test that was announced before. What a project would save that records every version is not known.
+
+**No planted bug was wrongly skipped by the final version.** In Argo CD itself this rests on only 5 changes that count (60 were planned). That alone rules out only a share above 45%. The stronger fact is that 624 skipped tests were run for real and none broke.
 
 The rule was written down before any result: 50% or more of the test time of Argo CD skipped, build the full tool. 25 to 50%, only a version for library updates. Under 25%, stop and publish. Before the second set was run, one condition was added: the middle case also needs 25% on the library updates alone. The second set decides. No number of it was seen before recorder, rule and settings were [frozen](docs/DESIGN.md#stop-rules-fixed-before-any-result).
 
 | Argo CD, 100 real commits in each set | First set, the tool was repaired on it | Second set, untouched before |
 |---|---|---|
 | End-to-end tests, each recorded twice | 55 | 564 |
-| **Test time that could be skipped** | 21.4% | **1.9%** |
+| **Test time that could be skipped** | 21.4% | **1.87%** (at most 17.2% possible) |
 | **Left of it when Argo CD pays for fresh servers** | **13.2%** | **0.9%** |
-| The same two without the later test files (afterwards, explains only) | no such files | 18.1% and 7.6% |
+| The same two without the later test files (worked out after the result) | does not occur | 18.1% and 7.6% |
 | Go's own test cache, at best | 14.0 to 17.0% | 25.0 to 32.0% |
 | Code commits: this tool, Go's cache at best | 22.2%, 19.7 to 22.5% | 2.7%, 35.8 to 46.3% |
 | Library updates: this tool, Go's cache at best | 20.8%, 0 to 3.7% | 0.1%, 3.3% |
@@ -41,12 +55,12 @@ Raw: [first set](results/argocd/replay-4/summary.txt), [second set](results/argo
 |---|---|---|---|
 | Argo CD, its libraries and its data files, frozen version | **5** | 0 | **45%** |
 | Toy project, random changes, frozen version | 150 | 0 | 2.0% |
-| Toy project, traps made by hand | 71 | 0 | no share, they are not random |
+| Toy project, traps made by hand | 36 | 0 | no share, they are not random |
 | Helm, 300 random changes, an older version of the rule | 69 | 0 | 4.2% |
 
 - **One trap was missed twice, by older versions:** a test left something in a shared server, and a later test broke. One more rule fixes it (tests that share a server run together), and the last round with new seeds shows that it works.
 - **The plan asked for 60 bugs in Argo CD that count.** There are 5. Of 66 changes that were worked through, 34 made the rule run everything, and 27 broke none of the 55 tests. ([Details](results/argocd/planted/round1/README.md).) So in Argo CD itself "no wrong skip" is thin.
-- In the toy 221 random changes broke a test. For 71 of them every test ran, so nothing could be missed. Over all 221 the limit is 1.3%.
+- In the toy 221 random changes broke a test. For 71 of them every test ran, so nothing could be missed. Over all 221 the limit is 1.3%. Of the traps 71 broke a test, and for 35 of these every test ran.
 - The judge itself was tested: made to skip a test that a planted bug breaks, it [reported it](results/argocd/planted/sabotage/report.txt).
 
 Raw: [Argo CD](results/argocd/planted/round1/report.txt), [the others](results/bench/README.md).
@@ -66,9 +80,15 @@ Raw: [Argo CD](results/argocd/planted/round1/report.txt), [the others](results/b
 - **The first try skipped 0%.** Every Go program looks at its own list of modules when it starts, and that counted as an input. The first set was then used to repair the tool. That is why it cannot decide.
 - **Recordings that were not clean.** Some Argo CD tests leave a Helm lock file in the source folder, and every later test copied it. The two recordings then refused 26.8% of each other's skips. The folder is now put back before each test, and all 564 tests were recorded again, before the second set was touched.
 - **A fault in the recorder:** a program could stay stopped for ever, without a warning, if its parent was killed while starting it. It was found in etcd. It is repaired, and the numbers for Argo CD are from after the repair. There it happened in none of 2,476 recordings ([list](results/argocd/recorded/README.md)). How often it happened in older recordings is not known.
-- **Six of eight machines died in the round of bugs in Argo CD,** because three questions about a change were asked at once and memory ran out. One question takes up to 9.8 GB, and a machine has 16 ([log](results/argocd/planted/round1/memory.txt)). Ten changes were judged a second time because of it, and each came out the same.
+- **Six of eight machines died in the round of bugs in Argo CD,** most likely because three questions about a change were asked at once and memory ran out. Asked one after the other, one question takes up to 9.8 GB of 16 ([log](results/argocd/planted/round1/memory.txt)), and no machine died. Ten changes whose verdict was lost were judged again, and each came out the same ([list](results/argocd/planted/round1/judged-twice.tsv)).
 - **The estimate for older commits is too low.** One cause is the later test files above. They do not occur in the first set, and neither I nor the check before the replay looked for them. In the first set I had recorded older versions too, near the 51st and the 100th commit. They refuse none of 189 skips, and with them 9.9% instead of 9.3% and 36.9% instead of 26.4% could be skipped ([1](results/argocd/older/51/summary.txt), [2](results/argocd/older/101/summary.txt)). Each of these two checks is only 10 commits. A fair number for the second set needs recordings of many versions. That was not done, because the plan allows one try.
 - **Three of the 24 jobs of the replay died,** and again with the same inputs. Every log that was kept ends at the same commit. Most likely memory ran out. They finished with one question at a time instead of three. On the first set that gives the same answers, byte for byte. Nobody had opened an answer before all 24 were there ([runs and checksums](results/argocd/second-set/README.md)).
+
+## What I would do differently
+
+- **Record again every few commits,** or treat test files in "fitted" like functions: leave out what the older version does not have. Either has to be decided before the measurement.
+- **Before the one replay, work out the highest number it can show.** The list of changed test files was there. It would have shown the problem in minutes.
+- **Count first how often a bug planted in Argo CD breaks a test.** Then it is clear beforehand that 60 that count take far more than one night.
 
 ## etcd, for practice
 

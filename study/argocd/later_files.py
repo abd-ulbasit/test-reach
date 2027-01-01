@@ -55,6 +55,8 @@ def main(commits, times, start, *folders):
     total = sum(seconds.values())
     top = sum(seconds[t] for c in order for t in seconds if t not in never and (c not in hit or t in spared))
     print(f"highest share that this replay could have shown: {top / total / len(order):.1%}")
+    every = sum(total if c not in hit else sum(seconds[t] for t in spared) for c in order)
+    print(f"  and if also the {len(never)} tests that ran on every commit could be skipped: {every / total / len(order):.1%}")
     print("share if exactly these reasons are left out (an explanation, not the result):")
     for kind in ["code", "library", "code+library", "all"]:
         of = [c for c in order if kind in (order[c], "all")]

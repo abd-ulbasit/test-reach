@@ -1,6 +1,7 @@
 commits older than a test file that more than half of the tests read: 81 of 100
 tests that read the folder: 551 of 564, so they always run there
 highest share that this replay could have shown: 17.2%
+  and if also the 80 tests that ran on every commit could be skipped: 19.5%
 share if exactly these reasons are left out (an explanation, not the result):
   code           67 commits  18.7%, after server starts 7.4% (faster on 13)
   library        30 commits  18.4%, after server starts 8.6% (faster on 6)

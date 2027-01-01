@@ -28,9 +28,9 @@
 | 53087442572 | 5 to 8 | complete |
 | 53087760149 | 1 to 4 | complete, without the 6 changes above |
 
-The machines died because three questions about a change were asked at once. One question alone takes up to 9.8 GB (`memory.txt`),
+The machines died most likely because three questions about a change were asked at once and memory ran out. There is no log of their memory. One question alone takes up to 9.8 GB (`memory.txt`),
 and a machine has 16. Now they are asked one after the other. Ten changes had been judged by jobs that died or saved nothing. Their
-logs still show the results, and the second time each came out the same.
+logs still show the results, and the second time each came out the same (`judged-twice.tsv`).
 
 In the report, "(0, 0)" after a change that runs everything means that the two extra questions, one for each recording alone, were
 not asked.
