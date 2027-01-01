@@ -1,0 +1,14 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+f2879cc3b9	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build	0	0.0
+7050da266b	library	55	0	263.2	0.0	0	0.0	skip	run	0	0	0	0		50	244.2
+56a935d041	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+2dafec84b0	code	55	50	263.2	244.2	0	0.0	run	run	51	1	50	0		50	244.2
+8fa7607600	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+fe0ddffc0c	code	55	2	263.2	3.6	0	0.0	run	run	2	0	2	0		2	3.6
+dddb055898	code	55	4	263.2	14.0	0	0.0	run	run	7	3	4	0		4	14.0
+3c58f7b912	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+f8d1fd74ee	code	55	50	263.2	244.2	0	0.0	run	run	51	1	50	0		50	244.2
+be8184498a	code	55	50	263.2	244.2	0	0.0	skip	skip	51	1	50	0		50	244.2
+d5eb32ec3c	library	55	50	263.2	244.2	0	0.0	run	run	51	1	50	0		50	244.2
+56ff4484af	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		50	244.2
+a106a034d7	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build	0	0.0

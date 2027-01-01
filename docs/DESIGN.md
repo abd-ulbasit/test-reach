@@ -131,7 +131,10 @@ What the recorder does not see. An independent review (31 December) found 29 way
 | Part | Frozen at | When |
 |---|---|---|
 | The recorder (`internal/trace`, `internal/record`, `cmd/reach`, without their tests) | `303e815` | 1 January 2027, before the recordings that decide |
-| The rule, the description of programs and the settings | not yet | |
+| The rule and the description of programs (`internal/rule`, `internal/objects`, `internal/snap`, without their tests) | `3b742d6` | 1 January 2027, after the first set was replayed with the frozen recorder ([21.4%](../results/argocd/replay-4/summary.txt)) |
+| The settings with the declared exceptions (`study/argocd/settings.json`) | `4154ce7` | the same |
+
+The planted changes of 1 January run on exactly this. If one of them shows a wrong skip, the rule changes before the second set is replayed, and this table with it. After the replay nothing changes for that number.
 
 The recorder changes after this only for a fault that can cause a wrong skip. Then the tests are recorded again, and the report says so. A known fault that stays: on a machine without the system call `kcmp`, a process that is started in one rare way (`vfork` without shared memory) can keep the recorder waiting for ever. That is a run that does not end, not a wrong skip. The machines of the study have the call.
 

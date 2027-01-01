@@ -1,0 +1,4 @@
+commits 46 to 55, 550 pairs of commit and test (0 more are in one replay only)
+  share of the time skipped: fitted 9.3%, nearer recording 9.9%, difference -0.6%
+  skips of fitted: 50, refused by the nearer recording: 0 (0.0%)
+  skips that only the nearer recording gives: 5

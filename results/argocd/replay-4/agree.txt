@@ -1,0 +1,18 @@
+tests: 55
+
+per test, the share of all things seen by either recording that one of them missed:
+  function  middle   0.74%  highest   4.03%  tests with no difference 0 of 55
+  file      middle  48.03%  highest  73.26%  tests with no difference 0 of 55
+  variable  middle   0.00%  highest   0.48%  tests with no difference 52 of 55
+  server    middle   0.00%  highest  25.00%  tests with no difference 31 of 55
+
+functions seen by one recording only, by where they are from (test and function pairs):
+    5594  Kubernetes libraries
+    4302  other libraries
+    2688  Argo CD's own code
+    1955  Go standard library
+    1591  Go runtime
+
+files seen by one recording only (test and file pairs):
+  209832  below /tmp or in the cache of kubectl
+    1434  elsewhere

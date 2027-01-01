@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+cc3a3ea247	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+df494a2e57	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+948e254400	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		49	241.9
+500184078f	code	55	50	263.2	244.2	0	0.0	skip	skip	51	1	50	0		50	244.2
+a4b256610f	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build	0	0.0
+65c95aa966	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build	0	0.0
+2b6260dad9	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+13a3f2fac0	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		4	14.0
+03c8b8117e	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	build: hack/installers/install-helm.sh is read by the build; build: hack/installers/install-kustomize.sh is read by the build; build: hack/installers/install-protoc.sh is read by the build	0	0.0
+8b028cac68	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+92118d305c	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build	0	0.0
+fd237b911f	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0

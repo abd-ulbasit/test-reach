@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+f9348f1540	code	55	49	263.2	235.4	0	0.0	run	run	50	1	49	0		49	235.4
+67f712fa4c	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		5	14.9
+449c657244	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+a7e174bb9d	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: pkg/apiclient/application/mocks/ApplicationServiceClient.go changed, and nobody knows who reads it; unread-file: reposerver/apiclient/mocks/Clientset.go changed, and nobody knows who reads it; unread-file: reposerver/apiclient/mocks/RepoServerServiceClient.go changed, and nobody knows who reads it	0	0.0
+0a793f5672	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: manifests/core-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/core-install.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install.yaml changed, and nobody knows who reads it; unread-file: manifests/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/install.yaml changed, and nobody knows who reads it; unread-file: reposerver/apiclient/mocks/RepoServerServiceClient.go changed, and nobody knows who reads it; unread-file: util/git/mocks/Client.go changed, and nobody knows who reads it	0	0.0
+6a1c16532d	code	55	50	263.2	244.2	0	0.0	skip	skip	51	1	50	0		50	244.2
+7729aea155	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+7d4693bcb3	code	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+b264aacc2e	code	55	47	263.2	230.1	0	0.0	run	run	48	1	47	0		47	230.1
+73d17922f2	code	55	0	263.2	0.0	0	0.0	skip	skip	0	0	0	0	unread-file: test/e2e/multiarch-container/Dockerfile changed, and nobody knows who reads it	0	0.0
+e49f2c1ac4	library	55	0	263.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+28d684fe8a	library	55	49	263.2	241.8	0	0.0	run	run	50	1	49	0		49	241.8
