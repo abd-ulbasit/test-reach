@@ -16,6 +16,9 @@ on:
       recorded:
         description: the version of Argo CD that was recorded; without it, the newest of the commits
         default: ''
+      at_once:
+        description: how many of the five questions about a commit are worked on side by side
+        default: '3'
       orders:
         description: the two orders that were recorded
         default: 'same 7'
@@ -93,6 +96,7 @@ jobs:
           ORDERS: ${{ inputs.orders }}
           RECORDED: ${{ inputs.recorded }}
           GOMEMLIMIT: 13GiB
+          AT_ONCE: ${{ inputs.at_once }}
           COMMITS: ${{ inputs.commits }}
           PART: ${{ matrix.part }}/${{ inputs.of }}
           SNAPS: ${{ inputs.snapshots && 'snaps' || '' }}
@@ -101,7 +105,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/replayed"
           { for order; do echo "recording $order: $(sort "$RUNNER_TEMP/rec-$order/machine.txt" "$RUNNER_TEMP/rec-$order/version.txt" | uniq -c)"; done; study/argocd/who.py "$RUNNER_TEMP"/rec-*; } | tee "$RUNNER_TEMP/replayed/who.txt"
           go build -o "$RUNNER_TEMP/replay" ./study/argocd/replay
-          /usr/bin/time -v "$RUNNER_TEMP/replay" -commits "study/argocd/$COMMITS" -snaps "${SNAPS:+$RUNNER_TEMP/$SNAPS}" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$RUNNER_TEMP/times.tsv" -recorded "$RECORDED" -part "$PART" -o "$RUNNER_TEMP/replayed"
+          /usr/bin/time -v "$RUNNER_TEMP/replay" -commits "study/argocd/$COMMITS" -snaps "${SNAPS:+$RUNNER_TEMP/$SNAPS}" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$RUNNER_TEMP/times.tsv" -recorded "$RECORDED" -at-once "$AT_ONCE" -part "$PART" -o "$RUNNER_TEMP/replayed"
           gzip "$RUNNER_TEMP"/replayed/{answers,why,alone}.tsv
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

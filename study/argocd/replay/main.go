@@ -12,6 +12,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"testreach/internal/record"
@@ -42,6 +44,7 @@ type study struct {
 	recorded *snap.Snapshot            // the version that was recorded
 	programs programs                  // of the project that is studied
 	dir      string
+	atOnce   int // how many questions about a commit are worked on side by side
 }
 
 func main() {
@@ -52,17 +55,18 @@ func main() {
 	recB := flag.String("b", "", "folder with the recordings of the second run")
 	config := flag.String("config", "study/argocd/settings.json", "settings of the rule")
 	times := flag.String("times", "", "file with test and seconds without the recorder")
+	atOnce := flag.Int("at-once", 1, "how many of the five questions about a commit are worked on side by side; each takes memory")
 	recorded := flag.String("recorded", "", "the version that was recorded; default the newest of the commits")
 	part := flag.String("part", "1/1", "which part of the commits")
 	out := flag.String("o", "", "folder for the results")
 	flag.Parse()
-	if err := run(*project, *commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out); err != nil {
+	if err := run(*project, *commits, *snaps, *recA, *recB, *config, *times, *recorded, *part, *out, *atOnce); err != nil {
 		fmt.Fprintln(os.Stderr, "replay:", err)
 		os.Exit(1)
 	}
 }
 
-func run(project, commits, snaps, recA, recB, config, times, recorded, part, out string) error {
+func run(project, commits, snaps, recA, recB, config, times, recorded, part, out string, atOnce int) error {
 	list, err := readCommits(commits, part)
 	if err != nil {
 		return err
@@ -74,7 +78,7 @@ func run(project, commits, snaps, recA, recB, config, times, recorded, part, out
 		}
 		recorded = all[0].sha
 	}
-	s := &study{dir: snaps, snapshot: map[string]*snap.Snapshot{}, programs: projects[project]}
+	s := &study{dir: snaps, atOnce: atOnce, snapshot: map[string]*snap.Snapshot{}, programs: projects[project]}
 	if s.programs == nil {
 		return fmt.Errorf("there is no study of %q", project)
 	}
@@ -162,10 +166,14 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	// Each form of the recordings is made when it is asked for, so that not all are in memory at once.
+	// Each form of the recordings is made when it is asked for, so that only atOnce of them are in
+	// memory. The questions share the snapshots and the recordings, and change neither.
 	both := slices.Concat(s.a, s.b)
 	fitted := func(recs []*record.Record) []*record.Record { return fit(unwatched(recs, old, s.recorded), old) }
 	var plans [5]*rule.Plan
+	var failed [5]error
+	var all sync.WaitGroup
+	free := make(chan struct{}, max(1, s.atOnce))
 	for i, q := range []struct {
 		recordings int
 		recs       func() []*record.Record
@@ -176,9 +184,15 @@ func (s *study) commit(c commit) error {
 		{1, func() []*record.Record { return fitted(s.b) }},
 		{2, func() []*record.Record { return fit(both, old) }},
 	} {
-		if plans[i], err = s.decide(old, now, q.recordings, q.recs()); err != nil {
-			return err
-		}
+		free <- struct{}{}
+		all.Go(func() {
+			defer func() { <-free }()
+			plans[i], failed[i] = s.decide(old, now, q.recordings, q.recs())
+		})
+	}
+	all.Wait()
+	if err := errors.Join(failed[:]...); err != nil {
+		return err
 	}
 	for _, main := range s.programs {
 		if old.Programs[main] == nil || s.recorded.Programs[main] == nil {

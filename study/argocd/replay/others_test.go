@@ -1,12 +1,17 @@
 package main
 
 import (
+	"bufio"
+	"bytes"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
+	"testreach/internal/objects"
 	"testreach/internal/record"
 	"testreach/internal/rule"
 	"testreach/internal/snap"
@@ -114,5 +119,58 @@ func saveAs(t *testing.T, folder, inside, name string, program record.Program, f
 	}
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// TestQuestionsSideBySide asks about a commit with one question at a time and with all at once.
+// Run with -race it also tells whether they write to what they share.
+func TestQuestionsSideBySide(t *testing.T) {
+	folder := t.TempDir()
+	file := record.File{Op: record.Open, Path: "/src/notes", Real: "/src/notes"}
+	server := record.Program{Path: "/src/dist/server", Main: "m/server", SHA256: "1"}
+	save(t, folder, "T1", record.Program{}, file)
+	save(t, folder, "T2", server)
+	old, now := tree("a", "one", snap.Entry{Type: "dir"}), tree("b", "two", snap.Entry{Type: "dir"})
+	for _, s := range []*snap.Snapshot{old, now} {
+		s.Programs = map[string]*objects.Program{"m/server": {SHA256: s.Commit}}
+	}
+	ask := func(atOnce int) string {
+		s := &study{
+			seconds: map[string]float64{"T1": 1, "T2": 2}, tests: []string{"T1", "T2"}, atOnce: atOnce, programs: programs{"": "m/server"}, recorded: now,
+			config:   &rule.Config{BuildInputs: []string{}, Isolated: "yes", Outside: "nothing outside counts"},
+			snapshot: map[string]*snap.Snapshot{"the older one": old, "the newer one": now},
+		}
+		var out bytes.Buffer
+		s.sums, s.answers, s.why = bufio.NewWriter(&out), bufio.NewWriter(&out), bufio.NewWriter(&out)
+		var err error
+		if s.a, _, err = s.recordings(folder); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.commit(commit{sha: "the newer one", parent: "the older one", kind: "code"}); err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range []*bufio.Writer{s.answers, s.why, s.sums} {
+			w.Flush()
+		}
+		return out.String()
+	}
+	one := ask(1)
+	if !strings.Contains(one, "T1\trun") {
+		t.Fatalf("this case shows nothing:\n%s", one)
+	}
+	if got := ask(5); got != one {
+		t.Errorf("side by side:\n%s\none at a time:\n%s", got, one)
+	}
+}
+
+// TestAQuestionWithoutAnswerStopsTheReplay uses settings that the rule refuses.
+func TestAQuestionWithoutAnswerStopsTheReplay(t *testing.T) {
+	same := tree("a", "one", snap.Entry{Type: "dir"})
+	same.Programs = map[string]*objects.Program{"m": {}}
+	nowhere := bufio.NewWriter(io.Discard)
+	s := &study{config: &rule.Config{}, recorded: same, programs: programs{"": "m"}, snapshot: map[string]*snap.Snapshot{"the same": same}, sums: nowhere, answers: nowhere, why: nowhere}
+	err := s.commit(commit{sha: "the same", parent: "the same"})
+	if err == nil || !strings.Contains(err.Error(), "BuildInputs") {
+		t.Errorf("got %v, want the error of the rule", err)
 	}
 }
