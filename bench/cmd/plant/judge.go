@@ -66,8 +66,9 @@ func judge(args []string) error {
 	return judgeAll(j, changes, c.Out, o.limit, end)
 }
 
-// share is every n-th of the changes without a verdict from an earlier job, in the order of the
-// list, so that all jobs work forward through it together.
+// share is every n-th change of the list, without those that have a verdict from an earlier job.
+// A change is always in the same share, whatever earlier jobs there were. So a share can be started
+// again while the others run, and all jobs work forward through the list together.
 func share(list, part, earlier string) ([]change.Change, error) {
 	var i, n int
 	if _, err := fmt.Sscanf(part, "%d/%d", &i, &n); err != nil || i < 1 || i > n {
@@ -88,15 +89,10 @@ func share(list, part, earlier string) ([]change.Change, error) {
 		}
 	}
 	var out []change.Change
-	left := 0
-	for _, c := range all {
-		if done[c.ID] {
-			continue
-		}
-		if left%n == i-1 {
+	for k, c := range all {
+		if k%n == i-1 && !done[c.ID] {
 			out = append(out, c)
 		}
-		left++
 	}
 	return out, nil
 }
