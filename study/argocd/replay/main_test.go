@@ -41,7 +41,7 @@ func TestSums(t *testing.T) {
 			t.Errorf("want %q in\n%s", want, each.String())
 		}
 	}
-	if want := "0123456789\t7\tfunction\td\t\n"; why.String() != want {
+	if want := "0123456789\t1\tfunction\td\t\n"; why.String() != want {
 		t.Errorf("why %q, want %q", why.String(), want)
 	}
 }

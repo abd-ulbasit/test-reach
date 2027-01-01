@@ -30,6 +30,8 @@ type commit struct{ sha, parent, kind, title string }
 
 type study struct {
 	a, b     []*record.Record // the two recordings
+	othersA  []*record.Record // what the tests of other parts used, see others.go
+	othersB  []*record.Record
 	tests    []string
 	config   *rule.Config
 	seconds  map[string]float64        // without the recorder
@@ -94,6 +96,7 @@ func run(project, commits, snaps, recA, recB, config, times, recorded, part, out
 	if err := agree(s.a, s.b, files["agree.tsv"], files["alone.tsv"]); err != nil || snaps == "" {
 		return err
 	}
+	s.a, s.b = append(s.a, s.othersA...), append(s.b, s.othersB...) // from here on the rule is asked
 	if s.recorded, err = snap.Load(filepath.Join(snaps, recorded+".snap")); err != nil {
 		return err
 	}
@@ -135,41 +138,19 @@ func (s *study) load(recA, recB, config, times string) (err error) {
 	if s.config, err = rule.ReadConfig(f); err != nil {
 		return err
 	}
-	if s.a, err = recordings(recA); err != nil {
-		return err
-	}
-	if s.b, err = recordings(recB); err != nil {
-		return err
-	}
 	if s.seconds, err = readTimes(times); err != nil {
+		return err
+	}
+	if s.a, s.othersA, err = s.recordings(recA); err != nil {
+		return err
+	}
+	if s.b, s.othersB, err = s.recordings(recB); err != nil {
 		return err
 	}
 	for name := range s.seconds {
 		s.tests = append(s.tests, name)
 	}
 	return nil
-}
-
-// recordings reads every test's recording under a folder. A test without a finished one is
-// simply not there, and the rule then runs it.
-func recordings(dir string) ([]*record.Record, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var dirs []string
-	for _, e := range entries {
-		if !e.IsDir() {
-			continue
-		}
-		path := filepath.Join(dir, e.Name())
-		if _, err := os.Stat(filepath.Join(path, record.IncompleteFile)); err == nil {
-			fmt.Printf("%s: the recording is not complete, the test runs\n", e.Name())
-			continue
-		}
-		dirs = append(dirs, path)
-	}
-	return rule.LoadRecords(dirs)
 }
 
 func (s *study) commit(c commit) error {
@@ -181,15 +162,21 @@ func (s *study) commit(c commit) error {
 	if err != nil {
 		return err
 	}
-	asIs := unwatched(slices.Concat(s.a, s.b), old, s.recorded)
-	a, b := fit(unwatched(s.a, old, s.recorded), old), fit(unwatched(s.b, old, s.recorded), old)
-	best := fit(slices.Concat(s.a, s.b), old)
+	// Each form of the recordings is made when it is asked for, so that not all are in memory at once.
+	both := slices.Concat(s.a, s.b)
+	fitted := func(recs []*record.Record) []*record.Record { return fit(unwatched(recs, old, s.recorded), old) }
 	var plans [5]*rule.Plan
 	for i, q := range []struct {
 		recordings int
-		recs       []*record.Record
-	}{{2, slices.Concat(a, b)}, {2, asIs}, {1, a}, {1, b}, {2, best}} {
-		if plans[i], err = s.decide(old, now, q.recordings, q.recs); err != nil {
+		recs       func() []*record.Record
+	}{
+		{2, func() []*record.Record { return fitted(both) }},
+		{2, func() []*record.Record { return unwatched(both, old, s.recorded) }},
+		{1, func() []*record.Record { return fitted(s.a) }},
+		{1, func() []*record.Record { return fitted(s.b) }},
+		{2, func() []*record.Record { return fit(both, old) }},
+	} {
+		if plans[i], err = s.decide(old, now, q.recordings, q.recs()); err != nil {
 			return err
 		}
 	}

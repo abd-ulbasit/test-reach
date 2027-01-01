@@ -1,0 +1,9 @@
+Part 5 of the first set (13 commits, 55 tests), replayed whole and in two halves of the tests.
+Runs 53056995159 and 53057004202 of argocd-replay, with the recordings of run 53033787641.
+
+whole against the two halves:
+answers.tsv.gz 715 715 same keys True lines that differ 0
+the sums of sum.py: the same
+
+whole against the same part of results/argocd/replay-3, made before the replay was split:
+answers.tsv.gz 715 715 same keys True lines that differ 0

@@ -49,12 +49,16 @@ type tally struct {
 
 func (s *study) write(c commit, q answers) {
 	var t tally
+	runs := map[rule.Reason]int{} // how many tests of this part a difference makes run
 	for _, d := range q.both.Tests {
 		seconds, known := s.seconds[d.Test]
 		if !known {
 			continue // it does not pass without the recorder either
 		}
 		t.tests, t.seconds = t.tests+1, t.seconds+seconds
+		for _, r := range d.Reasons {
+			runs[r]++
+		}
 		if q.same[prefix(d.Test)] {
 			t.gocacheSaved += seconds
 		}
@@ -85,7 +89,7 @@ func (s *study) write(c commit, q answers) {
 			len(d.Reasons), because(d), because(refusal), word(q.best[d.Test].Run))
 	}
 	for _, d := range q.both.Accounted {
-		fmt.Fprintf(s.why, "%s\t%d\t%s\t%s\t%s\n", c.sha[:10], d.Tests, d.Row, oneLine(d.What), oneLine(d.Why))
+		fmt.Fprintf(s.why, "%s\t%d\t%s\t%s\t%s\n", c.sha[:10], runs[rule.Reason{Row: d.Row, What: d.What}], d.Row, oneLine(d.What), oneLine(d.Why))
 	}
 	fmt.Fprintf(s.sums, "%s\t%s\t%d\t%d\t%.1f\t%.1f\t%d\t%.1f\t%s\t%s\t%d\t%d\t%d\t%d\t%s\t%d\t%.1f", c.sha[:10], c.kind, t.tests, t.skipped, t.seconds, t.saved,
 		t.asIs, t.asIsSaved, word(len(q.same) < len(s.programs)), word(!q.whole), t.a, t.refusedByB, t.b, t.refusedByA, oneLine(strings.Join(q.both.Everything, "; ")), t.best, t.bestSaved)

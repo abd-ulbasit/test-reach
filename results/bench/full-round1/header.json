@@ -1,0 +1,13 @@
+{
+ "arch": "arm64",
+ "benchmark": "28aec201a1bc",
+ "ledger": "bench/ledger.jsonl",
+ "mode": "full",
+ "only": "",
+ "part": "all 8",
+ "projects": "shop,helm",
+ "seed": "423296588126144392 (from 151 Go files of the tool, the benchmark and the settings, round 1)",
+ "seed number": "423296588126144392",
+ "started": "2026-12-31T21:44:11Z",
+ "tool": "7145f7ca2316"
+}

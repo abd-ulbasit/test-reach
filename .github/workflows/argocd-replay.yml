@@ -13,6 +13,9 @@ on:
       snapshots:
         description: id of the argocd-snapshots run; without it, only the two recordings are compared
         default: ''
+      recorded:
+        description: the version of Argo CD that was recorded; without it, the newest of the commits
+        default: ''
       orders:
         description: the two orders that were recorded
         default: 'same 7'
@@ -25,6 +28,12 @@ on:
       of:
         description: into how many parts the commits are split, as in the argocd-snapshots run
         default: '8'
+      shards:
+        description: which parts of the tests, as a JSON list; all of them do not fit into one machine
+        default: '[1]'
+      shards_of:
+        description: into how many parts the tests are split
+        default: '1'
 permissions:
   contents: read
   actions: read
@@ -32,11 +41,12 @@ env:
   GOTOOLCHAIN: local
 jobs:
   part:
-    name: part ${{ matrix.part }}
+    name: part ${{ matrix.part }}, tests ${{ matrix.shard }}
     strategy:
       fail-fast: false
       matrix:
         part: ${{ fromJSON(inputs.parts) }}
+        shard: ${{ fromJSON(inputs.shards) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 180
     steps:
@@ -54,14 +64,21 @@ jobs:
           SNAPSHOTS: ${{ inputs.snapshots }}
           ORDERS: ${{ inputs.orders }}
           PART: ${{ matrix.part }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.shards_of }}
+          TIMES: ${{ inputs.times }}
         run: |
+          awk -v s="$SHARD" -v n="$SHARDS" 'NR % n == s - 1' "$TIMES" > "$RUNNER_TEMP/times.tsv"
           cd "$RUNNER_TEMP" && mkdir snaps
+          wc -l times.tsv
           for order in $ORDERS; do
             mkdir "rec-$order"
             gh run download -R "$GITHUB_REPOSITORY" "$RECORDINGS" -p "recorded-$order-*" -D "down-$order"
             for f in "down-$order"/*/recorded.tar.zst; do
               tar -C "rec-$order" -xf "$f"
+              rm "$f"
               { cat "rec-$order/machine" && rm "rec-$order/machine"; } >> "rec-$order/machine.txt" || echo "not noted" >> "rec-$order/machine.txt"
+              { cat "rec-$order/version" && rm "rec-$order/version"; } >> "rec-$order/version.txt" || echo "not noted" >> "rec-$order/version.txt"
             done
           done
           rm -rf down-*
@@ -74,20 +91,21 @@ jobs:
       - name: replay
         env:
           ORDERS: ${{ inputs.orders }}
-          TIMES: ${{ inputs.times }}
+          RECORDED: ${{ inputs.recorded }}
+          GOMEMLIMIT: 13GiB
           COMMITS: ${{ inputs.commits }}
           PART: ${{ matrix.part }}/${{ inputs.of }}
           SNAPS: ${{ inputs.snapshots && 'snaps' || '' }}
         run: |
           set -- $ORDERS
           mkdir -p "$RUNNER_TEMP/replayed"
-          { for order; do echo "recording $order: $(sort "$RUNNER_TEMP/rec-$order/machine.txt" | uniq -c)"; done; study/argocd/who.py "$RUNNER_TEMP"/rec-*; } | tee "$RUNNER_TEMP/replayed/who.txt"
+          { for order; do echo "recording $order: $(sort "$RUNNER_TEMP/rec-$order/machine.txt" "$RUNNER_TEMP/rec-$order/version.txt" | uniq -c)"; done; study/argocd/who.py "$RUNNER_TEMP"/rec-*; } | tee "$RUNNER_TEMP/replayed/who.txt"
           go build -o "$RUNNER_TEMP/replay" ./study/argocd/replay
-          /usr/bin/time -v "$RUNNER_TEMP/replay" -commits "study/argocd/$COMMITS" -snaps "${SNAPS:+$RUNNER_TEMP/$SNAPS}" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$TIMES" -part "$PART" -o "$RUNNER_TEMP/replayed"
+          /usr/bin/time -v "$RUNNER_TEMP/replay" -commits "study/argocd/$COMMITS" -snaps "${SNAPS:+$RUNNER_TEMP/$SNAPS}" -a "$RUNNER_TEMP/rec-$1" -b "$RUNNER_TEMP/rec-$2" -times "$RUNNER_TEMP/times.tsv" -recorded "$RECORDED" -part "$PART" -o "$RUNNER_TEMP/replayed"
           gzip "$RUNNER_TEMP"/replayed/{answers,why,alone}.tsv
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: replayed-${{ matrix.part }}
+          name: replayed-${{ matrix.part }}-${{ matrix.shard }}
           path: ${{ runner.temp }}/replayed
           retention-days: 30
