@@ -15,6 +15,7 @@ test:
 	python3 study/argocd/older_test.py
 	python3 study/argocd/net_test.py
 	python3 study/argocd/sum_test.py
+	python3 study/argocd/later_files_test.py
 
 # Breaks the rule in small ways and expects a test to notice each one.
 mutate:

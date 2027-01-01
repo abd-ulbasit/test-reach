@@ -9,3 +9,6 @@ The answers for the 55 tests of the first set are also used in `../older/101`.
 
 Run 53111702417 asked the same again with one question at a time (`at_once=1`) instead of three. All 9 files came out the same, byte
 for byte. It took 21 to 35 minutes for each job instead of 12 to 20.
+
+Run 53116138146 cut the tests into six parts instead of three. All 6,768 answers and everything that `sum.py` prints are the same.
+It was made in case part 8 of the second set had to be cut smaller. That was not needed.

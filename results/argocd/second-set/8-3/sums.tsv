@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+8b5aca0e02	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+b34abcf858	code	188	1	925.9	2.2	0	0.0	skip	run	1	0	1	0		1	2.2
+5ea54d6089	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+bb315fe660	code	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+c22eba0751	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+4b79879c5c	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+43b3ceed70	code	188	2	925.9	3.4	0	0.0	skip	skip	2	0	3	1		2	3.4
+15455e8bbd	code+library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+f1f8e33a12	library	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+633242eaf5	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+4b0f36c6e3	library	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+da45258c5e	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build	0	0.0

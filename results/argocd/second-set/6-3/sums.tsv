@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+9814cdc347	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+a7853202d8	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+1211894333	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build; build: test/container/Dockerfile is read by the build; unread-file: manifests/base/redis/argocd-redis-deployment.yaml changed, and nobody knows who reads it; unread-file: manifests/core-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/core-install.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/base/redis-ha/chart/upstream.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/base/redis-ha/chart/values.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/namespace-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/namespace-install.yaml changed, and nobody knows who reads it; unread-file: manifests/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/install.yaml changed, and nobody knows who reads it; unread-file: manifests/namespace-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/namespace-install.yaml changed, and nobody knows who reads it	0	0.0
+bae486f316	library	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+ff43cd7225	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+067d107b7d	code	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+85d100dca4	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+14aba12378	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0	unread-file: reposerver/repository/testdata/my-chart/testdata/oci-ref-values/values.yaml changed, and nobody knows who reads it	0	0.0
+4915c4ebb3	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build; unread-file: test/remote/Dockerfile changed, and nobody knows who reads it	0	0.0
+43233abaf4	library	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+98eea8442d	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+c8c05f3187	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0

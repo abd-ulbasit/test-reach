@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+f06e06216a	code	188	0	899.2	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build	0	0.0
+a287ae37a9	library	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+ea1ab82d05	library	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0		166	818.9
+9a23445a4c	library	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+a36b04047e	library	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+dfad0f575f	library	188	0	899.2	0.0	0	0.0	skip	skip	0	0	0	0	unread-file: gitops-engine/go.sum changed, and nobody knows who reads it	0	0.0
+f42195cc94	code+library	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: manifests/core-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/core-install.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install.yaml changed, and nobody knows who reads it; unread-file: manifests/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/install.yaml changed, and nobody knows who reads it; unread-file: util/sourceintegrity/testdata/helm-provenance-1.0.0.tgz changed, and nobody knows who reads it; unread-file: util/sourceintegrity/testdata/helm-provenance-1.0.0.tgz.prov changed, and nobody knows who reads it	0	0.0
+9b1f38639e	code	188	0	899.2	0.0	0	0.0	run	run	1	1	0	0		0	0.0
+7dd9347382	library	188	2	899.2	2.2	0	0.0	run	run	3	1	2	0		2	2.2
+a2e21e5379	code	188	0	899.2	0.0	0	0.0	skip	skip	0	0	0	0	unread-file: .goreleaser.yaml changed, and nobody knows who reads it; unread-file: hack/trigger-release.sh changed, and nobody knows who reads it	0	0.0
+2e701b2653	code	188	0	899.2	0.0	0	0.0	skip	skip	0	0	0	0	build: test/container/Dockerfile is read by the build	0	0.0
+b9e1b5d46b	code	188	0	899.2	0.0	0	0.0	run	run	0	0	0	0	unread-file: util/git/mocks/Client.go changed, and nobody knows who reads it	0	0.0

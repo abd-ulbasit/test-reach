@@ -1,0 +1,14 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+59b359e416	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0	unread-file: manifests/core-install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/core-install.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/ha/install.yaml changed, and nobody knows who reads it; unread-file: manifests/install-with-hydrator.yaml changed, and nobody knows who reads it; unread-file: manifests/install.yaml changed, and nobody knows who reads it	0	0.0
+041ff18b37	code	188	0	925.9	0.0	0	0.0	skip	run	0	0	0	0		0	0.0
+0467aaf438	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+f9555f938b	code	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+2e0471910a	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build; build: Makefile is read by the build	0	0.0
+f25798ca67	library	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+fe2a2f3102	code	188	2	925.9	3.4	0	0.0	skip	skip	2	0	3	1		2	3.4
+6f64e54a4c	code	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+ab11ec7506	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: hack/installers/checksums is read by the build; build: hack/installers/checksums/helm-v4.3.3-darwin-amd64.tar.gz.sha256 is read by the build; build: hack/installers/checksums/helm-v4.3.3-darwin-arm64.tar.gz.sha256 is read by the build; build: hack/installers/checksums/helm-v4.3.3-linux-amd64.tar.gz.sha256 is read by the build; build: hack/installers/checksums/helm-v4.3.3-linux-arm64.tar.gz.sha256 is read by the build; build: hack/installers/checksums/helm-v4.3.3-linux-ppc64le.tar.gz.sha256 is read by the build; build: hack/installers/checksums/helm-v4.3.3-linux-s390x.tar.gz.sha256 is read by the build; build: hack/tool-versions.sh is read by the build	0	0.0
+80fbb94fb2	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+24d3d1cd7c	code	188	2	925.9	3.4	0	0.0	run	run	2	0	3	1		2	3.4
+566d9a9487	code	188	0	925.9	0.0	0	0.0	skip	skip	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build	0	0.0
+4fb4ae7223	library	188	0	925.9	0.0	0	0.0	run	run	0	0	0	0		0	0.0

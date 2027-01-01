@@ -1,0 +1,43 @@
+commits: 100, tests in each: 564
+
+share of the test time that could be skipped, all commits of a kind together
+kind           commits   fitted  as it is  at best  protobuf counts  shared servers  Go, test program  Go, all programs  nothing skipped  all skipped
+code                67     2.7%      0.0%     2.7%             2.7%            0.0%             46.3%             35.8%               49            0
+library             30     0.1%      0.0%     3.0%             0.0%            0.0%              3.3%              3.3%               23            0
+code+library         3     0.0%      0.0%     0.0%             0.0%            0.0%              0.0%              0.0%                3            0
+all                100     1.9%      0.0%     2.7%             1.8%            0.0%             32.0%             25.0%               75            0
+
+stop rule 4, all commits, not rounded: 1.8663%
+stop rule 4, library commits, not rounded: 0.1054%
+
+tests that run on every commit: 80 of 564, 11.4% of the time
+commits on which every other test is skipped: 2
+
+stop rule 2, on the 25 commits where some tests run and some do not:
+  2351 skips from one recording alone, 59 of them refused by the other (2.5%, limit 5%)
+
+reason that comes up for the most tests, by commit
+    19 commits  code         data
+    19 commits  code         unknown
+    18 commits  code         build
+    14 commits  library      data
+     8 commits  library      function
+     7 commits  library      unknown
+     6 commits  code         function
+     3 commits  code+library data
+     2 commits  code         outside-server
+     2 commits  code         start-up
+     1 commits  library      unread-file
+     1 commits  code         unread-file
+
+leading reason of each test that runs (commit and test pairs)
+   20914  data
+   10623  unknown
+   10228  function
+   10152  build
+    1677  outside-server
+     551  file
+     503  unread-file
+     496  start-up
+      90  last-result
+      20  warning
