@@ -47,6 +47,8 @@ jobs:
     name: part ${{ matrix.part }}, tests ${{ matrix.shard }}
     strategy:
       fail-fast: false
+      # The account shares 20 jobs with other projects.
+      max-parallel: 8
       matrix:
         part: ${{ fromJSON(inputs.parts) }}
         shard: ${{ fromJSON(inputs.shards) }}
