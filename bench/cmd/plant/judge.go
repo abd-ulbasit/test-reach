@@ -14,6 +14,10 @@ import (
 	"testreach/bench/internal/plant"
 )
 
+// longest is what a change that runs almost every test takes, and a little more. Measured:
+// 21 minutes. With less time left no change is started.
+const longest = 23 * time.Minute
+
 type judgeFlags struct {
 	list, part, earlier string
 	limit, minutes      int
@@ -152,7 +156,7 @@ func judgeAll(j *plant.Judge, changes []change.Change, out string, limit int, en
 	defer f.Close()
 	var unfinished []string
 	for i, c := range changes {
-		if limit > 0 && i >= limit || time.Until(end) < 15*time.Minute {
+		if limit > 0 && i >= limit || time.Until(end) < longest {
 			for _, rest := range changes[i:] {
 				unfinished = append(unfinished, rest.ID)
 			}

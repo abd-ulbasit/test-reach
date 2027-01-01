@@ -74,7 +74,11 @@ func lists(b *strings.Builder, results []Result) {
 		if r.ServersDown {
 			down = "the servers did not start with the change; "
 		}
-		return fmt.Sprintf("%s, chosen %d of %d (%d, %d); %s%s", r.Status, r.Chosen, r.Tests, r.ChosenA, r.ChosenB, down, names(broke))
+		ran := ""
+		if r.Status == Judged || r.Status == NotJudged {
+			ran = fmt.Sprintf("skipped tests run %d of %d; ", r.SkippedRun, r.Tests-r.Chosen)
+		}
+		return fmt.Sprintf("%s, chosen %d of %d (%d, %d); %s%s%s", r.Status, r.Chosen, r.Tests, r.ChosenA, r.ChosenB, ran, down, names(broke))
 	})
 	each("Failed once with the change, then passed:", func(r Result) string { return names(r.Once) })
 	each("Fails without the change too:", func(r Result) string { return names(r.WithoutToo) })

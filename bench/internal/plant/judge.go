@@ -193,10 +193,14 @@ type failures struct {
 // withChange runs every one of the skipped tests. There is no time limit but the job's.
 func (o *one) withChange(tests []string) (f failures, err error) {
 	for i, t := range tests {
+		started := !o.r.ServersDown // once they are down, no more test is started
 		twice, err := o.failsTwice(t)
 		if err != nil {
 			f.left = tests[i:]
 			return f, err
+		}
+		if started {
+			o.r.SkippedRun++
 		}
 		if twice {
 			f.twice = append(f.twice, t)

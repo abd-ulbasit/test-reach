@@ -114,6 +114,21 @@ func TestSkippedTestThatDidNotRunLeavesNoVerdict(t *testing.T) {
 	}
 }
 
+// The report must show that the skipped tests ran, not only say so.
+func TestSkippedTestsThatRanAreCounted(t *testing.T) {
+	all := judge(&fake{selected: []string{"A"}})
+	runs := 0
+	cut := (&Judge{M: &fake{selected: []string{"A"}}, Tests: tests, Over: func() bool { runs++; return runs > 1 }}).Judge(change.Change{})
+	down := judge(&fake{down: true, selected: []string{"A"}})
+	if all.SkippedRun != 2 || cut.SkippedRun != 1 || down.SkippedRun != 1 {
+		t.Fatalf("%d %d %d", all.SkippedRun, cut.SkippedRun, down.SkippedRun)
+	}
+	text := Text("", Sum(nil, []Result{all}), []Result{all})
+	if !strings.Contains(text, "skipped tests run 2 of 2") {
+		t.Fatal(text)
+	}
+}
+
 func TestSkippedTestsRunBeforeSelectedOnes(t *testing.T) {
 	f := &fake{selected: []string{"A"}}
 	judge(f)
@@ -138,6 +153,12 @@ func TestWhatCountsAsAMiss(t *testing.T) {
 	}})
 	if len(second.Broken) != 0 || !reflect.DeepEqual(second.WithoutToo, []string{"B"}) {
 		t.Fatalf("fails the second time without: %+v", second)
+	}
+	first := judge(&fake{selected: []string{"A"}, fails: func(t string, p bool, _ []string, runs int) bool {
+		return t == "B" && (p || runs == 0)
+	}})
+	if len(first.Broken) != 0 || !reflect.DeepEqual(first.WithoutToo, []string{"B"}) {
+		t.Fatalf("fails the first time without: %+v", first)
 	}
 }
 

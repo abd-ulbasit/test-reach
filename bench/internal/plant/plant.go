@@ -71,6 +71,7 @@ type Result struct {
 	Tests                      int    // all tests
 	Chosen, ChosenA, ChosenB   int
 	Plans                      Plans
+	SkippedRun                 int      // skipped tests that were started with the change
 	Broken                     []Broken `json:",omitempty"`
 	Once                       []string `json:",omitempty"` // failed once with the change, then passed
 	WithoutToo                 []string `json:",omitempty"` // fails without the change too
