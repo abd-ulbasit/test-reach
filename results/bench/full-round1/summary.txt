@@ -1,0 +1,8 @@
+kind            judged  no result  broke a test  wrong skips  selected
+helm random        300          0            79            0     27.8%
+shop random        299          1           215            0     52.5%
+shop trap           79          0            71            1     55.2%
+
+random changes: 0 of 294 missed, so the true rate can still be up to 1.0% for this mix of changes
+no result: shop-144392-0001, created, holding {}
+wrong skip: trap-leftover-state, a test leaves something in the server that breaks a later test: TestGuestBGreeted
