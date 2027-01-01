@@ -1,0 +1,28 @@
+commits: 12, tests in each: 564
+
+share of the test time that could be skipped, all commits of a kind together
+kind           commits   fitted  as it is  at best  protobuf counts  shared servers  Go, test program  Go, all programs  nothing skipped  all skipped
+code                11    34.4%      0.0%    34.4%             8.1%            0.0%              9.1%              9.1%                5            0
+code+library         1     0.0%      0.0%     0.0%             0.0%            0.0%              0.0%              0.0%                1            0
+all                 12    31.5%      0.0%    31.5%             7.4%            0.0%              8.3%              8.3%                6            0
+
+stop rule 2, on the 6 commits where some tests run and some do not:
+  4378 skips from one recording alone, 82 of them refused by the other (1.9%, limit 5%)
+
+reason that comes up for the most tests, by commit
+     3 commits  code         function
+     3 commits  code         outside-server
+     3 commits  code         data
+     1 commits  code         start-up
+     1 commits  code+library function
+     1 commits  code         build
+
+leading reason of each test that runs (commit and test pairs)
+    1692  data
+    1442  function
+     564  build
+     476  start-up
+     377  outside-server
+      40  warning
+      21  last-result
+       8  unknown
