@@ -16,8 +16,16 @@ import (
 
 // Config says what to change.
 type Config struct {
-	Project  string
-	Tree     string // the pristine tree
+	Project string
+	Tree    string // the pristine tree
+	// Dir is the folder under Tree that "go list" runs in and that data files and links are
+	// taken from, "" for Tree itself. With it, Tree can also hold an editable module cache,
+	// whose libraries are then changed like any other.
+	Dir string
+	// TestPackages are the packages whose test files are compiled, nil for all of the module.
+	TestPackages []string
+	// OnlyUsed aims at nothing but what recorded tests entered or read, where it is known.
+	OnlyUsed bool
 	Patterns []string
 	Usage    reach.Usage
 	OtherEnv map[string]string // other values for stable variables

@@ -1,0 +1,221 @@
+# Plants bugs in Argo CD and in its libraries, runs the 55 tests for real, and counts the broken
+# tests that the rule would have skipped (bench/cmd/plant). One job makes the list of changes,
+# the others share it.
+name: argocd-bugs
+on:
+  push:
+    branches: [argocd-bugs]
+    paths: [study/argocd/plant-run.env]
+  workflow_dispatch:
+    inputs:
+      recordings:
+        description: id of the argocd-record run (empty takes study/argocd/plant-run.env, as for all below)
+        default: ''
+      round:
+        description: round number, part of the seed
+        default: ''
+      changes:
+        description: how many changes a new list holds
+        default: ''
+      make_list:
+        description: true only makes the list of changes, which is then committed before the round
+        default: ''
+      list:
+        description: folder of the committed list that is judged
+        default: ''
+      parts:
+        description: which shares this run judges, as "1 2 3 4"
+        default: ''
+      of:
+        description: into how many shares what is left of the list is cut
+        default: ''
+      earlier:
+        description: ids of earlier runs of this round, whose changes are done
+        default: ''
+      limit:
+        description: at most so many changes in a job, 0 for all
+        default: ''
+      minutes:
+        description: a job starts no change after so many minutes and finishes the one at work
+        default: ''
+      sabotage:
+        description: "change:test, a test the judge takes out of the chosen ones; only for a list for trials"
+        default: ''
+permissions:
+  contents: read
+  actions: read
+env:
+  GOTOOLCHAIN: local
+  WORK: /opt/reach-study/work
+  SRC: /opt/reach-study/argo-cd
+  REACH: /opt/reach-study/reach
+  PLANT: /opt/reach-study/plant
+  # A module cache of its own, that changes can be planted in.
+  GOMODCACHE: /opt/reach-study/gomod
+  GOCACHE: /opt/reach-study/work/gocache
+  GOFLAGS: -modcacherw
+  # Without this, Go may not see a new file in a module folder.
+  GODEBUG: goindex=0
+  # A fact of the snapshots: the image of every job that runs tests.
+  MACHINE: ubuntu-24.04-arm
+jobs:
+  settings:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.read.outputs.run }}
+      parts: ${{ steps.read.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        env:
+          IN_RECORDINGS: ${{ inputs.recordings }}
+          IN_ROUND: ${{ inputs.round }}
+          IN_CHANGES: ${{ inputs.changes }}
+          IN_MAKE_LIST: ${{ inputs.make_list }}
+          IN_LIST: ${{ inputs.list }}
+          IN_PARTS: ${{ inputs.parts }}
+          IN_OF: ${{ inputs.of }}
+          IN_EARLIER: ${{ inputs.earlier }}
+          IN_LIMIT: ${{ inputs.limit }}
+          IN_MINUTES: ${{ inputs.minutes }}
+          IN_SABOTAGE: ${{ inputs.sabotage }}
+        run: |
+          . study/argocd/plant-run.env
+          for name in RECORDINGS ROUND CHANGES MAKE_LIST LIST PARTS OF EARLIER LIMIT MINUTES SABOTAGE; do
+            given="IN_$name"
+            [ -z "${!given}" ] || printf -v "$name" '%s' "${!given}"
+          done
+          echo "run=$(jq -nc --arg recordings "$RECORDINGS" --arg round "$ROUND" --arg changes "$CHANGES" \
+            --arg make_list "$MAKE_LIST" --arg list "$LIST" --arg parts "$PARTS" --arg of "$OF" --arg earlier "$EARLIER" \
+            --arg limit "$LIMIT" --arg minutes "$MINUTES" --arg sabotage "$SABOTAGE" '$ARGS.named')" | tee -a "$GITHUB_OUTPUT"
+          echo "parts=$(jq -nc --arg parts "$PARTS" '$parts | split(" ") | map(select(. != "") | tonumber)')" | tee -a "$GITHUB_OUTPUT"
+  list:
+    needs: settings
+    if: ${{ fromJSON(needs.settings.outputs.run).make_list == 'true' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o "$REACH" ./cmd/reach && go build -o "$PLANT" ./bench/cmd/plant
+      - run: study/argocd/run/fetch.sh
+      - name: fetch the recordings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
+        run: study/argocd/plant.sh recordings "$RECORDINGS" /opt/reach-study/rec
+      - name: self checks and the list of changes
+        env:
+          ROUND: ${{ fromJSON(needs.settings.outputs.run).round }}
+          CHANGES: ${{ fromJSON(needs.settings.outputs.run).changes }}
+          SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
+        run: |
+          "$PLANT" list -repo . -reach "$REACH" -recs /opt/reach-study/rec -out /opt/reach-study/out \
+            -round "$ROUND" -n "$CHANGES"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: list
+          path: /opt/reach-study/out
+          retention-days: 30
+  judge:
+    name: part ${{ matrix.part }}
+    needs: settings
+    if: ${{ fromJSON(needs.settings.outputs.run).make_list != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.settings.outputs.parts) }}
+    runs-on: ubuntu-24.04-arm
+    # Room for the change at work after the last start (bench/cmd/plant, grace).
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: sudo install -d -m 755 -o "$USER" /opt/reach-study
+      - run: go build -o "$REACH" ./cmd/reach && go build -o "$PLANT" ./bench/cmd/plant
+      - run: study/argocd/run/fetch.sh
+      # Its own caches: it runs as root, and root-owned files could not be changed later.
+      - run: |
+          GOCACHE=/tmp/setup-gocache GOMODCACHE=/tmp/setup-gomod study/argocd/run/setup.sh
+          sudo rm -rf /tmp/setup-gocache /tmp/setup-gomod
+      - name: fetch the recordings and the earlier results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
+          EARLIER: ${{ fromJSON(needs.settings.outputs.run).earlier }}
+        run: |
+          study/argocd/plant.sh recordings "$RECORDINGS" /opt/reach-study/rec
+          mkdir -p /opt/reach-study/earlier
+          for run in $EARLIER; do
+            gh run download -R "$GITHUB_REPOSITORY" "$run" -p 'judged-*' -D "/opt/reach-study/earlier/$run"
+          done
+      - name: judge
+        timeout-minutes: 300
+        env:
+          PART: ${{ matrix.part }}
+          OF: ${{ fromJSON(needs.settings.outputs.run).of }}
+          LIMIT: ${{ fromJSON(needs.settings.outputs.run).limit }}
+          MINUTES: ${{ fromJSON(needs.settings.outputs.run).minutes }}
+          LIST: ${{ fromJSON(needs.settings.outputs.run).list }}
+          RECORDINGS: ${{ fromJSON(needs.settings.outputs.run).recordings }}
+          SABOTAGE: ${{ fromJSON(needs.settings.outputs.run).sabotage }}
+        run: |
+          "$PLANT" judge -repo . -reach "$REACH" -recs /opt/reach-study/rec -list "$LIST" \
+            -earlier /opt/reach-study/earlier -out /opt/reach-study/out -part "$PART/$OF" -limit "$LIMIT" -minutes "$MINUTES" -sabotage="$SABOTAGE"
+      - run: df -h /; du -sh /opt/reach-study/* 2>/dev/null || true
+        if: always()
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: judged-${{ matrix.part }}
+          path: /opt/reach-study/out
+          retention-days: 30
+  merge:
+    needs: [settings, judge]
+    if: ${{ always() && needs.judge.result != 'skipped' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: add the parts up
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GOMODCACHE: ''
+          GOCACHE: ''
+          GOFLAGS: ''
+          EARLIER: ${{ fromJSON(needs.settings.outputs.run).earlier }}
+          LIST: ${{ fromJSON(needs.settings.outputs.run).list }}
+        run: |
+          dirs=()
+          for run in $EARLIER "$GITHUB_RUN_ID"; do
+            gh run download -R "$GITHUB_REPOSITORY" "$run" -p 'judged-*' -D "parts/$run"
+            dirs+=("parts/$run")
+          done
+          go run ./bench/cmd/plant merge -list "$LIST" -out report "${dirs[@]}"
+          cat report/report.txt >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: report
+          path: report
+          retention-days: 30

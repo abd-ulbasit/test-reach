@@ -1,0 +1,13 @@
+sha	kind	tests	skipped	seconds	skipped_s	asis	asis_s	gocache	wholecache	skipped_a	refused_by_b	skipped_b	refused_by_a	everything	best	best_s
+a39c27c113	code	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+fca314cfae	code	188	35	790.8	132.8	0	0.0	run	run	50	15	46	11		35	132.8
+583c1dd3c6	code	188	89	790.8	375.4	0	0.0	run	run	137	48	109	20		89	375.4
+0147401703	code	188	20	790.8	61.3	0	0.0	run	run	28	8	26	6		20	61.3
+0c9269aeaf	code	188	87	790.8	356.6	0	0.0	run	run	133	46	107	20		87	356.6
+aef6a16933	code	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+145c79e6bd	code	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0	unread-file: gitops-engine/pkg/cache/mocks/ClusterCache.go changed, and nobody knows who reads it	0	0.0
+c36afe413d	code	188	90	790.8	381.6	0	0.0	skip	skip	138	48	110	20		90	381.6
+65cd829627	code	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+3f671a24ce	code	188	85	790.8	355.0	0	0.0	run	run	129	44	105	20		85	355.0
+95da19d32f	code+library	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0		0	0.0
+be42937691	code	188	0	790.8	0.0	0	0.0	run	run	0	0	0	0	build: .github/workflows/ci-build.yaml is read by the build	0	0.0

@@ -37,7 +37,7 @@ func body(s *source) *change.Change {
 	}
 	all, used := s.functions(l)
 	f, ok := pick(s, all, used, 80)
-	if !ok {
+	if !ok || s.cfg.OnlyUsed && len(used) == 0 {
 		return nil
 	}
 	ways := []func(*source, *checked, function) []span{operators, negatedIfs, literalsInBody, removedStatements, returnsAtOnce}

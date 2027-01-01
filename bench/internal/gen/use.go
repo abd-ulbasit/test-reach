@@ -19,12 +19,17 @@ func symbol(p *pkg) string {
 }
 
 func (s *source) hits(p *pkg) int {
-	prefix, n := symbol(p)+".", 0
+	prefix := symbol(p) + "."
+	if n, ok := s.counts[prefix]; ok {
+		return n
+	}
+	n := 0
 	for f := range s.hit {
 		if strings.HasPrefix(f, prefix) {
 			n++
 		}
 	}
+	s.counts[prefix] = n
 	return n
 }
 
@@ -68,6 +73,9 @@ func (s *source) used(l *checked) map[types.Object]bool {
 // pick takes one of all, preferring the used ones percent times in a hundred.
 func pick[T any](s *source, all, used []T, percent int) (T, bool) {
 	var zero T
+	if s.cfg.OnlyUsed {
+		percent = 100
+	}
 	if len(used) > 0 && s.rng.IntN(100) < percent {
 		all = used
 	}

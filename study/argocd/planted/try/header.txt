@@ -1,0 +1,3 @@
+A TRIAL, NOT THE ROUND: three changes picked by hand from the list of run 53044305376,
+chosen because few tests enter the changed function, so that the plan should skip some.
+Its counts and limit mean nothing.

@@ -1,0 +1,77 @@
+[
+ {
+  "ID": "argocd-240016-0002",
+  "Project": "argocd",
+  "Kind": "function body",
+  "Sub": "returns at once",
+  "Row": "",
+  "Where": "argo-cd/gitops-engine/pkg/diff/diff.go:436",
+  "Desc": "TwoWayDiff:   =>  { var zz0 *DiffResult; var zz1 error; return zz0, zz1 };",
+  "Edits": [
+   {
+    "Op": "sub",
+    "Path": "argo-cd/gitops-engine/pkg/diff/diff.go",
+    "New": " { var zz0 *DiffResult; var zz1 error; return zz0, zz1 }; ",
+    "Off": 18054
+   }
+  ],
+  "Env": null,
+  "Tags": "",
+  "Ldflags": "",
+  "X": "",
+  "Trap": false,
+  "Expect": null,
+  "Gap": "",
+  "Strict": false
+ },
+ {
+  "ID": "argocd-240016-0032",
+  "Project": "argocd",
+  "Kind": "function body",
+  "Sub": "returns at once",
+  "Row": "",
+  "Where": "argo-cd/server/repository/repository.go:238",
+  "Desc": "prepareRepoList:   =>  { var zz0 v1alpha1.Repositories; var zz1 error; return zz0, zz1 };",
+  "Edits": [
+   {
+    "Op": "sub",
+    "Path": "argo-cd/server/repository/repository.go",
+    "New": " { var zz0 v1alpha1.Repositories; var zz1 error; return zz0, zz1 }; ",
+    "Off": 8022
+   }
+  ],
+  "Env": null,
+  "Tags": "",
+  "Ldflags": "",
+  "X": "",
+  "Trap": false,
+  "Expect": null,
+  "Gap": "",
+  "Strict": false
+ },
+ {
+  "ID": "argocd-240016-0026",
+  "Project": "argocd",
+  "Kind": "function body",
+  "Sub": "returns at once",
+  "Row": "",
+  "Where": "argo-cd/server/applicationset/applicationset.go:642",
+  "Desc": "getAppSetEnforceRBAC:   =>  { var zz0 *v1alpha1.ApplicationSet; var zz1 error; return zz0, zz1 };",
+  "Edits": [
+   {
+    "Op": "sub",
+    "Path": "argo-cd/server/applicationset/applicationset.go",
+    "New": " { var zz0 *v1alpha1.ApplicationSet; var zz1 error; return zz0, zz1 }; ",
+    "Off": 24331
+   }
+  ],
+  "Env": null,
+  "Tags": "",
+  "Ldflags": "",
+  "X": "",
+  "Trap": false,
+  "Expect": null,
+  "Gap": "",
+  "Strict": false
+ }
+]

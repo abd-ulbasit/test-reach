@@ -3,6 +3,8 @@
 name: check
 on:
   push:
+    # This file only says which run of the planted bugs to start (argocd-bugs.yml). Nothing here tests it.
+    paths-ignore: [study/argocd/plant-run.env]
   workflow_dispatch:
 permissions:
   contents: read
