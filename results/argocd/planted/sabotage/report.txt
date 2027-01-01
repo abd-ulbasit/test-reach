@@ -1,0 +1,64 @@
+SABOTAGED RUN, NOT A RESULT: the judge was told to take a test out of the chosen ones (argocd-240016-0002:TestAutoSyncSelfHealDisabled).
+SABOTAGE DONE: TestAutoSyncSelfHealDisabled was chosen for argocd-240016-0002 and was taken out after the plan answered.
+WRONG SKIPS: 1 of 2 changes that broke a test and skipped one (1 tests).
+A TRIAL, NOT THE ROUND: three changes picked by hand from the list of run 53044305376,
+chosen because few tests enter the changed function, so that the plan should skip some.
+Its counts and limit mean nothing.
+job: recordings of run 53056228688, code 4b1c4e9fe50d193a001bb7da3a919ed74091565a
+SABOTAGED job: argocd-240016-0002:TestAutoSyncSelfHealDisabled. This checks the judge, not the rule.
+Every test run got fresh servers, Redis included, as in the recordings; the cluster stayed
+the same one. A CI whose tests share servers can only skip all of them or none.
+
+Goal: 2 of 60 counted changes, 1 of 20 in libraries or start-up code.
+List: 3 changes, 0 not tried yet, 1 tried without a verdict: argocd-240016-0032
+
+group	planted	chose everything	no answer	no compile	broke nothing	not judged	errors	broke and skipped	with a wrong skip	same by order 1	by order 2
+all	2	0	0	0	0	0	0	2	1	1	1
+library or start-up	1	0	0	0	0	0	0	1	1	1	1
+library	1	0	0	0	0	0	0	1	1	1	1
+start-up	0	0	0	0	0	0	0	0	0	0	0
+other	1	0	0	0	0	0	0	1	0	0	0
+
+A change that chooses everything can not be a wrong skip and says nothing about one. It was not
+run, so it is unknown whether it broke anything. The same holds for a change without an answer.
+all: 1 of 2 counted changes had a wrong skip, so the true rate can still be up to 97.5% for this mix of changes (95%, one-sided).
+library or start-up: 1 of 1 counted changes had a wrong skip, so the true rate can still be up to 100.0% for this mix of changes (95%, one-sided).
+
+The plan from the recordings of both orders decides. "By order 1" and "by order 2" are what one
+order's recordings would have skipped of the broken tests that were found. Selected tests were
+only run until one broke, so these two numbers can be too low.
+
+Runs logged in results.jsonl: 60 of 60 skipped tests of the 2 judged changes were run with the change.
+
+Wrong skips:
+  argocd-240016-0002  function body  argo-cd/gitops-engine/pkg/diff/diff.go:436
+      TestAutoSyncSelfHealDisabled
+
+Every change: verdict, tests chosen (both orders; order 1, order 2), broken tests found:
+  argocd-240016-0002  function body  argo-cd/gitops-engine/pkg/diff/diff.go:436
+      judged, chosen 44 of 55 (44, 44); skipped tests run 11 of 11; TestAutoSyncSelfHealDisabled
+  argocd-240016-0026  function body  argo-cd/server/applicationset/applicationset.go:642
+      judged, chosen 6 of 55 (5, 6); skipped tests run 49 of 49; TestSimpleSCMProviderGeneratorTokenRefStrictKo
+
+Failed once with the change, then passed:
+
+Fails without the change too:
+
+Skipped tests that did not run:
+
+Why no verdict:
+
+Chose everything because of:
+
+To read by hand: the settings declare that protobuf hashes its own program file
+(internal/detrand). The hash decides about a space and the order of two fields in protobuf text.
+A wrong skip whose test fails only over that (logs/ID/second-TEST.log) is caused by the
+exception, and counts.
+
+Not covered:
+- Only the 55 tests of slice-list.tsv, on ARM. Not the other tests of Argo CD.
+- No change of environment variables, of the build command, of tools or of the cluster.
+- Data files only under testdata folders. Module files only in Go code and embedded files.
+- A test that no planted bug broke says nothing about that test.
+- The recordings are of one commit. Real commits change more than one place.
+- A change that a test would only notice some of the time shows as "failed once" or not at all.

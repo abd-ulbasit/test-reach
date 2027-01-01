@@ -1,0 +1,89 @@
+{
+ "Listed": 3,
+ "Unfinished": [
+  "argocd-240016-0032"
+ ],
+ "NotTried": 0,
+ "Groups": [
+  {
+   "Name": "all",
+   "Planted": 2,
+   "All": 0,
+   "NoAnswer": 0,
+   "NoCompile": 0,
+   "BrokeNothing": 0,
+   "NotJudged": 0,
+   "Errors": 0,
+   "Counted": 2,
+   "Missed": 1,
+   "MissedTests": 1,
+   "MissedA": 1,
+   "MissedB": 1,
+   "Upper": 0.9746794344808964
+  },
+  {
+   "Name": "library or start-up",
+   "Planted": 1,
+   "All": 0,
+   "NoAnswer": 0,
+   "NoCompile": 0,
+   "BrokeNothing": 0,
+   "NotJudged": 0,
+   "Errors": 0,
+   "Counted": 1,
+   "Missed": 1,
+   "MissedTests": 1,
+   "MissedA": 1,
+   "MissedB": 1,
+   "Upper": 1
+  },
+  {
+   "Name": "library",
+   "Planted": 1,
+   "All": 0,
+   "NoAnswer": 0,
+   "NoCompile": 0,
+   "BrokeNothing": 0,
+   "NotJudged": 0,
+   "Errors": 0,
+   "Counted": 1,
+   "Missed": 1,
+   "MissedTests": 1,
+   "MissedA": 1,
+   "MissedB": 1,
+   "Upper": 1
+  },
+  {
+   "Name": "start-up",
+   "Planted": 0,
+   "All": 0,
+   "NoAnswer": 0,
+   "NoCompile": 0,
+   "BrokeNothing": 0,
+   "NotJudged": 0,
+   "Errors": 0,
+   "Counted": 0,
+   "Missed": 0,
+   "MissedTests": 0,
+   "MissedA": 0,
+   "MissedB": 0,
+   "Upper": 1
+  },
+  {
+   "Name": "other",
+   "Planted": 1,
+   "All": 0,
+   "NoAnswer": 0,
+   "NoCompile": 0,
+   "BrokeNothing": 0,
+   "NotJudged": 0,
+   "Errors": 0,
+   "Counted": 1,
+   "Missed": 0,
+   "MissedTests": 0,
+   "MissedA": 0,
+   "MissedB": 0,
+   "Upper": 0.9500000000000001
+  }
+ ]
+}

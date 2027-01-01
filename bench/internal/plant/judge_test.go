@@ -294,7 +294,7 @@ func TestReportNamesAMissInTheFirstLineAndTheChangesLeft(t *testing.T) {
 	if !strings.HasPrefix(text, "WRONG SKIPS: 1 of 1") || !reflect.DeepEqual(s.Unfinished, []string{"2"}) || s.NotTried != 1 {
 		t.Fatalf("%+v\n%s", s, text)
 	}
-	for _, want := range []string{"can not be a wrong skip", "1 of 60 counted changes, 1 of 20", "Every test run got fresh servers"} {
+	for _, want := range []string{"Up to the last one tried, 1 have no verdict: 2\nAfter it, 1 more are not tried.", "can not be a wrong skip", "1 of 60 counted changes, 1 of 20", "Every test run got fresh servers"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("report does not say %q:\n%s", want, text)
 		}

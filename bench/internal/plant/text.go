@@ -20,8 +20,8 @@ func Text(header string, s Summary, results []Result) string {
 	b.WriteString(fresh)
 	fmt.Fprintf(&b, "Goal: %d of %d counted changes, %d of %d in libraries or start-up code.\n",
 		all.Counted, GoalCounted, s.Groups[1].Counted, GoalLibraryStartup)
-	fmt.Fprintf(&b, "List: %d changes, %d not tried yet, %d tried without a verdict: %s\n\n", s.Listed, s.NotTried,
-		len(s.Unfinished), strings.Join(s.Unfinished, " "))
+	fmt.Fprintf(&b, "List: %d changes. Up to the last one tried, %d have no verdict: %s\nAfter it, %d more are not tried.\n\n", s.Listed,
+		len(s.Unfinished), strings.Join(s.Unfinished, " "), s.NotTried)
 	table(&b, s)
 	b.WriteString(proof(results))
 	lists(&b, results)
